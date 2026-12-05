@@ -1,3 +1,4 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -243,34 +244,199 @@ local function loadLibraryFromGitHub(url)
 	return library
 end
 
-local loaded, Library = pcall(loadLibraryFromGitHub, BUNDLE_URL)
-if not loaded then
-	local errorMessage = string.format(
-		"[TestLib] Failed to load library from %s\nReason: %s",
-		BUNDLE_URL,
-		tostring(Library)
-	)
-	warn(errorMessage)
-	error(errorMessage, 0)
+-- Prefer a local ModuleScript in ReplicatedStorage (standard Roblox Studio setup),
+-- and fall back to fetching the standalone Bundle.lua from GitHub.
+local Library
+local localModule = ReplicatedStorage:FindFirstChild("Library")
+if localModule and localModule:IsA("ModuleScript") then
+	Library = require(localModule)
+else
+	local loaded, result = pcall(loadLibraryFromGitHub, BUNDLE_URL)
+	if not loaded then
+		local errorMessage = string.format(
+			"[TestLib] Failed to load library from %s\nReason: %s",
+			BUNDLE_URL,
+			tostring(result)
+		)
+		warn(errorMessage)
+		error(errorMessage, 0)
+	end
+	Library = result
 end
 
--- Launch the redesigned Lunor Hub script development dashboard.
--- (Classic Library:CreateWindow({ ... }) API remains fully supported.)
-local Hub = Library:CreateHub({
-	Title = "Lunor Hub",
-	Greeting = "Welcome Back, Developer",
-	Name = "LunorHub",
+-- Create the open-source UI library window with the custom TabsBar (NavigationBar + TabsSidebar).
+-- For a standalone 336x640 TabsBar without the content panel, use Library:CreateTabsBar({ ... }).
+local Window = Library:CreateWindow({
+	Title = "St. Aurelia General",
 	ToggleKey = Enum.KeyCode.RightShift,
-	Draggable = true,
 })
 
-Hub.NavChanged:Connect(function(pageId)
-	print("[Lunor Hub] Active view:", pageId)
+local Home = Window:AddNav({ Id = "home", Icon = "home", Title = "Home" })
+local Overview = Home:AddTab({
+	Id = "overview",
+	Name = "Overview",
+	Icon = "list",
+	Description = "Quick controls for the whole system.",
+})
+
+local General = Overview:AddSection("General")
+General:AddToggle({
+	Name = "Notifications",
+	Description = "Show alerts when a case changes status.",
+	Default = true,
+	Flag = "Notifications",
+	Callback = function(value)
+		print("Notifications:", value)
+	end,
+})
+General:AddSlider({
+	Name = "Refresh interval",
+	Description = "Seconds between automatic refreshes.",
+	Min = 1,
+	Max = 60,
+	Default = 15,
+	Increment = 1,
+	Suffix = "s",
+	Flag = "RefreshInterval",
+	Callback = function(value)
+		print("Interval:", value)
+	end,
+})
+General:AddDropdown({
+	Name = "Sort by",
+	Options = { "Newest", "Oldest", "Priority", "Department" },
+	Default = "Newest",
+	Flag = "SortBy",
+	Callback = function(value)
+		print("Sort:", value)
+	end,
+})
+General:AddDropdown({
+	Name = "Visible columns",
+	Options = { "Name", "Room", "Doctor", "Status" },
+	Default = { "Name", "Status" },
+	Multi = true,
+	Flag = "Columns",
+	Callback = function(values)
+		print("Columns:", table.concat(values, ", "))
+	end,
+})
+General:AddInput({
+	Name = "Workspace name",
+	Placeholder = "Type here",
+	Default = "St. Aurelia",
+	Flag = "WorkspaceName",
+	Callback = function(text, enterPressed)
+		print("Name:", text, enterPressed)
+	end,
+})
+General:AddKeybind({
+	Name = "Quick search",
+	Default = Enum.KeyCode.F,
+	Flag = "SearchKey",
+	Callback = function()
+		Window:Notify({ Title = "Search", Content = "Quick search triggered.", Duration = 3 })
+	end,
+})
+
+local Actions = Overview:AddSection("Actions")
+Actions:AddButton({
+	Name = "Show notification",
+	Description = "Test the toast notification system.",
+	Callback = function()
+		Window:Notify({ Title = "Saved", Content = "Your changes were applied.", Type = "success" })
+	end,
+})
+Actions:AddButton({
+	Name = "Save config",
+	Description = "Print the current settings as JSON.",
+	Callback = function()
+		print(Window:SaveConfig())
+		Window:Notify({ Title = "Config saved", Type = "success", Duration = 2 })
+	end,
+})
+
+Window:AddNav({ Id = "agents", Icon = "bot", Title = "Agents" })
+Window:AddNav({ Id = "inbox", Icon = "inbox", Title = "Inbox" })
+Window:AddNav({ Id = "beds", Icon = "bed", Title = "Beds" })
+Window:AddNav({ Id = "approvals", Icon = "shield", Title = "Approvals", Badge = 8 })
+
+local Cases = Window:AddNav({ Id = "discharge", Icon = "exit", Title = "Cases", Default = true })
+
+local Main = Cases:AddGroup({ Id = "main" })
+local All = Main:AddTab({
+	Id = "all",
+	Name = "All",
+	Icon = "list",
+	Count = 60,
+	Pinned = true,
+	Description = "Every case across all departments.",
+})
+Main:AddTab({ Id = "archived", Name = "Archived", Icon = "archive", Count = 0, Pinned = true })
+
+local Display = All:AddSection("Display")
+Display:AddToggle({ Name = "Compact rows", Default = false, Flag = "CompactRows" })
+Display:AddToggle({
+	Name = "Show archived",
+	Description = "Include archived cases in the list.",
+	Default = false,
+})
+Display:AddLabel("Changes apply immediately.")
+
+local Status = Cases:AddGroup({
+	Id = "status",
+	Title = "Status",
+	Prefix = "Status",
+	Editable = true,
+	Addable = true,
+	AddLabel = "Add Status",
+})
+Status:AddTab({ Id = "new", Name = "New", Icon = "circle", Count = 11 })
+local Open = Status:AddTab({
+	Id = "open",
+	Name = "Open",
+	Icon = "half",
+	Count = 31,
+	Default = true,
+	Description = "Cases currently being worked on.",
+})
+Status:AddTab({ Id = "approval", Name = "Needs approval", Icon = "shield", Count = 7 })
+Status:AddTab({ Id = "solved", Name = "Solved", Icon = "checkcircle", Count = 11 })
+
+local OpenActions = Open:AddSection("Actions")
+OpenActions:AddButton({
+	Name = "Assign all",
+	Description = "Assign every open case to the on-call team.",
+	Callback = function()
+		Window:Notify({ Title = "Assigned", Content = "31 cases assigned.", Type = "success" })
+	end,
+})
+OpenActions:AddToggle({ Name = "Auto assign", Default = true, Flag = "AutoAssign" })
+
+local Department = Cases:AddGroup({
+	Id = "department",
+	Title = "Department",
+	Prefix = "Department",
+	Editable = true,
+	Addable = true,
+	AddLabel = "Add Department",
+})
+Department:AddTab({ Id = "ed", Name = "ED", Icon = "alert", Count = 12 })
+Department:AddTab({ Id = "icu", Name = "ICU", Icon = "pulse", Count = 17 })
+Department:AddTab({ Id = "surgery", Name = "Surgery", Icon = "scissors", Count = 17 })
+Department:AddTab({ Id = "pediatrics", Name = "Pediatrics", Icon = "smile", Count = 14 })
+Department:AddTab({ Id = "pharmacy", Name = "Pharmacy", Icon = "pill", Count = 2 })
+
+Window:AddNav({ Id = "history", Icon = "history", Title = "History" })
+Window:AddNav({ Id = "library", Icon = "books", Title = "Library" })
+Window:AddNav({ Id = "team", Icon = "users", Title = "Team" })
+
+Window.NavChanged:Connect(function(id)
+	print("Nav:", id)
 end)
 
-Hub:Notify({
-	Title = "Lunor Hub Ready",
-	Content = "Workspace loaded (" .. Hub.Store:GetBackendName() .. " storage).",
-	Type = "success",
-	Duration = 3,
-})
+Window.TabChanged:Connect(function(id)
+	print("Tab:", id)
+end)
+
+Window:Notify({ Title = "Ready", Content = "Library loaded.", Type = "success" })
