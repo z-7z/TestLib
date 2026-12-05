@@ -36,25 +36,15 @@ DEFAULT_OUTPUT = "Bundle.lua"
 #   ├── Theme (Theme.lua)
 #   ├── Util (Util.lua)
 #   ├── Icons (Icons.lua)
-#   ├── Elements (Elements.lua)
-#   ├── Highlighter (Highlighter.lua)
-#   ├── Templates (Templates.lua)
-#   ├── Storage (Storage.lua)
-#   ├── Charts (Charts.lua)
-#   ├── Editor (Editor.lua)
-#   └── Dashboard (Dashboard.lua)
+#   ├── TabsBar (TabsBar.lua)
+#   └── Elements (Elements.lua)
 MODULE_SPECS: tuple[ModuleSpec, ...] = (
     ModuleSpec(module_id="Library", name="Library", filename="Library.lua", parent_id=None),
     ModuleSpec(module_id="Library.Theme", name="Theme", filename="Theme.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Util", name="Util", filename="Util.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Icons", name="Icons", filename="Icons.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.TabsBar", name="TabsBar", filename="TabsBar.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Elements", name="Elements", filename="Elements.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Highlighter", name="Highlighter", filename="Highlighter.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Templates", name="Templates", filename="Templates.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Storage", name="Storage", filename="Storage.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Charts", name="Charts", filename="Charts.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Editor", name="Editor", filename="Editor.lua", parent_id="Library"),
-    ModuleSpec(module_id="Library.Dashboard", name="Dashboard", filename="Dashboard.lua", parent_id="Library"),
 )
 
 _REQUIRE_START_RE = re.compile(r"\brequire\s*\(")
@@ -333,7 +323,7 @@ def generate_bundle(root: Path) -> tuple[str, list[str], dict[str, list[str]]]:
 
     header = (
         "--[[\n"
-        "\tLunor Hub (TestLib) — Standalone Bundled Library\n"
+        "\tTestLib — Open-Source Roblox UI Library (Standalone Bundle)\n"
         "\tRepository: https://github.com/z-7z/TestLib\n"
         "\tRaw URL:    https://raw.githubusercontent.com/z-7z/TestLib/refs/heads/main/Bundle.lua\n"
         "\n"

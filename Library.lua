@@ -6,12 +6,8 @@ local HttpService = game:GetService("HttpService")
 local Theme = require(script.Theme)
 local Util = require(script.Util)
 local Icons = require(script.Icons)
+local TabsBar = require(script.TabsBar)
 local Elements = require(script.Elements)
-local Highlighter = require(script.Highlighter)
-local Templates = require(script.Templates)
-local Storage = require(script.Storage)
-local Charts = require(script.Charts)
-local Dashboard = require(script.Dashboard)
 
 local C = Theme.Colors
 local T = Theme.Tween
@@ -22,18 +18,8 @@ local create, tween, label = Util.create, Util.tween, Util.label
 local Library = {}
 Library.Icons = Icons
 Library.Theme = Theme
-Library.Highlighter = Highlighter
-Library.Templates = Templates
-Library.Storage = Storage
-Library.Charts = Charts
-Library.Dashboard = Dashboard
-Library.Version = "2.0.0"
-
-function Library:CreateHub(config)
-	return Dashboard.new(config or {})
-end
-
-Library.CreateLunorHub = Library.CreateHub
+Library.TabsBar = TabsBar
+Library.Version = "2.1.0"
 
 local Window = {}
 Window.__index = Window
@@ -94,6 +80,7 @@ local function createScroller(parent, padding)
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ElasticBehavior = Enum.ElasticBehavior.Never,
+		ClipsDescendants = true,
 	}, parent)
 	Util.padding(scroller, padding[1], padding[2], padding[3], padding[4])
 	return scroller
@@ -103,10 +90,18 @@ function Library:CreateWindow(config)
 	return Window.new(config or {})
 end
 
+function Library:CreateTabsBar(config)
+	return TabsBar.new(config or {})
+end
+
 function Window.new(config)
+	if type(config.Theme) == "table" then
+		Theme.Apply(config.Theme)
+	end
+
 	local self = setmetatable({}, Window)
 	self.Title = config.Title or "Window"
-	self.Size = config.Size or Vector2.new(920, 620)
+	self.Size = config.Size or Vector2.new(920, 640)
 	self.maid = Util.Maid.new()
 	self.Hover = Util.newHover()
 	self.TabChanged = Util.Signal.new()
@@ -134,27 +129,36 @@ function Window.new(config)
 		DisplayOrder = config.DisplayOrder or 10,
 	}, parent)
 
+	self.TabChangedEvent = create("BindableEvent", { Name = "TabChanged" }, self.Gui)
+	self.NavChangedEvent = create("BindableEvent", { Name = "NavChanged" }, self.Gui)
+
 	local container = create("Frame", {
 		Name = "Container",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(self.Size.X, self.Size.Y),
-		BackgroundColor3 = C.window,
+		BackgroundColor3 = C.background,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, self.Gui)
-	Util.corner(container, Theme.Radius.Window)
+	Util.corner(container, 16)
 	Util.stroke(container, C.border, 1)
 	self.Container = container
 
 	local uiScale = create("UIScale", { Scale = 1 }, container)
 	local function updateScale()
-		local viewport = Workspace.CurrentCamera.ViewportSize
+		local cam = Workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local viewport = cam.ViewportSize
 		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.35)
-		uiScale.Scale = math.max(scale, 0.3)
+		uiScale.Scale = math.max(scale, 0.35)
 	end
 	updateScale()
-	self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
+	if Workspace.CurrentCamera then
+		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
+	end
 	self.UIScale = uiScale
 
 	self.NotifyHolder = create("Frame", {
@@ -173,70 +177,42 @@ function Window.new(config)
 	}, self.NotifyHolder)
 	local notifyScale = create("UIScale", { Scale = 1 }, self.NotifyHolder)
 	local function updateNotifyScale()
-		local viewport = Workspace.CurrentCamera.ViewportSize
+		local cam = Workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local viewport = cam.ViewportSize
 		notifyScale.Scale = math.clamp((viewport.X - 16) / 312, 0.6, 1)
 	end
 	updateNotifyScale()
-	self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
+	if Workspace.CurrentCamera then
+		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
+	end
 
-	local navBar = create("Frame", {
-		Name = "NavigationBar",
-		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.new(0, S.Nav, 1, -24),
-		BackgroundColor3 = C.sidebar,
-		BorderSizePixel = 0,
-	}, container)
-	Util.corner(navBar, Theme.Radius.Sidebar)
-	Util.stroke(navBar, C.borderSubtle, 1)
+	-- Mount the custom TabsBar (NavigationBar 76px + Divider + Logo + TabsSidebar 260px)
+	local shell = TabsBar.mountShell(container, {
+		NavWidth = config.NavWidth or S.Nav,
+		SidebarWidth = config.SidebarWidth or S.Sidebar,
+		Logo = config.Logo,
+		LogoBackground = config.LogoBackground,
+		LogoColor = config.LogoColor,
+	})
+	self.Shell = shell
+	self.NavBar = shell.NavBar
+	self.NavList = shell.NavList
+	self.BottomNavList = shell.BottomNavList
+	self.SidebarHolder = shell.SidebarHolder
 
-	local logo = create("Frame", {
-		Name = "Logo",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = C.blue,
-		BorderSizePixel = 0,
-	}, navBar)
-	Util.corner(logo, 999)
-	Icons.create(logo, config.Logo or "lunor", 24, C.pureWhite)
-
-	self.NavList = create("Frame", {
-		Name = "NavList",
-		Position = UDim2.new(0, 0, 0, 86),
-		Size = UDim2.new(1, 0, 1, -188),
-		BackgroundTransparency = 1,
-	}, navBar)
-	local navLayout = Util.list(self.NavList, 10)
-	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-
-	self.BottomNavList = create("Frame", {
-		Name = "BottomNavList",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -10),
-		Size = UDim2.new(1, 0, 0, 96),
-		BackgroundTransparency = 1,
-	}, navBar)
-	local bottomLayout = Util.list(self.BottomNavList, 10)
-	bottomLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	bottomLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-
-	self.SidebarHolder = create("Frame", {
-		Name = "SidebarHolder",
-		Position = UDim2.new(0, S.Nav + 20, 0, 0),
-		Size = UDim2.new(0, S.Sidebar, 1, 0),
-		BackgroundTransparency = 1,
-	}, container)
-
-	local contentOffset = S.Nav + S.Sidebar + 24
+	local contentOffset = shell.TotalWidth
 	local content = create("Frame", {
 		Name = "Content",
-		Position = UDim2.new(0, contentOffset, 0, 12),
-		Size = UDim2.new(1, -(contentOffset + 12), 1, -24),
-		BackgroundColor3 = C.card,
+		Position = UDim2.new(0, contentOffset, 0, 8),
+		Size = UDim2.new(1, -(contentOffset + 8), 1, -16),
+		BackgroundColor3 = C.panel,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, container)
-	Util.corner(content, Theme.Radius.Card)
+	Util.corner(content, 14)
 	Util.stroke(content, C.border, 1)
 	self.ContentFrame = content
 
@@ -267,6 +243,50 @@ function Window.new(config)
 	}, content)
 
 	if config.Draggable ~= false then
+		local function bindDrag(target)
+			local dragging = false
+			local startPoint = Vector2.zero
+			local startPosition = container.Position
+
+			target.InputBegan:Connect(function(input)
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
+					dragging = true
+					startPoint = Vector2.new(input.Position.X, input.Position.Y)
+					startPosition = container.Position
+				end
+			end)
+
+			self.maid:Give(UserInputService.InputChanged:Connect(function(input)
+				if
+					dragging
+					and (
+						input.UserInputType == Enum.UserInputType.MouseMovement
+						or input.UserInputType == Enum.UserInputType.Touch
+					)
+				then
+					local delta = (Vector2.new(input.Position.X, input.Position.Y) - startPoint) / uiScale.Scale
+					container.Position = UDim2.new(
+						startPosition.X.Scale,
+						startPosition.X.Offset + delta.X,
+						startPosition.Y.Scale,
+						startPosition.Y.Offset + delta.Y
+					)
+				end
+			end))
+
+			self.maid:Give(UserInputService.InputEnded:Connect(function(input)
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
+					dragging = false
+				end
+			end))
+		end
+
 		local dragBar = create("TextButton", {
 			Name = "DragBar",
 			Size = UDim2.new(1, 0, 0, S.Topbar),
@@ -274,47 +294,16 @@ function Window.new(config)
 			AutoButtonColor = false,
 			Text = "",
 		}, content)
-		local dragging = false
-		local startPoint = Vector2.zero
-		local startPosition = container.Position
+		bindDrag(dragBar)
 
-		dragBar.InputBegan:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-			then
-				dragging = true
-				startPoint = Vector2.new(input.Position.X, input.Position.Y)
-				startPosition = container.Position
-			end
-		end)
-
-		self.maid:Give(UserInputService.InputChanged:Connect(function(input)
-			if
-				dragging
-				and (
-					input.UserInputType == Enum.UserInputType.MouseMovement
-					or input.UserInputType == Enum.UserInputType.Touch
-				)
-			then
-				local delta = (Vector2.new(input.Position.X, input.Position.Y) - startPoint) / uiScale.Scale
-				container.Position = UDim2.new(
-					startPosition.X.Scale,
-					startPosition.X.Offset + delta.X,
-					startPosition.Y.Scale,
-					startPosition.Y.Offset + delta.Y
-				)
-			end
-		end))
-
-		self.maid:Give(UserInputService.InputEnded:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-			then
-				dragging = false
-			end
-		end))
+		local sidebarDrag = create("TextButton", {
+			Name = "SidebarDragBar",
+			Size = UDim2.new(1, 0, 0, 62),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+		}, shell.SidebarHolder)
+		bindDrag(sidebarDrag)
 	end
 
 	self.maid:Give(UserInputService.InputChanged:Connect(function(input)
@@ -342,13 +331,21 @@ function Window:_updateBreadcrumb()
 	local nav = self.activeNav
 	local tab = nav and nav.activeTab
 	local root = string.format('<font color="#%s">%s</font>', C.secondary:ToHex(), Util.escape(self.Title))
-	if tab then
+	if nav and tab then
 		self.Breadcrumb.Text = string.format(
 			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
 			root,
 			C.muted:ToHex(),
 			C.text:ToHex(),
 			Util.escape(tab.Name)
+		)
+	elseif nav then
+		self.Breadcrumb.Text = string.format(
+			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
+			root,
+			C.muted:ToHex(),
+			C.text:ToHex(),
+			Util.escape(nav.Title)
 		)
 	else
 		self.Breadcrumb.Text = root
@@ -371,6 +368,7 @@ function Window:_activate(nav, tab)
 			other:_applyState()
 		end
 		self.NavChanged:Fire(nav.Id)
+		self.NavChangedEvent:Fire(nav.Id)
 	end
 
 	local target = tab or nav.activeTab or nav:_firstTab()
@@ -386,6 +384,7 @@ function Window:_activate(nav, tab)
 		if target then
 			target:_applyState()
 			self.TabChanged:Fire(target.Id)
+			self.TabChangedEvent:Fire(target.Id)
 		end
 	end
 
@@ -412,93 +411,25 @@ function Window:AddNav(cfg)
 	}, Nav)
 
 	local navHost = cfg.Bottom and self.BottomNavList or self.NavList
-	local wrapper = create("Frame", {
-		Name = id,
-		LayoutOrder = #self.navs + 1,
-		Size = UDim2.fromOffset(42, 42),
-		BackgroundTransparency = 1,
-	}, navHost)
-
-	local button = create("TextButton", {
-		Name = "Button",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.navInactive,
-		BackgroundTransparency = 0,
-		AutoButtonColor = false,
-		Text = "",
-		BorderSizePixel = 0,
-	}, wrapper)
-	Util.corner(button, 999)
-	nav.ButtonStroke = Util.stroke(button, C.borderSubtle, 1, 0.4)
-	local press = create("UIScale", { Scale = 1 }, button)
-
-	nav.Wrapper = wrapper
-	nav.Button = button
-	nav.Icon = Icons.create(button, cfg.Icon or "dot", 18, C.secondary)
-
-	nav.BadgeFrame = create("Frame", {
-		Name = "Badge",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -2, 0, 4),
-		Size = UDim2.fromOffset(17, 17),
-		BackgroundColor3 = C.accent,
-		BorderSizePixel = 0,
-		Visible = cfg.Badge ~= nil,
-		ZIndex = 3,
-	}, wrapper)
-	Util.corner(nav.BadgeFrame, 9)
-	nav.BadgeLabel = label({
-		Size = UDim2.fromScale(1, 1),
-		Text = cfg.Badge and tostring(cfg.Badge) or "",
-		TextSize = 10,
-		Font = Enum.Font.GothamBold,
-		TextColor3 = C.black,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		ZIndex = 4,
-	}, nav.BadgeFrame)
-
-	nav.Sidebar = createFadeGroup(self.SidebarHolder, id)
-	label({
-		Name = "Title",
-		Position = UDim2.fromOffset(22, 24),
-		Size = UDim2.new(1, -44, 0, 24),
-		Text = nav.Title,
-		TextSize = 16,
-		Font = Enum.Font.GothamBold,
-		TextColor3 = C.text,
-	}, nav.Sidebar)
-
-	local scrollerHolder = create("Frame", {
-		Name = "ScrollerHolder",
-		Position = UDim2.fromOffset(0, 66),
-		Size = UDim2.new(1, 0, 1, -66),
-		BackgroundTransparency = 1,
-	}, nav.Sidebar)
-	nav.Scroller = createScroller(scrollerHolder, { 0, 12, 16, 12 })
-	Util.list(nav.Scroller, 2)
-	self.maid:Give(nav.Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		self.Hover:Refresh()
-	end))
-
-	self.maid:Give(self.Hover:Register(wrapper, navHost, function(hovered)
-		nav.hovered = hovered
-		nav:_applyState()
-	end, nil))
-
-	button.MouseButton1Click:Connect(function()
+	local btnState = TabsBar.createNavButton(navHost, {
+		Id = id,
+		Icon = cfg.Icon or "dot",
+		Badge = cfg.Badge,
+	}, #self.navs + 1, self.Hover, self.maid, function()
+		return self.activeNav == nav
+	end, function()
 		self:_activate(nav)
 	end)
-	button.MouseButton1Down:Connect(function()
-		tween(press, T.Press, { Scale = 0.9 })
-	end)
-	button.MouseButton1Up:Connect(function()
-		tween(press, T.Fast, { Scale = 1 })
-	end)
-	button.MouseLeave:Connect(function()
-		tween(press, T.Fast, { Scale = 1 })
-	end)
+
+	nav._btnState = btnState
+	nav.Wrapper = btnState.Wrapper
+	nav.Button = btnState.Button
+	nav.Icon = btnState.Icon
+	nav.BadgeFrame = btnState.BadgeFrame
+	nav.BadgeLabel = btnState.BadgeLabel
+
+	nav.Sidebar = createFadeGroup(self.SidebarHolder, id)
+	nav.Scroller, nav.TitleLabel = TabsBar.createSidebarPanel(nav.Sidebar, nav.Title, self.Hover, self.maid)
 
 	table.insert(self.navs, nav)
 	self.navsById[id] = nav
@@ -688,23 +619,13 @@ end
 
 function Window:Destroy()
 	self.maid:Destroy()
+	self.TabChanged:Destroy()
+	self.NavChanged:Destroy()
 	self.Gui:Destroy()
 end
 
 function Nav:_applyState(instant)
-	local info = not instant and T.Fast or nil
-	local active = self.Window.activeNav == self
-	tween(self.Button, info, {
-		BackgroundColor3 = active and C.navActive or (self.hovered and C.cardHover or C.navInactive),
-		BackgroundTransparency = 0,
-	})
-	if self.ButtonStroke then
-		tween(self.ButtonStroke, info, {
-			Color = active and C.navActiveBorder or C.borderSubtle,
-			Transparency = active and 0.15 or 0.4,
-		})
-	end
-	self.Icon.setColor(active and C.pureWhite or (self.hovered and C.text or C.secondary), info)
+	self._btnState.apply(instant)
 end
 
 function Nav:_firstTab()
@@ -721,124 +642,54 @@ function Nav:SetBadge(value)
 	self.BadgeLabel.Text = value ~= nil and tostring(value) or ""
 end
 
+function Nav:SetTitle(text)
+	self.Title = tostring(text or "")
+	if self.TitleLabel then
+		self.TitleLabel.Text = self.Title
+	end
+	self.Window:_updateBreadcrumb()
+end
+
 function Nav:AddGroup(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
 	local window = self.Window
 	local group = setmetatable({
 		Window = window,
 		Nav = self,
+		Id = cfg.Id,
 		Title = cfg.Title,
+		Prefix = cfg.Prefix or cfg.Title or "Tab",
 		Editable = cfg.Editable == true,
-		Addable = cfg.Addable == true,
+		Addable = cfg.Addable == true or cfg.AddLabel ~= nil,
 		AddLabel = cfg.AddLabel or "Add",
 		OnAdd = cfg.OnAdd,
 		Collapsed = cfg.Collapsed == true,
 		tabs = {},
 	}, Group)
 
-	local holder = create("Frame", {
-		Name = cfg.Title or "Group",
-		LayoutOrder = #self.groups + 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-	}, self.Scroller)
-	Util.list(holder, 2)
-	group.Holder = holder
+	local gUi = TabsBar.createGroup(self.Scroller, {
+		Id = group.Id,
+		Title = group.Title,
+		Collapsed = group.Collapsed,
+		Addable = group.Addable,
+		AddLabel = group.AddLabel,
+	}, #self.groups + 1, window.Hover, window.maid, function(isCollapsed)
+		group.Collapsed = isCollapsed
+	end, function()
+		if group.OnAdd then
+			task.spawn(group.OnAdd, group)
+		else
+			local tab = group:AddTab({
+				Name = group.Prefix .. " " .. (#group.tabs + 1),
+				Count = 0,
+			})
+			tab:Select()
+		end
+	end)
 
-	group.Items = create("Frame", {
-		Name = "Items",
-		LayoutOrder = 2,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Visible = not group.Collapsed,
-	}, holder)
-	Util.list(group.Items, 2)
-
-	if group.Title then
-		local header = create("Frame", {
-			Name = "Header",
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 30),
-			BackgroundTransparency = 1,
-		}, holder)
-		local hit = create("TextButton", {
-			Name = "Hit",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			AutoButtonColor = false,
-			Text = "",
-		}, header)
-		local arrow = Icons.create(header, "chevdown", 12, C.muted, UDim2.new(0, 20, 0.5, 0))
-		arrow.holder.Rotation = group.Collapsed and -90 or 0
-		local title = label({
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 36, 0.5, 0),
-			Size = UDim2.new(1, -48, 1, 0),
-			Text = group.Title,
-			TextSize = 12,
-			Font = Enum.Font.Gotham,
-			TextColor3 = C.muted,
-		}, header)
-
-		window.maid:Give(window.Hover:Register(header, self.Scroller, function(hovered)
-			tween(title, T.Fast, { TextColor3 = hovered and C.secondary or C.muted })
-			arrow.setColor(hovered and C.secondary or C.muted, T.Fast)
-		end, nil))
-
-		hit.MouseButton1Click:Connect(function()
-			group.Collapsed = not group.Collapsed
-			group.Items.Visible = not group.Collapsed
-			tween(arrow.holder, T.Slow, { Rotation = group.Collapsed and -90 or 0 })
-			task.defer(function()
-				window.Hover:Refresh()
-			end)
-		end)
-	end
-
-	if group.Addable then
-		local frame = create("Frame", {
-			Name = "AddRow",
-			LayoutOrder = 100000,
-			Size = UDim2.new(1, 0, 0, S.Row),
-			BackgroundColor3 = C.hover,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-		}, group.Items)
-		Util.corner(frame, 9)
-		local hit = create("TextButton", {
-			Name = "Hit",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			AutoButtonColor = false,
-			Text = "",
-		}, frame)
-		local icon = Icons.create(frame, "plus", 16, C.muted, UDim2.new(0, 22, 0.5, 0))
-		local name = label({
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 42, 0.5, 0),
-			Size = UDim2.new(1, -56, 1, 0),
-			Text = group.AddLabel,
-			TextSize = 13,
-			TextColor3 = C.muted,
-		}, frame)
-
-		window.maid:Give(window.Hover:Register(frame, self.Scroller, function(hovered)
-			tween(frame, T.Fast, { BackgroundTransparency = hovered and 0 or 1 })
-			icon.setColor(hovered and C.secondary or C.muted, T.Fast)
-			tween(name, T.Fast, { TextColor3 = hovered and C.secondary or C.muted })
-		end, nil))
-
-		hit.MouseButton1Click:Connect(function()
-			if group.OnAdd then
-				task.spawn(group.OnAdd, group)
-			else
-				local tab = group:AddTab({ Name = (group.Title or "Tab") .. " " .. (#group.tabs + 1) })
-				tab:Select()
-			end
-		end)
-	end
+	group.Holder = gUi.Holder
+	group.Items = gUi.Items
+	group.AddRow = gUi.AddRow
 
 	table.insert(self.groups, group)
 	return group
@@ -868,6 +719,8 @@ function Group:AddTab(cfg)
 		id = id .. "_" .. window.tabCounter
 	end
 
+	local locked = cfg.Locked == true or cfg.Pinned == true
+
 	local tab = setmetatable({
 		Window = window,
 		Nav = nav,
@@ -876,112 +729,42 @@ function Group:AddTab(cfg)
 		Name = cfg.Name or id,
 		IconKey = cfg.Icon or "dot",
 		Count = cfg.Count,
-		Locked = cfg.Locked == true,
-		hovered = false,
+		Locked = locked,
+		Pinned = locked,
 		sectionCounter = 0,
 		maid = Util.Maid.new(),
 		Destroyed = Util.Signal.new(),
 	}, Tab)
 
-	local row = create("Frame", {
-		Name = id,
-		LayoutOrder = #self.tabs + 1,
-		Size = UDim2.new(1, 0, 0, S.Row),
-		BackgroundColor3 = C.card,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, self.Items)
-	Util.corner(row, 9)
-	tab.Row = row
-	tab.RowStroke = Util.stroke(row, C.border, 1, 1)
-
-	local hit = create("TextButton", {
-		Name = "Hit",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		AutoButtonColor = false,
-		Text = "",
-		ZIndex = 1,
-	}, row)
-
-	tab.RowIcon = Icons.create(row, tab.IconKey, 18, C.secondary, UDim2.new(0, 22, 0.5, 0))
-
-	tab.RowName = label({
-		Name = "Name",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 42, 0.5, 0),
-		Size = UDim2.new(1, -112, 1, 0),
-		Text = tab.Name,
-		TextSize = 13,
-		TextColor3 = C.secondary,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, row)
-
-	tab.RowCount = label({
-		Name = "Count",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(40, 20),
-		Text = tab.Count ~= nil and tostring(tab.Count) or "",
-		TextSize = 12,
-		Font = Enum.Font.Code,
-		TextColor3 = C.muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, row)
-
-	if self.Editable and not tab.Locked then
-		local actions = create("Frame", {
-			Name = "Actions",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.fromOffset(72, 22),
-			BackgroundTransparency = 1,
-			Visible = false,
-			ZIndex = 4,
-		}, row)
-		create("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 3),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-		}, actions)
-		tab.Actions = actions
-
-		local function actionButton(iconKey, order, hoverColor, callback)
-			local button = create("TextButton", {
-				LayoutOrder = order,
-				Size = UDim2.fromOffset(22, 22),
-				BackgroundColor3 = C.selected,
-				BackgroundTransparency = 1,
-				AutoButtonColor = false,
-				Text = "",
-				BorderSizePixel = 0,
-				ZIndex = 5,
-			}, actions)
-			Util.corner(button, 6)
-			local icon = Icons.create(button, iconKey, 14, C.secondary)
-			button.MouseEnter:Connect(function()
-				tween(button, T.Fast, { BackgroundTransparency = 0 })
-				icon.setColor(hoverColor, T.Fast)
-			end)
-			button.MouseLeave:Connect(function()
-				tween(button, T.Fast, { BackgroundTransparency = 1 })
-				icon.setColor(C.secondary, T.Fast)
-			end)
-			button.MouseButton1Click:Connect(callback)
-		end
-
-		actionButton("chevup", 1, C.text, function()
-			tab:Move(-1)
-		end)
-		actionButton("chevdown", 2, C.text, function()
-			tab:Move(1)
-		end)
-		actionButton("close", 3, C.danger, function()
+	local rowObj = TabsBar.createTabRow(self.Items, nav.Scroller, {
+		Id = id,
+		Name = tab.Name,
+		Icon = tab.IconKey,
+		Count = tab.Count,
+		Locked = locked,
+		Pinned = locked,
+	}, #self.tabs + 1, self.Editable, window.Hover, tab.maid, {
+		isActive = function()
+			return nav.activeTab == tab
+		end,
+		onSelect = function()
+			tab:Select()
+		end,
+		onMove = function(delta)
+			tab:Move(delta)
+		end,
+		onDelete = function()
 			tab:Destroy()
-		end)
-	end
+		end,
+	})
+
+	tab._rowObj = rowObj
+	tab.Row = rowObj.Frame
+	tab.RowStroke = rowObj.Stroke
+	tab.RowIcon = rowObj.Icon
+	tab.RowName = rowObj.Name
+	tab.RowCount = rowObj.Count
+	tab.Actions = rowObj.Actions
 
 	tab.Page = createFadeGroup(window.PageHolder, id)
 	tab.Scroller = createScroller(tab.Page, { 24, 24, 24, 24 })
@@ -1018,19 +801,8 @@ function Group:AddTab(cfg)
 		Visible = cfg.Description ~= nil and cfg.Description ~= "",
 	}, header)
 
-	tab.maid:Give(row)
 	tab.maid:Give(tab.Page)
-	tab.maid:Give(window.Hover:Register(row, nav.Scroller, function(hovered)
-		tab.hovered = hovered
-		tab:_applyState()
-	end, function()
-		return nav.activeTab == tab
-	end))
 	tab.maid:Give(tab.Destroyed)
-
-	hit.MouseButton1Click:Connect(function()
-		tab:Select()
-	end)
 
 	table.insert(self.tabs, tab)
 	window.tabsById[id] = tab
@@ -1053,22 +825,7 @@ function Group:AddTab(cfg)
 end
 
 function Tab:_applyState(instant)
-	local info = not instant and T.Fast or nil
-	local active = self.Nav.activeTab == self
-	local lit = active or self.hovered
-	local showActions = self.Actions ~= nil and self.hovered
-	local tone = active and C.text or (self.hovered and C.textSoft or C.secondary)
-	tween(self.Row, info, {
-		BackgroundColor3 = active and C.card or C.hover,
-		BackgroundTransparency = lit and 0 or 1,
-	})
-	tween(self.RowStroke, info, { Transparency = active and 0 or 1 })
-	self.RowIcon.setColor(tone, info)
-	tween(self.RowName, info, { TextColor3 = tone })
-	if self.Actions then
-		self.Actions.Visible = showActions
-	end
-	self.RowCount.Visible = self.Count ~= nil and not showActions
+	self._rowObj.apply(instant)
 end
 
 function Tab:Select()
@@ -1147,10 +904,10 @@ function Tab:AddSection(cfg)
 		LayoutOrder = self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.cardSecondary,
+		BackgroundColor3 = C.card,
 		BorderSizePixel = 0,
 	}, self.Scroller)
-	Util.corner(card, 14)
+	Util.corner(card, 12)
 	Util.stroke(card, C.border, 1)
 	Util.padding(card, 8, 8, 8, 8)
 	Util.list(card, 2)
