@@ -36,13 +36,25 @@ DEFAULT_OUTPUT = "Bundle.lua"
 #   ├── Theme (Theme.lua)
 #   ├── Util (Util.lua)
 #   ├── Icons (Icons.lua)
-#   └── Elements (Elements.lua)
+#   ├── Elements (Elements.lua)
+#   ├── Highlighter (Highlighter.lua)
+#   ├── Templates (Templates.lua)
+#   ├── Storage (Storage.lua)
+#   ├── Charts (Charts.lua)
+#   ├── Editor (Editor.lua)
+#   └── Dashboard (Dashboard.lua)
 MODULE_SPECS: tuple[ModuleSpec, ...] = (
     ModuleSpec(module_id="Library", name="Library", filename="Library.lua", parent_id=None),
     ModuleSpec(module_id="Library.Theme", name="Theme", filename="Theme.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Util", name="Util", filename="Util.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Icons", name="Icons", filename="Icons.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Elements", name="Elements", filename="Elements.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Highlighter", name="Highlighter", filename="Highlighter.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Templates", name="Templates", filename="Templates.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Storage", name="Storage", filename="Storage.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Charts", name="Charts", filename="Charts.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Editor", name="Editor", filename="Editor.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Dashboard", name="Dashboard", filename="Dashboard.lua", parent_id="Library"),
 )
 
 _REQUIRE_START_RE = re.compile(r"\brequire\s*\(")
@@ -313,9 +325,15 @@ def generate_bundle(root: Path) -> tuple[str, list[str], dict[str, list[str]]]:
         )
         module_blocks.append(block)
 
+    child_specs = [s for s in MODULE_SPECS if s.parent_id == ENTRY_MODULE_ID]
+    tree_lines = [f"\t\t{ENTRY_MODULE_ID} ({specs_by_id[ENTRY_MODULE_ID].filename})"]
+    for idx, child in enumerate(child_specs):
+        branch = "└──" if idx == len(child_specs) - 1 else "├──"
+        tree_lines.append(f"\t\t{branch} {child.name} ({child.filename})")
+
     header = (
         "--[[\n"
-        "\tTestLib — Standalone Bundled Library\n"
+        "\tLunor Hub (TestLib) — Standalone Bundled Library\n"
         "\tRepository: https://github.com/z-7z/TestLib\n"
         "\tRaw URL:    https://raw.githubusercontent.com/z-7z/TestLib/refs/heads/main/Bundle.lua\n"
         "\n"
@@ -326,12 +344,8 @@ def generate_bundle(root: Path) -> tuple[str, list[str], dict[str, list[str]]]:
         "\t\tpython3 build_bundle.py --check\n"
         "\n"
         "\tModule hierarchy:\n"
-        "\t\tLibrary (Library.lua)\n"
-        "\t\t├── Theme (Theme.lua)\n"
-        "\t\t├── Util (Util.lua)\n"
-        "\t\t├── Icons (Icons.lua)\n"
-        "\t\t└── Elements (Elements.lua)\n"
-        "\n"
+        + "\n".join(tree_lines)
+        + "\n\n"
         "\tTopological module order:\n"
         + "\n".join(order_lines)
         + "\n]]\n\n"
