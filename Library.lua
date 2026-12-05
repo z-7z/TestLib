@@ -7,6 +7,11 @@ local Theme = require(script.Theme)
 local Util = require(script.Util)
 local Icons = require(script.Icons)
 local Elements = require(script.Elements)
+local Highlighter = require(script.Highlighter)
+local Templates = require(script.Templates)
+local Storage = require(script.Storage)
+local Charts = require(script.Charts)
+local Dashboard = require(script.Dashboard)
 
 local C = Theme.Colors
 local T = Theme.Tween
@@ -17,6 +22,18 @@ local create, tween, label = Util.create, Util.tween, Util.label
 local Library = {}
 Library.Icons = Icons
 Library.Theme = Theme
+Library.Highlighter = Highlighter
+Library.Templates = Templates
+Library.Storage = Storage
+Library.Charts = Charts
+Library.Dashboard = Dashboard
+Library.Version = "2.0.0"
+
+function Library:CreateHub(config)
+	return Dashboard.new(config or {})
+end
+
+Library.CreateLunorHub = Library.CreateHub
 
 local Window = {}
 Window.__index = Window
@@ -122,11 +139,11 @@ function Window.new(config)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(self.Size.X, self.Size.Y),
-		BackgroundColor3 = C.background,
+		BackgroundColor3 = C.window,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, self.Gui)
-	Util.corner(container, 16)
+	Util.corner(container, Theme.Radius.Window)
 	Util.stroke(container, C.border, 1)
 	self.Container = container
 
@@ -164,56 +181,62 @@ function Window.new(config)
 
 	local navBar = create("Frame", {
 		Name = "NavigationBar",
-		Size = UDim2.new(0, S.Nav, 1, 0),
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(0, S.Nav, 1, -24),
 		BackgroundColor3 = C.sidebar,
 		BorderSizePixel = 0,
 	}, container)
-	create("Frame", {
-		Name = "Divider",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0, 1, 1, 0),
-		BackgroundColor3 = C.border,
-		BorderSizePixel = 0,
-	}, navBar)
+	Util.corner(navBar, Theme.Radius.Sidebar)
+	Util.stroke(navBar, C.borderSubtle, 1)
 
 	local logo = create("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 22),
-		Size = UDim2.fromOffset(38, 38),
-		BackgroundColor3 = C.white,
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = C.blue,
 		BorderSizePixel = 0,
 	}, navBar)
-	Util.corner(logo, 10)
-	Icons.create(logo, config.Logo or "logo", 22, C.black)
+	Util.corner(logo, 999)
+	Icons.create(logo, config.Logo or "lunor", 24, C.pureWhite)
 
 	self.NavList = create("Frame", {
 		Name = "NavList",
-		Position = UDim2.new(0, 0, 0, 92),
-		Size = UDim2.new(1, 0, 1, -104),
+		Position = UDim2.new(0, 0, 0, 86),
+		Size = UDim2.new(1, 0, 1, -188),
 		BackgroundTransparency = 1,
 	}, navBar)
-	local navLayout = Util.list(self.NavList, 7)
+	local navLayout = Util.list(self.NavList, 10)
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	self.BottomNavList = create("Frame", {
+		Name = "BottomNavList",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -10),
+		Size = UDim2.new(1, 0, 0, 96),
+		BackgroundTransparency = 1,
+	}, navBar)
+	local bottomLayout = Util.list(self.BottomNavList, 10)
+	bottomLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	bottomLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 
 	self.SidebarHolder = create("Frame", {
 		Name = "SidebarHolder",
-		Position = UDim2.new(0, S.Nav, 0, 0),
+		Position = UDim2.new(0, S.Nav + 20, 0, 0),
 		Size = UDim2.new(0, S.Sidebar, 1, 0),
 		BackgroundTransparency = 1,
 	}, container)
 
-	local contentOffset = S.Nav + S.Sidebar
+	local contentOffset = S.Nav + S.Sidebar + 24
 	local content = create("Frame", {
 		Name = "Content",
-		Position = UDim2.new(0, contentOffset, 0, 8),
-		Size = UDim2.new(1, -(contentOffset + 8), 1, -16),
-		BackgroundColor3 = C.panel,
+		Position = UDim2.new(0, contentOffset, 0, 12),
+		Size = UDim2.new(1, -(contentOffset + 12), 1, -24),
+		BackgroundColor3 = C.card,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, container)
-	Util.corner(content, 14)
+	Util.corner(content, Theme.Radius.Card)
 	Util.stroke(content, C.border, 1)
 	self.ContentFrame = content
 
@@ -388,30 +411,32 @@ function Window:AddNav(cfg)
 		hovered = false,
 	}, Nav)
 
+	local navHost = cfg.Bottom and self.BottomNavList or self.NavList
 	local wrapper = create("Frame", {
 		Name = id,
 		LayoutOrder = #self.navs + 1,
 		Size = UDim2.fromOffset(42, 42),
 		BackgroundTransparency = 1,
-	}, self.NavList)
+	}, navHost)
 
 	local button = create("TextButton", {
 		Name = "Button",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.hover,
-		BackgroundTransparency = 1,
+		BackgroundColor3 = C.navInactive,
+		BackgroundTransparency = 0,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 	}, wrapper)
-	Util.corner(button, 11)
+	Util.corner(button, 999)
+	nav.ButtonStroke = Util.stroke(button, C.borderSubtle, 1, 0.4)
 	local press = create("UIScale", { Scale = 1 }, button)
 
 	nav.Wrapper = wrapper
 	nav.Button = button
-	nav.Icon = Icons.create(button, cfg.Icon or "dot", 22, C.secondary)
+	nav.Icon = Icons.create(button, cfg.Icon or "dot", 18, C.secondary)
 
 	nav.BadgeFrame = create("Frame", {
 		Name = "Badge",
@@ -457,7 +482,7 @@ function Window:AddNav(cfg)
 		self.Hover:Refresh()
 	end))
 
-	self.maid:Give(self.Hover:Register(wrapper, self.NavList, function(hovered)
+	self.maid:Give(self.Hover:Register(wrapper, navHost, function(hovered)
 		nav.hovered = hovered
 		nav:_applyState()
 	end, nil))
@@ -670,10 +695,16 @@ function Nav:_applyState(instant)
 	local info = not instant and T.Fast or nil
 	local active = self.Window.activeNav == self
 	tween(self.Button, info, {
-		BackgroundColor3 = active and C.selected or C.hover,
-		BackgroundTransparency = (active or self.hovered) and 0 or 1,
+		BackgroundColor3 = active and C.navActive or (self.hovered and C.cardHover or C.navInactive),
+		BackgroundTransparency = 0,
 	})
-	self.Icon.setColor(active and C.text or (self.hovered and C.textSoft or C.secondary), info)
+	if self.ButtonStroke then
+		tween(self.ButtonStroke, info, {
+			Color = active and C.navActiveBorder or C.borderSubtle,
+			Transparency = active and 0.15 or 0.4,
+		})
+	end
+	self.Icon.setColor(active and C.pureWhite or (self.hovered and C.text or C.secondary), info)
 end
 
 function Nav:_firstTab()
@@ -1116,10 +1147,10 @@ function Tab:AddSection(cfg)
 		LayoutOrder = self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.card,
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 	}, self.Scroller)
-	Util.corner(card, 12)
+	Util.corner(card, 14)
 	Util.stroke(card, C.border, 1)
 	Util.padding(card, 8, 8, 8, 8)
 	Util.list(card, 2)

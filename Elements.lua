@@ -635,8 +635,8 @@ function Elements.Input(section, cfg)
 		Name = "Box",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(134, 28),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(146, 30),
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		Text = cfg.Default and tostring(cfg.Default) or "",
@@ -649,7 +649,7 @@ function Elements.Input(section, cfg)
 		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
-	Util.corner(box, 7)
+	Util.corner(box, 8)
 	Util.padding(box, 0, 8, 0, 8)
 	local stroke = Util.stroke(box, C.border, 1)
 
@@ -699,14 +699,14 @@ function Elements.Keybind(section, cfg)
 		Name = "Key",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(80, 26),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(88, 28),
+		BackgroundColor3 = C.cardSecondary,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(button, 7)
+	Util.corner(button, 8)
 	local stroke = Util.stroke(button, C.border, 1)
 
 	local text = label({
