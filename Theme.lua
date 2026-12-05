@@ -15,6 +15,7 @@ Theme.Colors = {
 	accent = Color3.fromHex("#FFB52E"),
 	border = Color3.fromHex("#242424"),
 	danger = Color3.fromHex("#D9534F"),
+	success = Color3.fromHex("#4CAF50"),
 	white = Color3.fromHex("#FFFFFF"),
 	black = Color3.fromHex("#0A0A0A"),
 }

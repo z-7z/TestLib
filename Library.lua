@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 
 local Theme = require(script.Theme)
 local Util = require(script.Util)
@@ -98,6 +99,7 @@ function Window.new(config)
 	self.navsById = {}
 	self.tabsById = {}
 	self.tabCounter = 0
+	self.notifyCounter = 0
 	self.activeNav = nil
 
 	local parent = config.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -136,6 +138,29 @@ function Window.new(config)
 	end
 	updateScale()
 	self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
+	self.UIScale = uiScale
+
+	self.NotifyHolder = create("Frame", {
+		Name = "Notifications",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 16),
+		Size = UDim2.new(0, 280, 1, -32),
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+	}, self.Gui)
+	create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
+	}, self.NotifyHolder)
+	local notifyScale = create("UIScale", { Scale = 1 }, self.NotifyHolder)
+	local function updateNotifyScale()
+		local viewport = Workspace.CurrentCamera.ViewportSize
+		notifyScale.Scale = math.clamp((viewport.X - 16) / 312, 0.6, 1)
+	end
+	updateNotifyScale()
+	self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
 
 	local navBar = create("Frame", {
 		Name = "NavigationBar",
@@ -217,6 +242,57 @@ function Window.new(config)
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 	}, content)
+
+	if config.Draggable ~= false then
+		local dragBar = create("TextButton", {
+			Name = "DragBar",
+			Size = UDim2.new(1, 0, 0, S.Topbar),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+		}, content)
+		local dragging = false
+		local startPoint = Vector2.zero
+		local startPosition = container.Position
+
+		dragBar.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				dragging = true
+				startPoint = Vector2.new(input.Position.X, input.Position.Y)
+				startPosition = container.Position
+			end
+		end)
+
+		self.maid:Give(UserInputService.InputChanged:Connect(function(input)
+			if
+				dragging
+				and (
+					input.UserInputType == Enum.UserInputType.MouseMovement
+					or input.UserInputType == Enum.UserInputType.Touch
+				)
+			then
+				local delta = (Vector2.new(input.Position.X, input.Position.Y) - startPoint) / uiScale.Scale
+				container.Position = UDim2.new(
+					startPosition.X.Scale,
+					startPosition.X.Offset + delta.X,
+					startPosition.Y.Scale,
+					startPosition.Y.Offset + delta.Y
+				)
+			end
+		end))
+
+		self.maid:Give(UserInputService.InputEnded:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				dragging = false
+			end
+		end))
+	end
 
 	self.maid:Give(UserInputService.InputChanged:Connect(function(input)
 		if
@@ -426,6 +502,150 @@ end
 
 function Window:GetTab(id)
 	return self.tabsById[id]
+end
+
+function Window:Notify(cfg)
+	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
+	self.notifyCounter = self.notifyCounter + 1
+	local duration = cfg.Duration or 4
+	local tone = C.accent
+	if cfg.Type == "error" then
+		tone = C.danger
+	elseif cfg.Type == "success" then
+		tone = C.success
+	end
+
+	local wrapper = create("Frame", {
+		Name = "Toast",
+		LayoutOrder = self.notifyCounter,
+		Size = UDim2.fromOffset(280, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	}, self.NotifyHolder)
+
+	local card = create("Frame", {
+		Name = "Card",
+		Position = UDim2.fromOffset(320, 0),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, wrapper)
+	Util.corner(card, 10)
+	Util.stroke(card, C.border, 1)
+	Util.padding(card, 12, 14, 14, 14)
+	Util.list(card, 3)
+
+	label({
+		Name = "Title",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = cfg.Title or "Notification",
+		TextSize = 13,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.text,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	}, card)
+
+	if cfg.Content and cfg.Content ~= "" then
+		label({
+			Name = "Content",
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = cfg.Content,
+			TextSize = 12,
+			TextColor3 = C.secondary,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		}, card)
+	end
+
+	local bar = create("Frame", {
+		Name = "Progress",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = tone,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, card)
+
+	local closed = false
+	local toast = {}
+
+	function toast:Close()
+		if closed then
+			return
+		end
+		closed = true
+		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(320, 0) })
+		t.Completed:Once(function()
+			wrapper:Destroy()
+		end)
+	end
+
+	local hit = create("TextButton", {
+		Name = "Hit",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 3,
+	}, card)
+	hit.MouseButton1Click:Connect(function()
+		toast:Close()
+	end)
+
+	tween(card, T.Slow, { Position = UDim2.fromOffset(0, 0) })
+
+	if duration > 0 then
+		tween(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+		task.delay(duration, function()
+			toast:Close()
+		end)
+	else
+		bar.Visible = false
+	end
+
+	return toast
+end
+
+function Window:GetConfig()
+	local data = {}
+	for flag, object in self.Flags do
+		local value = object:GetValue()
+		if typeof(value) == "EnumItem" then
+			value = value.Name
+		end
+		data[flag] = value
+	end
+	return data
+end
+
+function Window:SetConfig(data)
+	for flag, value in data do
+		local object = self.Flags[flag]
+		if object then
+			pcall(object.SetValue, object, value, false)
+		end
+	end
+end
+
+function Window:SaveConfig()
+	return HttpService:JSONEncode(self:GetConfig())
+end
+
+function Window:LoadConfig(json)
+	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
+	if ok and type(data) == "table" then
+		self:SetConfig(data)
+		return true
+	end
+	return false
 end
 
 function Window:SetVisible(visible)
@@ -950,6 +1170,22 @@ end
 
 function Section:AddLabel(cfg)
 	return Elements.Label(self, cfg)
+end
+
+function Section:AddSlider(cfg)
+	return Elements.Slider(self, cfg)
+end
+
+function Section:AddDropdown(cfg)
+	return Elements.Dropdown(self, cfg)
+end
+
+function Section:AddInput(cfg)
+	return Elements.Input(self, cfg)
+end
+
+function Section:AddKeybind(cfg)
+	return Elements.Keybind(self, cfg)
 end
 
 function Section:SetTitle(text)
