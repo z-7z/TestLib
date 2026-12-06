@@ -198,12 +198,6 @@ local function makeCircleActionRow(parent, actions, yOffset, centered)
 	return row
 end
 
--- ============================================================================
--- NEW REFERENCE-INSPIRED CARDS (v3.1.0)
--- ============================================================================
-
--- A. Hero Metric Card with ambient corner mesh glow, glass period dropdown,
---    bold hero figure, breakdown rows with directional deltas, and fading sparkline.
 function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local glow = cfg.Glow
@@ -221,7 +215,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	}, card)
 	padding(body, 18, 20, 16, 20)
 
-	-- Header row
 	local hdr = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, 38),
@@ -275,7 +268,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, hdr)
 
-	-- Right glass controls: Period cycler pill + optional overflow dots pill
 	local rightBar = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, -1),
@@ -371,7 +363,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		end)
 	end
 
-	-- Giant Hero Value
 	local function formatHero(val, prefix, suffix)
 		local out = ""
 		if prefix and prefix ~= "" then
@@ -397,7 +388,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, body)
 
-	-- Breakdown rows
 	local bdHolder = create("Frame", {
 		Name = "Breakdown",
 		Position = UDim2.fromOffset(0, 108),
@@ -466,7 +456,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		end
 	end
 
-	-- Bottom fading sparkline
 	local spark = Charts.Sparkline(body, UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 1, -52))
 
 	local api = { Instance = card, TitleLabel = titleLbl, CaptionLabel = captionLbl, ValueLabel = valLbl, Sparkline = spark }
@@ -530,9 +519,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- B. Tabbed Data Table Card (Advances + Billing & Invoice fusion)
---    Inline filter tabs with crisp white bottom active bar, selected row highlight,
---    dot-prefixed tinted status pills, and optional trailing right arrow.
 function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local tabsDef = cfg.Tabs or { "All" }
@@ -546,7 +532,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	local card = mountCardRoot(tab, "TabbedTable", cfg.Height or 296, parentOverride, propsOverride, R.HeroCard, cfg.Glow, C.border)
 	card.ClipsDescendants = true
 
-	-- Top Header Bar (48px) with bottom hairline divider
 	local hdr = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, 48),
@@ -587,7 +572,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, hdr)
 
-	-- Inline filter tabs with bottom crisp white rounded-top indicator
 	local tabBar = create("Frame", {
 		Name = "FilterTabs",
 		AnchorPoint = Vector2.new(1, 0),
@@ -671,7 +655,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 		end
 	end
 
-	-- Column geometry
 	local colCount = math.max(1, #columns)
 	local colWidths = {}
 	if colCount == 2 then
@@ -694,7 +677,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	end
 	local rightPad = showArrow and 26 or 8
 
-	-- Column headers row
 	local colHdr = create("Frame", {
 		Name = "Columns",
 		Position = UDim2.fromOffset(18, 56),
@@ -917,7 +899,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- C. Cashflow / Diverging Bar Chart Card (Image 2 style)
 function Widgets.CashflowCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "CashflowCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -960,7 +941,6 @@ function Widgets.CashflowCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- D. Area Line Chart Card with timeframe pill switcher & action pills (Image 2 Apple Inc. style)
 function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "AreaChartCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -969,7 +949,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	local ranges = cfg.Ranges or {}
 	local activeRangeIdx = cfg.DefaultRange or math.min(3, math.max(1, #ranges))
 
-	-- Top title + timeframe pills
 	local top = create("Frame", {
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 1,
@@ -1011,7 +990,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 
 	local area = Charts.AreaLine(card, UDim2.new(1, 0, 1, -86), UDim2.fromOffset(0, 40))
 
-	-- Bottom row: Value + delta left, 1–2 pill CTA buttons right
 	local bot = create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
@@ -1183,7 +1161,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- E. Segmented Glowing Purple Donut Card with pagination dots (Image 2 May, 2023 / Expenses)
 function Widgets.SegmentedDonutCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "SegmentedDonutCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -1278,7 +1255,6 @@ function Widgets.SegmentedDonutCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- F. Spotlight Card Carousel (Image 2 Credit cards showcase — general-purpose pass/plan/profile carousel)
 function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "SpotlightCard", cfg.Height or 292, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -1366,7 +1342,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 				}),
 			}, btn)
 
-			-- Soft diagonal fiber sheen strips
 			for s = 1, 3 do
 				local band = create("Frame", {
 					AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1382,7 +1357,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 			end
 		end
 
-		-- Top emblems: diamond dots left + twin overlapping circles right
 		local dotMark = create("Frame", {
 			Position = UDim2.fromOffset(12, 12),
 			Size = UDim2.fromOffset(12, 12),
@@ -1421,7 +1395,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 		}, btn)
 		corner(cB, 99)
 
-		-- Balance / Value
 		label({
 			Position = UDim2.fromOffset(12, isCenter and 68 or 58),
 			Size = UDim2.new(1, -24, 0, 12),
@@ -1442,7 +1415,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 			ZIndex = 7,
 		}, btn)
 
-		-- Frosted bottom glass strip
 		local glass = create("Frame", {
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
@@ -1568,7 +1540,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- G. Tile Deck Card (Image 2 Home / Transactions — big hero metric + 2-row colored tile grid + circular action buttons)
 function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "TileDeckCard", cfg.Height or 292, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -1797,7 +1768,6 @@ function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- H. Sleek Compact Banner Card (Image 1 bottom Chartly / Revenue Rate bar)
 function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "BannerCard", cfg.Height or 66, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -1820,7 +1790,6 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	if cfg.Icon then
 		Icons.create(tile, cfg.Icon, 17, C.pureWhite, UDim2.fromScale(0.5, 0.5), 5)
 	else
-		-- Luminous pearl/violet gradient orb matching Image 1's bottom Chartly icon
 		local orb = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -1929,7 +1898,6 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- I. Flexible horizontal BentoRow helper — compose any mix of cards side by side
 function Widgets.BentoRow(tab, cfg)
 	cfg = cfg or {}
 	local height = cfg.Height or 260
@@ -2030,12 +1998,6 @@ function Widgets.BentoRow(tab, cfg)
 	return handles, row
 end
 
--- ============================================================================
--- EXISTING BACKWARDS-COMPATIBLE WIDGETS (upgraded to obsidian glass card style)
--- ============================================================================
-
--- 1. Top KPI Stat Row (unified 3-compartment bar + optional donut card, OR standalone cards)
--- Supports Chart = "blue" | "green" | "segments" | "donut" | nil
 function Widgets.StatRow(tab, cards, height)
 	cards = cards or {}
 	local count = #cards
@@ -2395,7 +2357,6 @@ function Widgets.StatRow(tab, cards, height)
 	return handles
 end
 
--- 2. Mini chart card & row
 function Widgets.buildMiniChartCard(parent, cfg, props)
 	local card = Util.card(parent, props or {}, R.Card, C.border, cfg.Glow or "subtle")
 	local body = create("Frame", {
@@ -2452,7 +2413,6 @@ function Widgets.buildMiniChartCard(parent, cfg, props)
 		ZIndex = 3,
 	}, body)
 
-	-- Faint reference hairline behind mini plot
 	create("Frame", {
 		Name = "GuideLine",
 		Position = UDim2.new(0, 0, 1, -24),
@@ -2524,7 +2484,6 @@ function Widgets.ChartRow(tab, cards, height)
 	return handles
 end
 
--- 3. Quick Actions 2-column hairline-divided card
 function Widgets.QuickActions(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local actions = cfg.Actions or {}
@@ -2620,7 +2579,6 @@ function Widgets.QuickActions(tab, cfg, parentOverride, propsOverride)
 	return { Instance = qaCard }
 end
 
--- 4. Dark rounded data Table with colored avatar badges & dot-prefixed status pills
 function Widgets.Table(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local columns = cfg.Columns or { "Name", "Info", "Status" }
@@ -2823,7 +2781,6 @@ function Widgets.Table(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- 5. Combined 2-column dashboard middle band (Left: 2 mini charts + QuickActions | Right: Table)
 function Widgets.DashboardGrid(tab, cfg)
 	cfg = cfg or {}
 	local height = cfg.Height or 268
@@ -2882,7 +2839,6 @@ function Widgets.DashboardGrid(tab, cfg)
 	}
 end
 
--- 6. Bottom wide horizontal Card Strip with prev/next arrows & optional action button
 function Widgets.CardStrip(tab, cfg)
 	cfg = cfg or {}
 	tab.sectionCounter += 1
@@ -3118,7 +3074,6 @@ function Widgets.CardStrip(tab, cfg)
 	return api
 end
 
--- Responsive filterable bento CardGrid (ideal for Item Shops, HUD Modules, Presets, Catalogs)
 function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local cols = math.clamp(tonumber(cfg.Columns) or 3, 1, 4)
@@ -3220,7 +3175,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 			end
 		end
 
-		-- Right filter pills & counter chip
 		local rightBar = create("Frame", {
 			Name = "FilterBar",
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -3447,7 +3401,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				local tileStroke = stroke(tile, isActive and fg or Color3.fromHex("#252525"), 1, isActive and 0.45 or 0)
 				local tileScale = create("UIScale", { Scale = 1 }, tile)
 
-				-- Seamless atmospheric top gradient wash (pure vertical fade to zero — no hard edge)
 				local wash = create("Frame", {
 					Name = "ToneWash",
 					Size = UDim2.fromScale(1, 0.78),
@@ -3491,7 +3444,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				local topLine = Util.topHighlight(tile, 0.58, 4)
 				topLine.BackgroundTransparency = isActive and 0 or 0.45
 
-				-- Staggered pop animation when switching categories
 				if animate then
 					tileScale.Scale = 0.93
 					local delaySec = (idx - 1) * 0.025
@@ -3506,12 +3458,10 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					end
 				end
 
-				-- Optional diagonal shimmer on featured spotlight items
 				if it.Shimmer then
 					Util.shimmer(tile, tab and tab.maid, C.pureWhite, 0.93, 5.2)
 				end
 
-				-- Top strip: Icon tile + rarity/status tag pill
 				local icTile = create("Frame", {
 					Name = "IconTile",
 					Position = UDim2.fromOffset(13, 13),
@@ -3560,7 +3510,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					}, tagPill)
 				end
 
-				-- Title & subtitle
 				label({
 					Name = "Title",
 					Position = UDim2.fromOffset(13, 55),
@@ -3587,7 +3536,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer divider
 				create("Frame", {
 					Name = "FooterLine",
 					AnchorPoint = Vector2.new(0, 1),
@@ -3598,7 +3546,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer price / metric on left
 				local priceLbl = label({
 					Name = "Price",
 					AnchorPoint = Vector2.new(0, 1),
@@ -3612,7 +3559,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer action button pill on right
 				local idleAct = tostring(it.ActionText or "Select")
 				local onAct = tostring(it.ActiveActionText or "Active")
 				local curAct = isActive and onAct or idleAct
@@ -3636,7 +3582,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				corner(actBtn, R.Pill)
 				local actStroke = stroke(actBtn, isActive and C.pureWhite or Color3.fromHex("#343434"), 1)
 
-				-- Invisible background hit button so clicking anywhere on the card works
 				local hit = create("TextButton", {
 					Name = "Hit",
 					Size = UDim2.fromScale(1, 1),

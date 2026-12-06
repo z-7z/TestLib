@@ -21,15 +21,15 @@
 		└── Streak (Streak.lua)
 
 	Topological module order:
-		1. Theme (Theme.lua) [sha256:357540d016ce] — deps: none
-		2. Util (Util.lua) [sha256:eb9459290964] — deps: Theme
-		3. Icons (Icons.lua) [sha256:6c82e9a003b1] — deps: Util
-		4. TabsBar (TabsBar.lua) [sha256:e9ee1b9c4e46] — deps: Theme, Util, Icons
-		5. Elements (Elements.lua) [sha256:da293d24670b] — deps: Util, Theme, Icons
-		6. Charts (Charts.lua) [sha256:a7d4148eff68] — deps: Theme, Util
-		7. Widgets (Widgets.lua) [sha256:5066be7efa72] — deps: Theme, Util, Icons, Charts
-		8. Streak (Streak.lua) [sha256:559e2d21345f] — deps: Theme, Util
-		9. Library (Library.lua) [sha256:656652331e82] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets, Streak
+		1. Theme (Theme.lua) [sha256:72f40583f902] — deps: none
+		2. Util (Util.lua) [sha256:f1600622f10d] — deps: Theme
+		3. Icons (Icons.lua) [sha256:970e1d5a9859] — deps: Util
+		4. TabsBar (TabsBar.lua) [sha256:f7ffa98fe097] — deps: Theme, Util, Icons
+		5. Elements (Elements.lua) [sha256:d035997de723] — deps: Util, Theme, Icons
+		6. Charts (Charts.lua) [sha256:80a1f1bb71a4] — deps: Theme, Util
+		7. Widgets (Widgets.lua) [sha256:339a4141b7ef] — deps: Theme, Util, Icons, Charts
+		8. Streak (Streak.lua) [sha256:aec40ce19cb4] — deps: Theme, Util
+		9. Library (Library.lua) [sha256:fa546ce906be] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets, Streak
 ]]
 
 local __nativeRequire = require
@@ -172,7 +172,6 @@ __register("Library.Theme", function(script, require)
 local Theme = {}
 
 Theme.Colors = {
-	-- Pure neutral OLED carbon & monochrome glass palette (zero navy/purple surface cast)
 	mainBackground = Color3.fromHex("#040404"),
 	window = Color3.fromHex("#080808"),
 	background = Color3.fromHex("#080808"),
@@ -192,13 +191,11 @@ Theme.Colors = {
 	borderSubtle = Color3.fromHex("#191919"),
 	borderFocus = Color3.fromHex("#3A3A3A"),
 
-	-- Typography (true crisp neutral greys)
 	text = Color3.fromHex("#F5F5F5"),
 	textSoft = Color3.fromHex("#D0D0D0"),
 	secondary = Color3.fromHex("#8A8A8A"),
 	muted = Color3.fromHex("#565656"),
 
-	-- Signature Electric Violet & Aurora Glow accents (used for highlights & photo bento charts)
 	accent = Color3.fromHex("#8B5CF6"),
 	accentBright = Color3.fromHex("#A855F7"),
 	accentLight = Color3.fromHex("#C084FC"),
@@ -213,7 +210,6 @@ Theme.Colors = {
 	peach = Color3.fromHex("#F7B6A2"),
 	blush = Color3.fromHex("#FFE1D4"),
 
-	-- Semantic tones (backwards compatible)
 	blue = Color3.fromHex("#3478F6"),
 	blueTrack = Color3.fromHex("#1B2433"),
 	bluePillBg = Color3.fromHex("#131F32"),
@@ -226,7 +222,6 @@ Theme.Colors = {
 	yellowPillBg = Color3.fromHex("#262111"),
 	amber = Color3.fromHex("#E59B3E"),
 
-	-- Legacy semantic aliases (used by Elements & Notify)
 	danger = Color3.fromHex("#F16D79"),
 	success = Color3.fromHex("#35D878"),
 	white = Color3.fromHex("#F5F5F5"),
@@ -409,8 +404,6 @@ function Util.label(props, parent)
 	return Util.create("TextLabel", base, parent)
 end
 
--- Adds pure-Instance UIGradient ambient corner glow inside a ClipsDescendants card.
--- Presets: "aurora" (warm peach -> magenta -> electric violet), "violet", "subtle", "emerald", "blue".
 function Util.ambientGlow(card, preset)
 	if not preset or preset == false then
 		return nil
@@ -453,8 +446,6 @@ function Util.ambientGlow(card, preset)
 	end
 
 	if preset == "aurora" then
-		-- Pure full-card seamless multi-angle linear washes (zero hard circle edges!)
-		-- 1. Wide warm-peach -> rose-magenta -> electric-violet diagonal bloom from top-right
 		addLayer({ Name = "DiagonalAurora" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFE8DC")),
 			ColorSequenceKeypoint.new(0.14, C.peach),
@@ -471,7 +462,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 
-		-- 2. Right-edge vivid magenta-violet vertical-skew glow (keeps left side deep obsidian)
 		addLayer({ Name = "RightMagentaSweep" }, {
 			ColorSequenceKeypoint.new(0, C.pink),
 			ColorSequenceKeypoint.new(0.26, C.accentBright),
@@ -485,7 +475,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 172)
 
-		-- 3. Top-right warm peach/blush specular highlight
 		addLayer({ Name = "TopRightWarmth" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFF1E8")),
 			ColorSequenceKeypoint.new(0.24, C.peach),
@@ -499,7 +488,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 118)
 
-		-- 4. Soft dark bottom vignette so axis labels & bottom edge stay crisp obsidian
 		addLayer({ Name = "BottomVignette" }, {
 			ColorSequenceKeypoint.new(0, C.card),
 			ColorSequenceKeypoint.new(1, C.card),
@@ -510,7 +498,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, -90)
 	elseif preset == "violet" then
-		-- Tight crisp top-right violet edge bloom without tinting the whole card navy
 		addLayer({ Name = "VioletWash" }, {
 			ColorSequenceKeypoint.new(0, C.accentLight),
 			ColorSequenceKeypoint.new(0.32, C.accent),
@@ -545,7 +532,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 	else
-		-- Pure neutral silver-glass vertical top sheen + specular top hairline (zero purple/navy cast)
 		addLayer({ Name = "SilverSheen" }, {
 			ColorSequenceKeypoint.new(0, C.pureWhite),
 			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#CFCFCF")),
@@ -562,7 +548,6 @@ function Util.ambientGlow(card, preset)
 	return holder
 end
 
--- Adds a delicate 1px horizontal fading specular highlight along the top edge of a dark glass container.
 function Util.topHighlight(parent, peakTransparency, zIndex)
 	local line = Util.create("Frame", {
 		Name = "TopHighlight",
@@ -810,9 +795,7 @@ function Util.newHover()
 	return hover
 end
 
--- Pure-scale expanding frosted glass sheen inside a rounded button/card.
 -- Uses ZERO pixel offsets (Size stays strictly within 0..1 Scale) so it can
--- NEVER expand AutomaticSize.Y / AutomaticCanvasSize ancestors in Roblox.
 function Util.ripple(parent, color, startAlpha, duration)
 	if not parent or not parent.Parent then
 		return
@@ -856,7 +839,6 @@ function Util.ripple(parent, color, startAlpha, duration)
 	t:Play()
 end
 
--- Elastic UIScale bump (reuses PopScale child so repeated triggers never stack).
 function Util.pop(instance, peakScale, baseScale)
 	if not instance or not instance.Parent then
 		return
@@ -878,7 +860,6 @@ function Util.pop(instance, peakScale, baseScale)
 	end
 end
 
--- Playful damped wiggle for notification bell or alert icons.
 function Util.wiggle(instance, angle)
 	if not instance or not instance.Parent then
 		return
@@ -905,7 +886,6 @@ function Util.wiggle(instance, angle)
 	runNext()
 end
 
--- Gentle looping breathing pulse for live/synced status dots.
 function Util.pulseDot(dot, maid, period)
 	if not dot then
 		return
@@ -958,7 +938,6 @@ function Util.pulseDot(dot, maid, period)
 	task.delay(0.4, tickPulse)
 end
 
--- Subtle periodic diagonal light sweep across a ClipsDescendants hero/banner card.
 function Util.shimmer(parent, maid, color, peakTrans, interval)
 	if not parent then
 		return
@@ -1014,9 +993,6 @@ function Util.shimmer(parent, maid, color, peakTrans, interval)
 	return overlay
 end
 
--- ============================================================================
--- Subtle UI Sound Engine (Modern public SFX + guaranteed local client fallback)
--- ============================================================================
 local SOUND_PRESETS = {
 	Modern = {
 		click = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.14, fbPitch = 1.65 },
@@ -1211,7 +1187,6 @@ function Sound.play(name, pitchScale)
 
 		s:Play()
 
-		-- If a remote rbxassetid fails to stream in restricted networks, remember & switch to built-in client sound
 		if not useFallback and spec.fb and string.sub(sid, 1, 13) == "rbxassetid://" then
 			task.delay(0.45, function()
 				if not cleaned and s.Parent and not s.IsLoaded and s.TimeLength == 0 then
@@ -1243,9 +1218,7 @@ local Util = require(script.Parent.Util)
 local Icons = {}
 
 -- Each spec is: { cx, cy, w, h, mode ("f"=fill, "o"=outline), cornerRadius, rotation?, strokeThickness? }
--- Drawn inside a normalized 20x20 coordinate box scaled via UIScale.
 Icons.Shapes = {
-	-- Exact TabsBar icon shapes
 	list = { { 10, 5, 14, 2, "f", 1 }, { 10, 10, 14, 2, "f", 1 }, { 10, 15, 14, 2, "f", 1 } },
 	archive = { { 10, 6, 16, 4, "o", 1 }, { 10, 13, 14, 8, "o", 2 }, { 10, 12, 4, 2, "f", 1 } },
 	circle = { { 10, 10, 15, 15, "o", 8 } },
@@ -1324,7 +1297,6 @@ Icons.Shapes = {
 		{ 10, 10, 4.2, 4.2, "f", 99 },
 	},
 
-	-- Additional general-purpose icons
 	gear = {
 		{ 10, 10, 10.4, 10.4, "o", 6, 0, 1.5 },
 		{ 10, 10, 4.0, 4.0, "o", 3, 0, 1.4 },
@@ -1345,7 +1317,6 @@ Icons.Shapes = {
 		{ 16.0, 10.5, 4.2, 1.6, "f", 1 },
 	},
 
-	-- Lunor Hub dashboard monochrome vector icons
 	lunor = {
 		{ 6.2, 10, 3.0, 11.2, "f", 1.2 },
 		{ 13.8, 10, 3.0, 11.2, "f", 1.2 },
@@ -1354,7 +1325,6 @@ Icons.Shapes = {
 		{ 10, 10, 3.8, 3.8, "f", 1.2, 45 },
 	},
 	grid = {
-		-- 2x2 rounded squares (exact reference Dashboard icon)
 		{ 6.5, 6.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
 		{ 13.5, 6.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
 		{ 6.5, 13.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
@@ -1399,7 +1369,6 @@ Icons.Shapes = {
 		{ 14.5, 11.5, 2.4, 10.0, "f", 1 },
 	},
 	headset = {
-		-- Reference bottom support icon
 		{ 10, 9.2, 12.2, 11.6, "o", 7, 0, 1.4 },
 		{ 4.1, 12.4, 2.8, 5.2, "f", 1.2 },
 		{ 15.9, 12.4, 2.8, 5.2, "f", 1.2 },
@@ -1762,8 +1731,6 @@ local create, tween, label = Util.create, Util.tween, Util.label
 
 local TabsBar = {}
 
--- Mounts the 2-column custom TabsBar (floating capsule NavigationBar + rounded TabsSidebar)
--- styled in the modern dark Lunor theme.
 function TabsBar.mountShell(parent, config)
 	config = config or {}
 	local pad = config.OuterPad ~= nil and config.OuterPad or S.OuterPad
@@ -1783,7 +1750,6 @@ function TabsBar.mountShell(parent, config)
 	Util.stroke(navBar, C.borderSubtle, 1)
 	Util.topHighlight(navBar, 0.78, 1)
 
-	-- Refined brushed-graphite glass squircle brand mark
 	local logo = create("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1831,7 +1797,6 @@ function TabsBar.mountShell(parent, config)
 		Util.pop(logoIcon.holder, 1.18)
 	end)
 
-	-- Hairline divider below logo
 	create("Frame", {
 		Name = "LogoDivider",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1852,7 +1817,6 @@ function TabsBar.mountShell(parent, config)
 	local navLayout = Util.list(navList, 6)
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-	-- Hairline divider above bottom utility nav buttons
 	create("Frame", {
 		Name = "BottomDivider",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -1889,7 +1853,6 @@ function TabsBar.mountShell(parent, config)
 	Util.stroke(sidebarHolder, C.border, 1)
 	Util.topHighlight(sidebarHolder, 0.78, 5)
 
-	-- Optional tooltip pill rendered in parent above everything
 	local tooltip = create("Frame", {
 		Name = "NavTooltip",
 		Size = UDim2.fromOffset(100, 28),
@@ -1929,8 +1892,6 @@ function TabsBar.mountShell(parent, config)
 	}
 end
 
--- Creates a sleek 38x38 ghost/squircle NavigationBar icon button with left edge active notch,
--- hover tooltip, press scale & inverted monochrome micro-badge.
 function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onClick, shell)
 	local id = cfg.Id or ("nav_" .. order)
 	local wrapper = create("Frame", {
@@ -1940,7 +1901,6 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		BackgroundTransparency = 1,
 	}, host)
 
-	-- Flush inner-left active indicator notch
 	local indicator = create("Frame", {
 		Name = "ActiveNotch",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -2088,7 +2048,6 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	return state
 end
 
--- Creates a refined sidebar header band, hairline divider, and clipped TabsScroller.
 function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText)
 	local hasSub = subtitleText ~= nil and subtitleText ~= ""
 	local topOffset = hasSub and 58 or 48
@@ -2160,7 +2119,6 @@ function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText
 	return scroller, title
 end
 
--- Creates a compact 22x22 rounded-6 hover action icon button (chevup, chevdown, close).
 function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColor, onClick)
 	local button = create("TextButton", {
 		LayoutOrder = order,
@@ -2197,7 +2155,6 @@ function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColo
 	return button
 end
 
--- Creates a collapsible tab group with optional title header and "Add ..." row.
 function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	local holder = create("Frame", {
 		Name = cfg.Id or cfg.Title or ("Group_" .. order),
@@ -2353,7 +2310,6 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	}
 end
 
--- Creates a single 36px obsidian-glass tab row with crisp active highlight pill, indicator, icon, name & counter pill.
 function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover, maid, callbacks)
 	local pinned = cfg.Pinned == true or cfg.Locked == true
 
@@ -2578,7 +2534,6 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 	return rowObj
 end
 
--- Standalone compact TabsBar (336x640 default) styled in the modern dark Lunor theme.
 function TabsBar.new(config)
 	config = config or {}
 	local maid = Util.Maid.new()
@@ -2937,7 +2892,6 @@ local function createRow(section, name, description, reserve, cfg)
 	local fg, bg, br, washCol = resolveTone(toneInput)
 	local rightCol = cfg._rightGlowColor or (hasTone and washCol or Color3.fromHex("#9DA4BC"))
 
-	-- Sculpted obsidian-glass row card (concentric UICorner overlays — 100% real-Roblox rx=0 safe)
 	local ROW_RADIUS = 13
 	local row = create("Frame", {
 		Name = name,
@@ -2951,7 +2905,6 @@ local function createRow(section, name, description, reserve, cfg)
 	}, section.Body)
 	Util.corner(row, ROW_RADIUS)
 
-	-- Pure OLED black sculpted obsidian-glass fill (zero color cast — pure neutral carbon)
 	create("UIGradient", {
 		Name = "SurfaceGrad",
 		Rotation = 90,
@@ -2962,7 +2915,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, row)
 
-	-- Subtle monochrome silver overhead glass sheen (pure black onyx depth, concentric corner)
 	local toneWash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 1),
@@ -2987,7 +2939,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, toneWash)
 
-	-- Right-side whisper monochrome catch-light (only softly wakes up when a Toggle is ON)
 	local rightWash = create("Frame", {
 		Name = "RightWash",
 		Size = UDim2.fromScale(1, 1),
@@ -3012,7 +2963,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, rightWash)
 
-	-- Top hover luminance veil (pure neutral glass lift without mutating #FFFFFF row base)
 	local hoverVeil = create("Frame", {
 		Name = "HoverVeil",
 		Size = UDim2.fromScale(1, 1),
@@ -3036,7 +2986,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, hoverVeil)
 
-	-- Crisp 1px inset top specular glass lip (strictly inside rounded corners, pure silver-white)
 	local topRim = create("Frame", {
 		Name = "TopRim",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -3058,7 +3007,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, topRim)
 
-	-- Pure neutral sculpted bevel border (bright top-left specular edge fading to deep black-grey)
 	local idleStrokeTrans = 0.14
 	local leftBevel = Color3.fromHex("#363636")
 	local rowStroke = Util.stroke(row, C.pureWhite, 1, idleStrokeTrans)
@@ -3072,7 +3020,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, rowStroke)
 
-	-- Subtle animated left focus rail on hover (clean monochrome silver)
 	local hoverRail = create("Frame", {
 		Name = "HoverRail",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -3107,7 +3054,6 @@ local function createRow(section, name, description, reserve, cfg)
 			ZIndex = 2,
 		}, row)
 		Util.corner(iconBox, 9)
-		-- Pure black onyx glass icon tile (only the crisp icon glyph carries subtle tone color)
 		create("UIGradient", {
 			Rotation = 135,
 			Color = ColorSequence.new({
@@ -3370,7 +3316,6 @@ local function finish(section, cfg, object, row, title, detail)
 		return self
 	end
 
-	-- Inline Disabled / Lock overlay (pure OLED translucent veil with concentric r=13 corner)
 	local disabledState = false
 	local lockVeil, lockBadge, lockLabel
 	function object:SetDisabled(disabled, reason)
@@ -3433,7 +3378,6 @@ local function finish(section, cfg, object, row, title, detail)
 		return disabledState
 	end
 
-	-- Floating hover Tooltip support (rendered in top-level Window Gui, never clipped by ScrollingFrame)
 	local tooltipText = type(cfg.Tooltip) == "string" and cfg.Tooltip or nil
 	local tooltipBound = false
 	local function ensureTooltipHook()
@@ -3516,9 +3460,7 @@ local function normalize(cfg, key)
 	return cfg or {}
 end
 
--- Aurora mesh & iridescent-outline pill button styles (inspired by soft glass capsule buttons)
 local BUTTON_STYLES = {
-	-- Dark obsidian capsule with iridescent lavender-to-azure hairline stroke
 	default = {
 		baseBg = Color3.fromHex("#0B0B10"),
 		hoverBg = Color3.fromHex("#13131C"),
@@ -3539,7 +3481,6 @@ local BUTTON_STYLES = {
 			rot = 18,
 		},
 	},
-	-- Dark obsidian capsule with pastel mint-butter-rose gradient border
 	rose_prism = {
 		baseBg = Color3.fromHex("#0C0B0F"),
 		hoverBg = Color3.fromHex("#151218"),
@@ -3561,7 +3502,6 @@ local BUTTON_STYLES = {
 			rot = -12,
 		},
 	},
-	-- Smoky frosted glass capsule with subtle sage, copper & plum bloom
 	smoky = {
 		baseBg = Color3.fromHex("#14151A"),
 		hoverBg = Color3.fromHex("#1C1D24"),
@@ -3586,7 +3526,6 @@ local BUTTON_STYLES = {
 		bloom = Color3.fromHex("#E09458"),
 		bloomTrans = 0.62,
 	},
-	-- Luminous pearlescent pastel aurora mesh capsule (dark crisp text)
 	primary = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -3612,7 +3551,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.22,
 		bold = true,
 	},
-	-- Vivid electric sky-blue to icy white & warm champagne cream mesh capsule
 	ice = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -3638,7 +3576,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.28,
 		bold = true,
 	},
-	-- Electric aqua-mint to pastel orchid-pink luminous capsule
 	mint = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -3664,7 +3601,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.20,
 		bold = true,
 	},
-	-- Aurora teal + electric violet + deep obsidian cyber mesh capsule
 	accent = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -3691,7 +3627,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.42,
 		bold = true,
 	},
-	-- Deep obsidian emerald capsule with glowing mint-emerald border & wash
 	green = {
 		baseBg = Color3.fromHex("#08140F"),
 		hoverBg = Color3.fromHex("#0D2118"),
@@ -3754,7 +3689,6 @@ function Elements.Button(section, cfg)
 	}, row)
 	Util.corner(chip, 99)
 
-	-- Gradient hairline capsule border (UIGradient on #FFFFFF UIStroke)
 	local chipStroke = Util.stroke(chip, C.pureWhite, 1.1, style.strokeTrans or 0.1)
 	local strokeGrad = create("UIGradient", {
 		Rotation = style.strokeRot or 0,
@@ -3777,7 +3711,6 @@ function Elements.Button(section, cfg)
 			Color = makeColorSeq(style.mesh),
 		}, meshBg)
 
-		-- Full-capsule bottom glow (exact concentric UICorner=99, zero square corner leak in Roblox)
 		if style.bloom then
 			bloomLayer = create("Frame", {
 				Name = "MeshBloom",
@@ -3927,7 +3860,6 @@ function Elements.Button(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Tactile frosted-glass toggle tones (default: warm backlit amber-orange glass matching reference)
 local TOGGLE_TONES = {
 	amber = {
 		coreBright = Color3.fromHex("#FFAF38"),
@@ -3989,8 +3921,6 @@ function Elements.Toggle(section, cfg)
 
 	local SLIDE_TWEEN = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-	-- Outer recessed matte capsule track (68x28) — every child uses concentric UICorner(99) & strict insets
-	-- so NOTHING ever pokes past rounded corners under Roblox's rectangular Frame ClipsDescendants.
 	local track = create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -4011,7 +3941,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, trackStroke)
 
-	-- Concentric full-pill backlit glow (66x26, UICorner=99 — matches track curve perfectly, zero overflow)
 	local coreGlow = create("Frame", {
 		Name = "CoreGlow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4042,7 +3971,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, coreGlow)
 
-	-- Recessed subtle dark inner ring when OFF for machined depth
 	local coreOrb = create("Frame", {
 		Name = "CoreOrb",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4063,7 +3991,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, coreOrb)
 
-	-- Crisp ON / OFF track labels with generous clearance from the crescent & sliding capsule
 	local onLbl = label({
 		Name = "OnLabel",
 		Position = UDim2.fromOffset(5, 0),
@@ -4090,7 +4017,6 @@ function Elements.Toggle(section, cfg)
 		ZIndex = 4,
 	}, track)
 
-	-- Sliding frosted-glass grip capsule thumb (36x22, strictly 3px inset inside 68x28 track on all sides)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -4121,7 +4047,6 @@ function Elements.Toggle(section, cfg)
 	}, knobStroke)
 	local knobScale = create("UIScale", { Name = "PopScale", Scale = 1 }, knob)
 
-	-- Concentric full-pill top glass rim highlight (UICorner=99 — zero square top corners!)
 	local topSheen = create("Frame", {
 		Name = "TopSheen",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4144,7 +4069,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, topSheen)
 
-	-- Crisp 3x3 tactile micro-dot grip matrix (2px dots w/ clean 2px gaps so they stay sharp on mobile)
 	local grip = create("Frame", {
 		Name = "GripDots",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -4169,7 +4093,6 @@ function Elements.Toggle(section, cfg)
 		end
 	end
 
-	-- Circular recessed finger-well indent (14x14, 4px inset top & bottom inside 22px knob)
 	local well = create("Frame", {
 		Name = "FingerWell",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -4330,7 +4253,6 @@ function Elements.Label(section, cfg)
 	return finish(section, cfg, object, frame, text, nil)
 end
 
--- Luminous capsule slider palettes (default: iridescent lavender-violet matching reference)
 local SLIDER_TONES = {
 	violet = {
 		eyebrow = Color3.fromHex("#C8B4F2"),
@@ -4422,7 +4344,6 @@ function Elements.Slider(section, cfg)
 		decimals = #incrementText - dot
 	end
 
-	-- Optional subtle tinted uppercase eyebrow tag beside / style polish
 	if cfg.Eyebrow then
 		title.Text = tostring(cfg.Eyebrow):upper()
 		title.TextSize = 9
@@ -4458,7 +4379,6 @@ function Elements.Slider(section, cfg)
 		ZIndex = 3,
 	}, valueBadge)
 
-	-- Fixed-height drag region housing the dark translucent pill track + luminous orb capsule
 	local holder = create("TextButton", {
 		Name = "Drag",
 		LayoutOrder = 3,
@@ -4487,7 +4407,6 @@ function Elements.Slider(section, cfg)
 	}, track)
 	local trackStroke = Util.stroke(track, tone.glow, 1, 0.84)
 
-	-- Active subtle glowing track fill up to thumb
 	local fill = create("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
@@ -4511,7 +4430,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, fill)
 
-	-- Concentric full-pill trailing bloom (UIGradient.Offset tracks thumb — zero rounded-end overflow in Roblox)
 	local THUMB_W = 26
 	local trailGlow = create("Frame", {
 		Name = "TrailGlow",
@@ -4537,7 +4455,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, trailGlow)
 
-	-- Ultra-soft outer ambient aura around the capsule thumb
 	local outerHalo = create("Frame", {
 		Name = "ThumbHalo",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4561,7 +4478,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, outerHalo)
 
-	-- Iridescent luminous glass capsule thumb (26x17 full pill)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4584,7 +4500,6 @@ function Elements.Slider(section, cfg)
 	}, knob)
 	Util.stroke(knob, tone.rim, 1.0, 0.24)
 
-	-- Pearl inner specular glow highlight on left side of the capsule
 	local spec = create("Frame", {
 		Name = "Specular",
 		Position = UDim2.fromOffset(2, 1),
@@ -4616,7 +4531,6 @@ function Elements.Slider(section, cfg)
 
 	local function thumbPosFor(alpha)
 		local half = THUMB_W * 0.5
-		-- Interpolate offset cleanly from +half (at alpha=0) to -half (at alpha=1) so thumb stays inside track at any width
 		return UDim2.new(alpha, half * (1 - 2 * alpha), 0.5, 0)
 	end
 
@@ -5267,7 +5181,6 @@ function Elements.Paragraph(section, cfg)
 	}, pStroke)
 	Util.topHighlight(row, 0.72, 4)
 
-	-- Crisp left accent bar inside callout
 	local rail = create("Frame", {
 		Name = "AccentRail",
 		Position = UDim2.new(0, 6, 0, 10),
@@ -5431,7 +5344,6 @@ function Elements.Divider(section, text)
 	return { Instance = frame, Type = "Divider" }
 end
 
--- Helper: convert Color3 <-> HSV & #RRGGBB (pure math fallback safe for any Luau VM)
 local function color3ToHSV(col)
 	local r, g, b = col.R or 0, col.G or 0, col.B or 0
 	local maxC = math.max(r, g, b)
@@ -5509,7 +5421,6 @@ local COLOR_PRESETS = {
 	"#EF4444", "#FFFFFF", "#9CA3AF", "#262626",
 }
 
--- Pure native HSV ColorPicker (0 external images, full presets + 3 UIGradient sliders + Hex input)
 function Elements.ColorPicker(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -5521,7 +5432,6 @@ function Elements.ColorPicker(section, cfg)
 	local initial = parseColorInput(cfg.Default) or C.accent
 	local curH, curS, curV = color3ToHSV(initial)
 
-	-- Right preview chip (#RRGGBB + glowing rounded swatch)
 	local previewChip = create("TextButton", {
 		Name = "ColorChip",
 		AnchorPoint = Vector2.new(1, 0),
@@ -5560,7 +5470,6 @@ function Elements.ColorPicker(section, cfg)
 		ZIndex = 4,
 	}, previewChip)
 
-	-- Collapsible inline picker panel
 	local panel = create("Frame", {
 		Name = "PickerPanel",
 		LayoutOrder = 3,
@@ -5576,7 +5485,6 @@ function Elements.ColorPicker(section, cfg)
 	Util.padding(panel, 10, 10, 10, 10)
 	Util.list(panel, 8)
 
-	-- 12 curated quick-preset dots
 	local presetRow = create("Frame", {
 		Name = "Presets",
 		LayoutOrder = 1,
@@ -5750,7 +5658,6 @@ function Elements.ColorPicker(section, cfg)
 	satThumb, satGrad, satValLbl = buildChannelBar(3, "S", ColorSequence.new(C.pureWhite, initial), function(a) curS = a end)
 	valThumb, valGrad, valValLbl = buildChannelBar(4, "V", ColorSequence.new(Color3.fromHex("#000000"), initial), function(a) curV = a end)
 
-	-- Bottom Hex input bar
 	local hexRow = create("Frame", {
 		Name = "HexRow",
 		LayoutOrder = 5,
@@ -5850,7 +5757,6 @@ function Elements.ColorPicker(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Sleek animated inline Segmented Control (2-5 quick-switch options)
 function Elements.Segmented(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local options = table.clone(type(cfg.Options) == "table" and #cfg.Options > 0 and cfg.Options or { "Off", "On" })
@@ -6015,7 +5921,6 @@ function Elements.Segmented(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Live animated luminous Progress Bar card (Quest / Boss HP / XP / Backpack)
 local PROGRESS_TONES = {
 	violet = { l = Color3.fromHex("#4C1D95"), r = Color3.fromHex("#A855F7"), rim = Color3.fromHex("#D8B4FE") },
 	aurora = { l = Color3.fromHex("#7C3AED"), r = Color3.fromHex("#F472B6"), rim = Color3.fromHex("#FDE2FF") },
@@ -6162,7 +6067,6 @@ function Elements.Progress(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Compact multi-action row with 2-4 side-by-side Aurora Pill buttons
 function Elements.MultiButton(section, cfg)
 	cfg = cfg or {}
 	local defs = type(cfg.Buttons) == "table" and cfg.Buttons or {}
@@ -6260,10 +6164,6 @@ function Elements.MultiButton(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
-
--- ============================================================================
--- RangeSlider — Pure-Instance dual-thumb Min..Max capsule slider (touch+mouse)
--- ============================================================================
 function Elements.RangeSlider(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -6471,7 +6371,7 @@ function Elements.RangeSlider(section, cfg)
 		end
 	end
 
-	local activeThumb = nil -- "low" | "high"
+	local activeThumb = nil
 	local function applyPx(px)
 		local w = math.max(1, track.AbsoluteSize.X)
 		local alpha = math.clamp((px - track.AbsolutePosition.X) / w, 0, 1)
@@ -6524,9 +6424,6 @@ function Elements.RangeSlider(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- Stepper — Precision [ - ] value [ + ] numeric pill (great for mobile)
--- ============================================================================
 function Elements.Stepper(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local minV = tonumber(cfg.Min) or 0
@@ -6663,9 +6560,6 @@ function Elements.Stepper(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- TagPicker — Multi-select wrapping obsidian chip pills
--- ============================================================================
 function Elements.TagPicker(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -6891,9 +6785,6 @@ function Elements.TagPicker(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- CopyField — Read-only monospace copyable pill card (JobId / Discord / Keys)
--- ============================================================================
 function Elements.CopyField(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -7034,9 +6925,6 @@ function Elements.CopyField(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- Console — Live scrolling OLED black activity / debug log widget
--- ============================================================================
 local CONSOLE_LEVELS = {
 	info = { tag = "INFO", color = Color3.fromHex("#A5B4FC") },
 	success = { tag = "OK", color = Color3.fromHex("#34D399") },
@@ -7249,9 +7137,6 @@ function Elements.Console(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- =========================================================================
--- Checkbox (compact sculpted OLED rounded-square check control w/ spring tick)
--- =========================================================================
 function Elements.Checkbox(section, cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or (cfg or {})
 	local value = cfg.Default == true
@@ -7293,7 +7178,6 @@ function Elements.Checkbox(section, cfg)
 		}),
 	}, fill)
 
-	-- Crisp pure-Instance vector checkmark
 	local tickHolder = create("Frame", {
 		Name = "Tick",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -7395,9 +7279,6 @@ function Elements.Checkbox(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- =========================================================================
--- StatusBadge (live telemetry status row w/ pulsing dot & explicit-width pill)
--- =========================================================================
 local STATUS_TONES = {
 	green = { dot = Color3.fromHex("#22C55E"), text = Color3.fromHex("#86EFAC"), rim = Color3.fromHex("#1F4D32") },
 	blue = { dot = Color3.fromHex("#3B82F6"), text = Color3.fromHex("#93C5FD"), rim = Color3.fromHex("#1E3A5F") },
@@ -7535,7 +7416,6 @@ local create, tween, corner, stroke, label = Util.create, Util.tween, Util.corne
 
 local Charts = {}
 
--- 1. Chunky split horizontal blue progress bar (matches Health Score bar)
 function Charts.BlueBar(parent, size, position)
 	local root = create("Frame", {
 		Name = "BlueProgressBar",
@@ -7591,7 +7471,6 @@ function Charts.BlueBar(parent, size, position)
 	return api
 end
 
--- 2. Green horizontal slider indicator bar (matches Hydration bar)
 function Charts.GreenProgress(parent, size, position)
 	local root = create("Frame", {
 		Name = "GreenProgressBar",
@@ -7645,7 +7524,6 @@ function Charts.GreenProgress(parent, size, position)
 	return api
 end
 
--- 3. 5-segment horizontal pill status indicator (matches Blood Pressure pills)
 function Charts.SegmentedBar(parent, size, position)
 	local root = create("Frame", {
 		Name = "SegmentedBar",
@@ -7686,7 +7564,6 @@ function Charts.SegmentedBar(parent, size, position)
 	return api
 end
 
--- 4. Smooth multi-segment circular donut chart (matches Health Status chart)
 function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	diameter = diameter or 84
 	thickness = thickness or 11
@@ -7708,7 +7585,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 
 	local ringBars = {}
 	for i = 1, ringCount do
-		-- Start at top-right (-90 deg) going clockwise
 		local angleRad = ((i - 1) / ringCount) * math.pi * 2 - math.pi * 0.5
 		local px = cx + math.cos(angleRad) * radius
 		local py = cy + math.sin(angleRad) * radius
@@ -7751,7 +7627,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	}, inner)
 
 	local api = { Instance = root, Label = valueLabel }
-	-- segments = { { ratio = 0.5, color = Color3 }, ... }
 	function api:SetData(centerText, segDefs)
 		valueLabel.Text = tostring(centerText or "0%")
 		local total = 0
@@ -7788,7 +7663,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	return api
 end
 
--- 5. Overlapping multi-line flowing wave chart (supports UDim2 size or pixel width/height)
 function Charts.WaveLines(parent, sizeOrWidth, heightOrPos, maybePos)
 	local size, position, fallbackW, fallbackH
 	if typeof(sizeOrWidth) == "UDim2" then
@@ -7871,7 +7745,6 @@ function Charts.WaveLines(parent, sizeOrWidth, heightOrPos, maybePos)
 	return api
 end
 
--- 6. Stepped blue histogram bar chart (matches Glucoge Label card)
 function Charts.SteppedBars(parent, size, position)
 	local root = create("Frame", {
 		Name = "SteppedBarChart",
@@ -7929,7 +7802,6 @@ function Charts.SteppedBars(parent, size, position)
 	return api
 end
 
--- 7. Left-to-right fading polyline sparkline + optional uppercase axis labels (Hero Metric Card)
 function Charts.Sparkline(parent, size, position)
 	local root = create("Frame", {
 		Name = "SparklineChart",
@@ -7986,7 +7858,6 @@ function Charts.Sparkline(parent, size, position)
 				local norm = (vals[i] - minV) / span
 				local y = (h - 4) - norm * (h - 8)
 				if prevX then
-					-- Smooth fade-in from left (dim) to right (crisp bright)
 					local segT = (i - 1.5) / math.max(1, count - 1)
 					local trans = math.clamp(0.84 - segT * 0.80, 0.04, 0.86)
 					local col = C.muted:Lerp(lineColor, math.clamp(segT * 1.15, 0, 1))
@@ -8036,7 +7907,6 @@ function Charts.Sparkline(parent, size, position)
 	return api
 end
 
--- 8. Diverging vertical split bar chart (Cashflow Inflow/Outflow) with glowing active column & floating tooltip
 function Charts.DivergingBars(parent, size, position, onSelect)
 	local root = create("Frame", {
 		Name = "DivergingBarChart",
@@ -8087,7 +7957,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 		}, root)
 
 		local baseScaleY = 0.57
-		-- Subtle dashed midpoint baseline
 		local dashCount = 28
 		for d = 1, dashCount do
 			if d % 2 == 1 then
@@ -8129,7 +7998,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 			local inRatio = math.clamp(iv / maxIn, 0.20, 0.92) * (baseScaleY - 0.04)
 			local outRatio = math.clamp(ov / maxOut, 0.16, 0.88) * (1 - baseScaleY - 0.06)
 
-			-- Vertical dashed highlight guide line on active bar
 			if isActive then
 				for vd = 1, 14 do
 					if vd % 2 == 1 then
@@ -8146,7 +8014,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				end
 			end
 
-			-- Upper bar (Inflow)
 			local upBar = create("Frame", {
 				Name = "Up",
 				AnchorPoint = Vector2.new(0.5, 1),
@@ -8177,7 +8044,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				}, upBar)
 			end
 
-			-- Lower bar (Outflow)
 			local dnBar = create("Frame", {
 				Name = "Down",
 				AnchorPoint = Vector2.new(0.5, 0),
@@ -8226,7 +8092,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 			}, axis)
 		end
 
-		-- Floating dark frosted tooltip pinned near active column
 		local activeItem = items[activeIndex]
 		if activeItem then
 			local placeLeft = activeIndex > math.ceil(count * 0.58)
@@ -8313,7 +8178,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 	return api
 end
 
--- 9. Electric-violet gradient area line chart (Apple Inc. / Stock / Traffic card)
 function Charts.AreaLine(parent, size, position)
 	local root = create("Frame", {
 		Name = "AreaLineChart",
@@ -8350,7 +8214,6 @@ function Charts.AreaLine(parent, size, position)
 		end
 		local span = math.max(0.001, maxV - minV)
 
-		-- Dense vertical gradient slices under curve for smooth area fill
 		local slices = math.max(count - 1, 24)
 		for s = 1, slices do
 			local t = (s - 0.5) / slices
@@ -8387,7 +8250,6 @@ function Charts.AreaLine(parent, size, position)
 			}, col)
 		end
 
-		-- Crisp glowing polyline across the peak edge
 		local prevX, prevY
 		for i = 1, count do
 			local t = (i - 1) / (count - 1)
@@ -8421,7 +8283,6 @@ function Charts.AreaLine(parent, size, position)
 	return api
 end
 
--- 10. Gapped segmented luminous violet ring donut (May, 2023 / Expenses card)
 function Charts.SegmentedDonut(parent, diameter, thickness, position, bgColor)
 	diameter = diameter or 122
 	thickness = thickness or 11
@@ -8777,12 +8638,6 @@ local function makeCircleActionRow(parent, actions, yOffset, centered)
 	return row
 end
 
--- ============================================================================
--- NEW REFERENCE-INSPIRED CARDS (v3.1.0)
--- ============================================================================
-
--- A. Hero Metric Card with ambient corner mesh glow, glass period dropdown,
---    bold hero figure, breakdown rows with directional deltas, and fading sparkline.
 function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local glow = cfg.Glow
@@ -8800,7 +8655,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	}, card)
 	padding(body, 18, 20, 16, 20)
 
-	-- Header row
 	local hdr = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, 38),
@@ -8854,7 +8708,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, hdr)
 
-	-- Right glass controls: Period cycler pill + optional overflow dots pill
 	local rightBar = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, -1),
@@ -8950,7 +8803,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		end)
 	end
 
-	-- Giant Hero Value
 	local function formatHero(val, prefix, suffix)
 		local out = ""
 		if prefix and prefix ~= "" then
@@ -8976,7 +8828,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, body)
 
-	-- Breakdown rows
 	local bdHolder = create("Frame", {
 		Name = "Breakdown",
 		Position = UDim2.fromOffset(0, 108),
@@ -9045,7 +8896,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 		end
 	end
 
-	-- Bottom fading sparkline
 	local spark = Charts.Sparkline(body, UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 1, -52))
 
 	local api = { Instance = card, TitleLabel = titleLbl, CaptionLabel = captionLbl, ValueLabel = valLbl, Sparkline = spark }
@@ -9109,9 +8959,6 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- B. Tabbed Data Table Card (Advances + Billing & Invoice fusion)
---    Inline filter tabs with crisp white bottom active bar, selected row highlight,
---    dot-prefixed tinted status pills, and optional trailing right arrow.
 function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local tabsDef = cfg.Tabs or { "All" }
@@ -9125,7 +8972,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	local card = mountCardRoot(tab, "TabbedTable", cfg.Height or 296, parentOverride, propsOverride, R.HeroCard, cfg.Glow, C.border)
 	card.ClipsDescendants = true
 
-	-- Top Header Bar (48px) with bottom hairline divider
 	local hdr = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, 48),
@@ -9166,7 +9012,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 		ZIndex = 4,
 	}, hdr)
 
-	-- Inline filter tabs with bottom crisp white rounded-top indicator
 	local tabBar = create("Frame", {
 		Name = "FilterTabs",
 		AnchorPoint = Vector2.new(1, 0),
@@ -9250,7 +9095,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 		end
 	end
 
-	-- Column geometry
 	local colCount = math.max(1, #columns)
 	local colWidths = {}
 	if colCount == 2 then
@@ -9273,7 +9117,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	end
 	local rightPad = showArrow and 26 or 8
 
-	-- Column headers row
 	local colHdr = create("Frame", {
 		Name = "Columns",
 		Position = UDim2.fromOffset(18, 56),
@@ -9496,7 +9339,6 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- C. Cashflow / Diverging Bar Chart Card (Image 2 style)
 function Widgets.CashflowCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "CashflowCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -9539,7 +9381,6 @@ function Widgets.CashflowCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- D. Area Line Chart Card with timeframe pill switcher & action pills (Image 2 Apple Inc. style)
 function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "AreaChartCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -9548,7 +9389,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	local ranges = cfg.Ranges or {}
 	local activeRangeIdx = cfg.DefaultRange or math.min(3, math.max(1, #ranges))
 
-	-- Top title + timeframe pills
 	local top = create("Frame", {
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 1,
@@ -9590,7 +9430,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 
 	local area = Charts.AreaLine(card, UDim2.new(1, 0, 1, -86), UDim2.fromOffset(0, 40))
 
-	-- Bottom row: Value + delta left, 1–2 pill CTA buttons right
 	local bot = create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
@@ -9762,7 +9601,6 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- E. Segmented Glowing Purple Donut Card with pagination dots (Image 2 May, 2023 / Expenses)
 function Widgets.SegmentedDonutCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "SegmentedDonutCard", cfg.Height or 224, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -9857,7 +9695,6 @@ function Widgets.SegmentedDonutCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- F. Spotlight Card Carousel (Image 2 Credit cards showcase — general-purpose pass/plan/profile carousel)
 function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "SpotlightCard", cfg.Height or 292, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -9945,7 +9782,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 				}),
 			}, btn)
 
-			-- Soft diagonal fiber sheen strips
 			for s = 1, 3 do
 				local band = create("Frame", {
 					AnchorPoint = Vector2.new(0.5, 0.5),
@@ -9961,7 +9797,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 			end
 		end
 
-		-- Top emblems: diamond dots left + twin overlapping circles right
 		local dotMark = create("Frame", {
 			Position = UDim2.fromOffset(12, 12),
 			Size = UDim2.fromOffset(12, 12),
@@ -10000,7 +9835,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 		}, btn)
 		corner(cB, 99)
 
-		-- Balance / Value
 		label({
 			Position = UDim2.fromOffset(12, isCenter and 68 or 58),
 			Size = UDim2.new(1, -24, 0, 12),
@@ -10021,7 +9855,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 			ZIndex = 7,
 		}, btn)
 
-		-- Frosted bottom glass strip
 		local glass = create("Frame", {
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
@@ -10147,7 +9980,6 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- G. Tile Deck Card (Image 2 Home / Transactions — big hero metric + 2-row colored tile grid + circular action buttons)
 function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "TileDeckCard", cfg.Height or 292, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -10376,7 +10208,6 @@ function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- H. Sleek Compact Banner Card (Image 1 bottom Chartly / Revenue Rate bar)
 function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "BannerCard", cfg.Height or 66, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
@@ -10399,7 +10230,6 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	if cfg.Icon then
 		Icons.create(tile, cfg.Icon, 17, C.pureWhite, UDim2.fromScale(0.5, 0.5), 5)
 	else
-		-- Luminous pearl/violet gradient orb matching Image 1's bottom Chartly icon
 		local orb = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -10508,7 +10338,6 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- I. Flexible horizontal BentoRow helper — compose any mix of cards side by side
 function Widgets.BentoRow(tab, cfg)
 	cfg = cfg or {}
 	local height = cfg.Height or 260
@@ -10609,12 +10438,6 @@ function Widgets.BentoRow(tab, cfg)
 	return handles, row
 end
 
--- ============================================================================
--- EXISTING BACKWARDS-COMPATIBLE WIDGETS (upgraded to obsidian glass card style)
--- ============================================================================
-
--- 1. Top KPI Stat Row (unified 3-compartment bar + optional donut card, OR standalone cards)
--- Supports Chart = "blue" | "green" | "segments" | "donut" | nil
 function Widgets.StatRow(tab, cards, height)
 	cards = cards or {}
 	local count = #cards
@@ -10974,7 +10797,6 @@ function Widgets.StatRow(tab, cards, height)
 	return handles
 end
 
--- 2. Mini chart card & row
 function Widgets.buildMiniChartCard(parent, cfg, props)
 	local card = Util.card(parent, props or {}, R.Card, C.border, cfg.Glow or "subtle")
 	local body = create("Frame", {
@@ -11031,7 +10853,6 @@ function Widgets.buildMiniChartCard(parent, cfg, props)
 		ZIndex = 3,
 	}, body)
 
-	-- Faint reference hairline behind mini plot
 	create("Frame", {
 		Name = "GuideLine",
 		Position = UDim2.new(0, 0, 1, -24),
@@ -11103,7 +10924,6 @@ function Widgets.ChartRow(tab, cards, height)
 	return handles
 end
 
--- 3. Quick Actions 2-column hairline-divided card
 function Widgets.QuickActions(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local actions = cfg.Actions or {}
@@ -11199,7 +11019,6 @@ function Widgets.QuickActions(tab, cfg, parentOverride, propsOverride)
 	return { Instance = qaCard }
 end
 
--- 4. Dark rounded data Table with colored avatar badges & dot-prefixed status pills
 function Widgets.Table(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local columns = cfg.Columns or { "Name", "Info", "Status" }
@@ -11402,7 +11221,6 @@ function Widgets.Table(tab, cfg, parentOverride, propsOverride)
 	return api
 end
 
--- 5. Combined 2-column dashboard middle band (Left: 2 mini charts + QuickActions | Right: Table)
 function Widgets.DashboardGrid(tab, cfg)
 	cfg = cfg or {}
 	local height = cfg.Height or 268
@@ -11461,7 +11279,6 @@ function Widgets.DashboardGrid(tab, cfg)
 	}
 end
 
--- 6. Bottom wide horizontal Card Strip with prev/next arrows & optional action button
 function Widgets.CardStrip(tab, cfg)
 	cfg = cfg or {}
 	tab.sectionCounter += 1
@@ -11697,7 +11514,6 @@ function Widgets.CardStrip(tab, cfg)
 	return api
 end
 
--- Responsive filterable bento CardGrid (ideal for Item Shops, HUD Modules, Presets, Catalogs)
 function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local cols = math.clamp(tonumber(cfg.Columns) or 3, 1, 4)
@@ -11799,7 +11615,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 			end
 		end
 
-		-- Right filter pills & counter chip
 		local rightBar = create("Frame", {
 			Name = "FilterBar",
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -12026,7 +11841,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				local tileStroke = stroke(tile, isActive and fg or Color3.fromHex("#252525"), 1, isActive and 0.45 or 0)
 				local tileScale = create("UIScale", { Scale = 1 }, tile)
 
-				-- Seamless atmospheric top gradient wash (pure vertical fade to zero — no hard edge)
 				local wash = create("Frame", {
 					Name = "ToneWash",
 					Size = UDim2.fromScale(1, 0.78),
@@ -12070,7 +11884,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				local topLine = Util.topHighlight(tile, 0.58, 4)
 				topLine.BackgroundTransparency = isActive and 0 or 0.45
 
-				-- Staggered pop animation when switching categories
 				if animate then
 					tileScale.Scale = 0.93
 					local delaySec = (idx - 1) * 0.025
@@ -12085,12 +11898,10 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					end
 				end
 
-				-- Optional diagonal shimmer on featured spotlight items
 				if it.Shimmer then
 					Util.shimmer(tile, tab and tab.maid, C.pureWhite, 0.93, 5.2)
 				end
 
-				-- Top strip: Icon tile + rarity/status tag pill
 				local icTile = create("Frame", {
 					Name = "IconTile",
 					Position = UDim2.fromOffset(13, 13),
@@ -12139,7 +11950,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					}, tagPill)
 				end
 
-				-- Title & subtitle
 				label({
 					Name = "Title",
 					Position = UDim2.fromOffset(13, 55),
@@ -12166,7 +11976,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer divider
 				create("Frame", {
 					Name = "FooterLine",
 					AnchorPoint = Vector2.new(0, 1),
@@ -12177,7 +11986,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer price / metric on left
 				local priceLbl = label({
 					Name = "Price",
 					AnchorPoint = Vector2.new(0, 1),
@@ -12191,7 +11999,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 					ZIndex = 3,
 				}, tile)
 
-				-- Footer action button pill on right
 				local idleAct = tostring(it.ActionText or "Select")
 				local onAct = tostring(it.ActiveActionText or "Active")
 				local curAct = isActive and onAct or idleAct
@@ -12215,7 +12022,6 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				corner(actBtn, R.Pill)
 				local actStroke = stroke(actBtn, isActive and C.pureWhite or Color3.fromHex("#343434"), 1)
 
-				-- Invisible background hit button so clicking anywhere on the card works
 				local hit = create("TextButton", {
 					Name = "Hit",
 					Size = UDim2.fromScale(1, 1),
@@ -12363,11 +12169,6 @@ end)
 -- [8/9] Module: Library.Streak (source: Streak.lua)
 -- ============================================================================
 __register("Library.Streak", function(script, require)
--- Pure-Instance Floating Daily Streak Overlay GUI (zero external images, zero app background)
--- Inspired by modern OLED streak celebration overlays: floats cleanly directly over gameplay
--- with a layered animated glowing flame, radial light aura, light rays, shockwave rings,
--- rising ember sparks, count-up spring animation, pure-OLED-black weekly pill card & Continue pill.
-
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
@@ -12385,7 +12186,6 @@ local T = Theme.Tween
 
 local Streak = {}
 
--- 5 curated volumetric flame palettes (default "fire" matches classic blazing crimson-orange-gold)
 Streak.Themes = {
 	fire = {
 		auraOuter = Color3.fromHex("#FF2200"),
@@ -12549,7 +12349,6 @@ Streak.Themes = {
 	},
 }
 
--- Pure-Lua Gregorian civil-day serial number (zero dependence on os.time(tbl) quirks)
 local function daysFromCivil(y, m, d)
 	y = m <= 2 and (y - 1) or y
 	local era = math.floor((y >= 0 and y or (y - 399)) / 400)
@@ -12602,7 +12401,6 @@ local function weekdayMon1(serialDay)
 	return ((serialDay + 3) % 7) + 1
 end
 
--- Safe storage backend (file system if available, seamless memory fallback in Studio)
 local function getMemStore()
 	local env = nil
 	pcall(function()
@@ -12742,7 +12540,6 @@ function Streak.RecordDaily(storageKey, folder, customTodayStr)
 			totalDays += 1
 			isNewToday = true
 		elseif lastSerial and (todaySerial - lastSerial) < 0 then
-			-- Clock moved backwards; preserve current streak gracefully
 			newStreak = math.max(1, prevStreak)
 			isNewToday = false
 		else
@@ -12756,7 +12553,6 @@ function Streak.RecordDaily(storageKey, folder, customTodayStr)
 	local isNewRecord = newStreak > best or (best == 0 and newStreak == 1)
 	best = math.max(best, newStreak)
 
-	-- Keep unique sorted history of last 35 check-in dates
 	local seen = {}
 	for _, dt in ipairs(history) do
 		seen[dt] = true
@@ -12805,7 +12601,6 @@ function Streak.Reset(storageKey, folder)
 	end
 end
 
--- Pure-Instance crisp checkmark vector (no images / no missing unicode font boxes!)
 local function buildCheckmark(parent, size, color, zIndex)
 	local holder = create("Frame", {
 		Name = "Check",
@@ -12838,7 +12633,6 @@ local function buildCheckmark(parent, size, color, zIndex)
 	return holder
 end
 
--- Pure-Instance mini chevron '>' for Continue pill
 local function buildChevronRight(parent, xOffset, size, color, zIndex)
 	local holder = create("Frame", {
 		Name = "Chevron",
@@ -12873,7 +12667,6 @@ local function buildChevronRight(parent, xOffset, size, color, zIndex)
 	return holder
 end
 
--- Sample a continuous 3-stop Color3 ramp at t in [0, 1] (zero per-slice gradient seams!)
 local function sampleRamp3(c0, c1, c2, t)
 	t = math.clamp(t, 0, 1)
 	if t <= 0.5 then
@@ -12882,8 +12675,6 @@ local function sampleRamp3(c0, c1, c2, t)
 	return c1:Lerp(c2, (t - 0.5) * 2)
 end
 
--- Build a silky-smooth parametric teardrop flame lobe using overlapping capsule slices
--- (100% pure Instance, zero external images, zero gradient restart bands, zero scalloped bumps!)
 local function addSmoothTeardrop(parentObj, opts)
 	local steps = opts.steps or 26
 	local baseX = opts.baseX
@@ -12902,7 +12693,6 @@ local function addSmoothTeardrop(parentObj, opts)
 	local sliceH = math.max(3.6, stepY * 2.35)
 
 	local tipFrame = nil
-	-- Rounded lower-belly cap so the bottom curve forms a seamless semicircle (no flat pinch)
 	local cap = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(baseX + sway1 * 0.14, baseY - height * 0.14),
@@ -12916,7 +12706,6 @@ local function addSmoothTeardrop(parentObj, opts)
 
 	for i = 1, steps do
 		local t = i / steps
-		-- Classic sculpted teardrop envelope: plump rounded base, sweeping waist, tapered sharp tip
 		local env = math.sin(math.pi * (t ^ 0.54)) * ((1 - t) ^ 0.26)
 		local w = math.max(minTip, maxW * env)
 		local h = math.min(sliceH, math.max(minTip, w * 0.92 + stepY))
@@ -12926,7 +12715,6 @@ local function addSmoothTeardrop(parentObj, opts)
 		end
 		local cx = baseX + sway1 * math.sin(t * math.pi * 1.12) + sway2 * (t ^ 1.85)
 		local cy = baseY - t * height
-		-- Solid continuous color sampled along global lobe height -> 100% smooth gradient!
 		local col = sampleRamp3(cBot, cMid, cTop, t)
 		local f = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -12943,8 +12731,6 @@ local function addSmoothTeardrop(parentObj, opts)
 	return tipFrame
 end
 
--- Build an ultra-smooth feathered Gaussian radial bloom from N faint concentric circles
--- (each single step has <= 4% alpha so NO hard target-ring edges ever appear!)
 local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW, maxH, layers, colOuter, colMid, colInner, stepTransOuter, stepTransInner, zBase)
 	local wrap = create("Frame", {
 		Name = name,
@@ -12956,7 +12742,7 @@ local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW
 	}, parentObj)
 	local sc = create("UIScale", { Scale = 1 }, wrap)
 	for i = 0, layers - 1 do
-		local u = i / math.max(1, layers - 1) -- 0 = outermost, 1 = innermost
+		local u = i / math.max(1, layers - 1)
 		local frac = 1 - u * 0.80
 		local w = maxW * (frac ^ 1.12)
 		local h = maxH * (frac ^ 1.12)
@@ -12976,7 +12762,6 @@ local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW
 	return wrap, sc
 end
 
--- Mini pure-Instance sculpted flame badge for the card footer
 local function buildMiniFlame(parent, color, zIndex)
 	local wrap = create("Frame", {
 		Name = "MiniFlame",
@@ -13000,7 +12785,6 @@ local function buildMiniFlame(parent, color, zIndex)
 		minTip = 1.4,
 		z = zIndex,
 	})
-	-- Hollow inner notch matching sleek outline flame aesthetic
 	addSmoothTeardrop(wrap, {
 		steps = 6,
 		baseX = 9,
@@ -13018,7 +12802,6 @@ local function buildMiniFlame(parent, color, zIndex)
 	return wrap
 end
 
--- Construct a silky volumetric 3D-style flame with feathered Gaussian fire glow (pure Instances)
 local function buildVolumetricFlame(parent, pal, zBase)
 	local stage = create("Frame", {
 		Name = "FlameStage",
@@ -13029,21 +12812,18 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		ZIndex = zBase,
 	}, parent)
 
-	-- 14-layer silky Gaussian outer fire aura (NO hard target-ring edges over bright gameplay!)
 	local auraOuter, auraOuterSc = addFeatheredBloom(
 		stage, "AuraOuter", 0.5, 0.54, 0, 0,
 		276, 256, 14,
 		pal.auraOuter, pal.auraOuter, pal.auraMid,
 		0.974, 0.946, zBase
 	)
-	-- 9-layer mid warm corona hugging the flame silhouette
 	local auraMid, auraMidSc = addFeatheredBloom(
 		stage, "AuraMid", 0.5, 0.56, 0, 2,
 		154, 152, 9,
 		pal.auraMid, pal.auraInner, pal.auraInner,
 		0.958, 0.910, zBase + 1
 	)
-	-- 6-layer incandescent hot core glow behind the lower heart
 	local auraInner, auraInnerSc = addFeatheredBloom(
 		stage, "AuraInner", 0.5, 0.61, 0, 2,
 		94, 94, 6,
@@ -13057,7 +12837,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		0.910, 0.840, zBase + 3
 	)
 
-	-- Delicate tapered radial light rays (thin & airy, fading cleanly to 100% transparent!)
 	local raysHolder = create("Frame", {
 		Name = "LightRays",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13094,7 +12873,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		table.insert(rayFrames, ray)
 	end
 
-	-- Main animated flame pivot (anchored near bottom-center so it sways organically like real fire!)
 	local flameBody = create("Frame", {
 		Name = "FlameBody",
 		AnchorPoint = Vector2.new(0.5, 0.82),
@@ -13105,7 +12883,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 	}, stage)
 	local flameScale = create("UIScale", { Scale = 1 }, flameBody)
 
-	-- Soft silhouette rim halo hugging the outer teardrop
 	addSmoothTeardrop(flameBody, {
 		steps = 16,
 		baseX = 54,
@@ -13122,7 +12899,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 4,
 	})
 
-	-- LAYER 1: OUTER BLAZING FLAME SILHOUETTE (smooth seamless sweeping teardrop!)
 	local tipLobe = addSmoothTeardrop(flameBody, {
 		steps = 30,
 		baseX = 54,
@@ -13138,7 +12914,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Left sculpted licking flame shoulder
 	local leftTongue = create("Frame", {
 		Name = "LeftTongue",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -13162,7 +12937,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Iconic right rising flame tongue (matches reference silhouette's sweeping right curve!)
 	local rightTongue = create("Frame", {
 		Name = "RightTongue",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -13186,7 +12960,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Subtle bright outer-edge sheen inside the left curve
 	addSmoothTeardrop(flameBody, {
 		steps = 16,
 		baseX = 48,
@@ -13203,7 +12976,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 6,
 	})
 
-	-- LAYER 2: MID LUMINOUS AMBER-GOLD TEARDROP
 	local midGroup = create("Frame", {
 		Name = "MidFlame",
 		AnchorPoint = Vector2.new(0.5, 0.86),
@@ -13227,7 +12999,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		minTip = 2.0,
 		z = zBase + 7,
 	})
-	-- Mid nested right curl
 	addSmoothTeardrop(midGroup, {
 		steps = 14,
 		baseX = 52,
@@ -13243,7 +13014,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 7,
 	})
 
-	-- LAYER 3: HOT PEARL-WHITE INNER CORE TEARDROP (glowing heart from reference!)
 	local coreGroup = create("Frame", {
 		Name = "InnerCore",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -13253,7 +13023,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		ZIndex = zBase + 9,
 	}, flameBody)
 	local coreScale = create("UIScale", { Scale = 1 }, coreGroup)
-	-- Soft inner halo
 	addSmoothTeardrop(coreGroup, {
 		steps = 12,
 		baseX = 24,
@@ -13283,7 +13052,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		minTip = 1.6,
 		z = zBase + 9,
 	})
-	-- Crisp side spark curl inside the white heart
 	addSmoothTeardrop(coreGroup, {
 		steps = 10,
 		baseX = 33,
@@ -13299,7 +13067,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 9,
 	})
 
-	-- Ambient twinkling ember dash streaks & floating spark orbs around the flame
 	local dashSpecs = {
 		{ x = -40, y = -40, w = 2.2, h = 9, rot = -32, a = 0.22 },
 		{ x = 42, y = -34, w = 2.2, h = 9, rot = 34, a = 0.24 },
@@ -13329,7 +13096,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		table.insert(dashNodes, { frame = d, spec = sp })
 	end
 
-	-- Dedicated particle container for rising live embers & shockwave bursts
 	local fxLayer = create("Frame", {
 		Name = "ParticleLayer",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13399,11 +13165,9 @@ end
 
 local DAY_LETTERS = { "M", "T", "W", "T", "F", "S", "S" }
 
--- Show the floating pure-Instance Streak Overlay GUI
 function Streak.Show(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 
-	-- Determine streak data (auto-persisted daily tracker OR explicit preview/override)
 	local storageKey = cfg.Key or cfg.StorageKey or cfg.UniqueId or "default"
 	local folder = cfg.Folder or "TestLibStreaks"
 	local info
@@ -13436,7 +13200,6 @@ function Streak.Show(cfg)
 		info = Streak.RecordDaily(storageKey, folder, cfg.Today)
 	end
 
-	-- Respect OnlyOncePerDay unless Force = true
 	if cfg.OnlyOncePerDay == true and not cfg.Force and not info.IsNewToday then
 		return nil, info
 	end
@@ -13450,7 +13213,6 @@ function Streak.Show(cfg)
 		return nil, info
 	end
 
-	-- Singleton guard: replace any existing Streak overlay cleanly
 	local guiName = tostring(cfg.Name or "TestLibStreakGui")
 	local prevGui = parent:FindFirstChild(guiName)
 	if prevGui then
@@ -13469,7 +13231,6 @@ function Streak.Show(cfg)
 	local alive = true
 	local closing = false
 
-	-- NO opaque app/phone background! Ultra-light optional dim (default 0.86 transparent; 1 = 100% clear over game)
 	local targetDim = cfg.BackdropTransparency ~= nil and math.clamp(tonumber(cfg.BackdropTransparency), 0, 1) or 0.86
 	local backdrop = create("TextButton", {
 		Name = "Backdrop",
@@ -13485,7 +13246,6 @@ function Streak.Show(cfg)
 		BackgroundTransparency = targetDim,
 	})
 
-	-- Floating center wrapper (100% transparent — ZERO card wall / phone box behind flame & digit!)
 	local stageW, stageH = 356, 488
 	local root = create("Frame", {
 		Name = "StreakFloatingRoot",
@@ -13521,7 +13281,6 @@ function Streak.Show(cfg)
 	tween(rootScale, T.Spring or TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = baseScale })
 	tween(root, TweenInfo.new(0.40, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- 1) Optional floating top header pill (subtle, transparent floating text or milestone pill)
 	local mBadgeTxt = cfg.Badge or milestoneLabel(info.Streak, info.IsNewRecord)
 	if mBadgeTxt and mBadgeTxt ~= "" then
 		local bw = math.clamp(math.floor(#tostring(mBadgeTxt) * 6.4 + 28), 88, 196)
@@ -13561,10 +13320,8 @@ function Streak.Show(cfg)
 		}, root)
 	end
 
-	-- 2) Layered Volumetric Animated Glowing Pure-Instance Flame
 	local flame = buildVolumetricFlame(root, pal, 6)
 
-	-- Shockwave burst helper
 	local function spawnShockwave(maxScale, dur, startTrans)
 		if not alive or not flame.fxLayer.Parent then
 			return
@@ -13598,7 +13355,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Radial spark burst helper (on ignite + count-up flip!)
 	local function spawnSparkBurst(count, speed)
 		if not alive or not flame.fxLayer.Parent then
 			return
@@ -13637,7 +13393,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Continuous rising ember spawner (pure recursive task.delay — zero while loops!)
 	local function startEmberLoop()
 		local function tickEmber()
 			if not alive or not flame.fxLayer.Parent then
@@ -13677,7 +13432,6 @@ function Streak.Show(cfg)
 		task.delay(0.08, tickEmber)
 	end
 
-	-- Organic flame breathing, sway, inner core flicker & ambient rays animation
 	local flickerStep = 0
 	local function startFlameAnim()
 		local function tickFlicker()
@@ -13717,7 +13471,6 @@ function Streak.Show(cfg)
 		task.delay(0.18, tickFlicker)
 	end
 
-	-- 3) Giant Glowing Streak Number flanked by horizontal wing hairlines (───  4  ───)
 	local numBlock = create("Frame", {
 		Name = "NumberBlock",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -13727,7 +13480,6 @@ function Streak.Show(cfg)
 		ZIndex = 12,
 	}, root)
 
-	-- Ultra-smooth 10-layer feathered Gaussian radial glow behind digits (ZERO hard oval edge!)
 	addFeatheredBloom(
 		numBlock, "NumberGlow", 0.5, 0, 0, 46,
 		204, 134, 10,
@@ -13735,7 +13487,6 @@ function Streak.Show(cfg)
 		0.978, 0.946, 11
 	)
 
-	-- Crisp flanking tapered hairlines matching right-hand reference image
 	local function makeWing(isRight)
 		local w = create("Frame", {
 			Name = isRight and "RightWing" or "LeftWing",
@@ -13774,7 +13525,6 @@ function Streak.Show(cfg)
 	}, numBlock)
 	local numScale = create("UIScale", { Scale = 1 }, numHolder)
 
-	-- Soft drop shadow digit so it pops over bright sky/snow Roblox maps with zero solid background
 	local numShadow = label({
 		Name = "DigitShadow",
 		Position = UDim2.fromOffset(0, 4),
@@ -13837,7 +13587,6 @@ function Streak.Show(cfg)
 	}, numBlock)
 	local _ = subLabel
 
-	-- 4) Floating Pure-OLED-Black Weekly Calendar Pill Card (M T W T F S S)
 	local cardW = 332
 	local weekCard = create("Frame", {
 		Name = "WeekCard",
@@ -13850,7 +13599,6 @@ function Streak.Show(cfg)
 		ZIndex = 14,
 	}, root)
 	corner(weekCard, 22)
-	-- Pure neutral OLED black sculpted obsidian surface (R == G == B)
 	create("UIGradient", {
 		Name = "WeekCardGrad",
 		Rotation = 90,
@@ -13875,10 +13623,9 @@ function Streak.Show(cfg)
 	local innerW = cardW - padX * 2
 	local colW = innerW / 7
 	local todaySerial = parseDateKey(info.Today) or daysFromCivil(getTodayCivil())
-	local todayIdx = weekdayMon1(todaySerial) -- 1=Mon .. 7=Sun
+	local todayIdx = weekdayMon1(todaySerial)
 	local mondaySerial = todaySerial - (todayIdx - 1)
 
-	-- Build completed day lookup from saved history + backfill current consecutive streak ending today
 	local completedSet = {}
 	if type(info.History) == "table" then
 		for _, dt in ipairs(info.History) do
@@ -13892,7 +13639,6 @@ function Streak.Show(cfg)
 		completedSet[todaySerial - off] = true
 	end
 
-	-- Find contiguous streak run in this week ending on today (for connected ember pill capsule!)
 	local runStart = todayIdx
 	while runStart > 1 and completedSet[mondaySerial + (runStart - 2)] do
 		runStart -= 1
@@ -13928,7 +13674,6 @@ function Streak.Show(cfg)
 		local isDone = completedSet[daySerial] == true
 		local isFuture = i > todayIdx
 
-		-- Day letter header (M T W T F S S)
 		label({
 			Name = "Dow_" .. i,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13943,7 +13688,6 @@ function Streak.Show(cfg)
 		}, weekCard)
 
 		if isToday then
-			-- Feathered 6-layer Gaussian fire halo behind today's checkmark circle
 			addFeatheredBloom(
 				weekCard, "TodayHalo", 0, 0, cx, rowY,
 				50, 50, 6,
@@ -13969,7 +13713,6 @@ function Streak.Show(cfg)
 			todayCircleScale = create("UIScale", { Scale = 0.5 }, circ)
 			buildCheckmark(circ, 13, C.pureWhite, 18)
 		elseif isDone then
-			-- Completed streak day: crisp white checkmark inside connected ember capsule
 			local slot = create("Frame", {
 				Name = "DoneDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13983,7 +13726,6 @@ function Streak.Show(cfg)
 			corner(slot, 999)
 			buildCheckmark(slot, 11, C.pureWhite, 18)
 		elseif isFuture then
-			-- Upcoming day: subtle dark circular pill with date number
 			local pill = create("Frame", {
 				Name = "FutureDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -14005,7 +13747,6 @@ function Streak.Show(cfg)
 				ZIndex = 17,
 			}, pill)
 		else
-			-- Past missed day: minimalist bare date numeral (matches reference "5")
 			label({
 				Name = "MissedDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -14021,7 +13762,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Hairline divider inside OLED weekly card
 	create("Frame", {
 		Name = "CardDivider",
 		Position = UDim2.fromOffset(padX, 72),
@@ -14031,7 +13771,6 @@ function Streak.Show(cfg)
 		ZIndex = 15,
 	}, weekCard)
 
-	-- Bottom motivational copy + mini flame glyph
 	local msgRow = create("Frame", {
 		Name = "MessageRow",
 		Position = UDim2.fromOffset(padX, 82),
@@ -14054,7 +13793,6 @@ function Streak.Show(cfg)
 		ZIndex = 17,
 	}, msgRow)
 
-	-- 5) Floating Pure-OLED-Black "Continue  >" Capsule Pill Button
 	local btnText = tostring(cfg.ButtonText or "Continue")
 	local continueBtn = create("TextButton", {
 		Name = "ContinueButton",
@@ -14100,7 +13838,6 @@ function Streak.Show(cfg)
 	local chevOffset = math.clamp(math.floor(#btnText * 3.8 + 10), 28, 76)
 	buildChevronRight(continueBtn, chevOffset, 10, C.pureWhite, 17)
 
-	-- Controller handle
 	local closedSignal = Util.Signal.new()
 	local handle = {
 		Gui = gui,
@@ -14180,7 +13917,6 @@ function Streak.Show(cfg)
 		end
 	end))
 
-	-- Launch entrance choreography (ignition sound, shockwave, burst sparks, count-up flip, live embers!)
 	if cfg.Sound ~= false then
 		Util.playSound("open")
 	end
@@ -14189,7 +13925,6 @@ function Streak.Show(cfg)
 	startEmberLoop()
 	startFlameAnim()
 
-	-- Pop today's glowing checkmark badge
 	if todayCircleScale then
 		task.delay(0.22, function()
 			if alive and todayCircleScale.Parent then
@@ -14198,7 +13933,6 @@ function Streak.Show(cfg)
 		end)
 	end
 
-	-- Dramatic count-up tick animation (prev -> streak) when advancing daily streak!
 	if initialNum < info.Streak then
 		task.delay(0.42, function()
 			if not alive or not numLabel.Parent then
@@ -14218,7 +13952,6 @@ function Streak.Show(cfg)
 		todayCircleScale.Scale = 1
 	end
 
-	-- Optional AutoDismiss timeout
 	if type(cfg.AutoDismiss) == "number" and cfg.AutoDismiss > 0 then
 		task.delay(cfg.AutoDismiss, function()
 			if alive then
@@ -14271,7 +14004,6 @@ Library.Sound = Util.Sound
 Library.Version = "3.11.0"
 Library.ActiveWindows = {}
 
--- Cross-executor safe clipboard helper
 function Library:CopyToClipboard(text)
 	local str = tostring(text or "")
 	local ok = false
@@ -14285,7 +14017,6 @@ function Library:CopyToClipboard(text)
 	return ok
 end
 
--- Safe executor name detector
 function Library:GetExecutorName()
 	local name = nil
 	if type(identifyexecutor) == "function" then
@@ -14372,7 +14103,6 @@ function Library:ClearSavedKey(id, folder)
 	end)
 end
 
--- Built-in floating pure-OLED Key System / Access Gate overlay (zero app background wall!)
 function Library:PromptKey(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local storageId = cfg.Id or cfg.StorageKey or cfg.Title or "lunor_key"
@@ -14413,7 +14143,6 @@ function Library:PromptKey(cfg)
 		return true, "Access granted!"
 	end
 
-	-- Auto-skip if a saved key is already valid (unless Force = true)
 	if saveKey and not cfg.Force then
 		local saved = readSavedKey(storageId, folder)
 		if saved and saved ~= "" then
@@ -14507,7 +14236,6 @@ function Library:PromptKey(cfg)
 		}),
 	}, shellStroke)
 
-	-- Soft feathered radial shadow under key card
 	local topRim = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 1),
@@ -14539,7 +14267,6 @@ function Library:PromptKey(cfg)
 	tween(shell, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
 	Util.playSound("open")
 
-	-- Close 'X' button (if Dismissible ~= false)
 	local handle = { Gui = gui, Closed = Util.Signal.new() }
 	function handle:IsOpen()
 		return alive
@@ -14599,7 +14326,6 @@ function Library:PromptKey(cfg)
 		end)
 	end
 
-	-- Icon medallion
 	local medal = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 22),
@@ -14641,7 +14367,6 @@ function Library:PromptKey(cfg)
 		ZIndex = 12,
 	}, shell)
 
-	-- Pure OLED input box
 	local inputWell = create("Frame", {
 		Name = "KeyInputWell",
 		Position = UDim2.new(0, 22, 0, 138),
@@ -14691,7 +14416,6 @@ function Library:PromptKey(cfg)
 		ZIndex = 12,
 	}, shell)
 
-	-- Button row
 	local btnRow = create("Frame", {
 		Position = UDim2.new(0, 22, 1, -54),
 		Size = UDim2.new(1, -44, 0, 36),
@@ -14999,7 +14723,6 @@ function Window.new(config)
 	self._keybinds = {}
 	self._userScale = math.clamp(tonumber(config.Scale) or 1, 0.65, 1.45)
 
-	-- Re-execute singleton guard (cleanly unloads previous mounted window + loops)
 	local uniqueId = tostring(config.UniqueId or config.Name or self.Title or "LunorUILibrary")
 	self._uniqueId = uniqueId
 	local reg = getGlobalRegistry()
@@ -15067,12 +14790,10 @@ function Window.new(config)
 	end
 	self.UIScale = uiScale
 
-	-- Smooth entrance animation on initial mount
 	uiScale.Scale = self._baseScale * 0.94
 	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
 	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- Configure subtle UI Sound Engine from window options
 	if config.Sounds ~= nil then
 		Util.Sound.setEnabled(config.Sounds)
 	end
@@ -15086,7 +14807,6 @@ function Window.new(config)
 		Util.Sound.setOverrides(config.SoundPack)
 	end
 
-	-- Compact floating obsidian-glass toast notification stack (defaults to BottomRight)
 	self._notifyPosition = config.NotifyPosition or "BottomRight"
 	self._activeToasts = {}
 	self.NotifyHolder = create("Frame", {
@@ -15117,7 +14837,6 @@ function Window.new(config)
 	end
 	self:SetNotifyPosition(self._notifyPosition)
 
-	-- Mount custom 2-column TabsBar (NavigationBar capsule + TabsSidebar card)
 	local shell = TabsBar.mountShell(container, {
 		OuterPad = S.OuterPad,
 		Gap = S.Gap,
@@ -15133,7 +14852,6 @@ function Window.new(config)
 	self.BottomNavList = shell.BottomNavList
 	self.SidebarHolder = shell.SidebarHolder
 
-	-- Main right-hand workspace area (Header + transparent PageHolder for sleek cards)
 	local contentX = self.sidebarOpen and shell.TotalWidth or shell.CollapsedWidth
 	shell.SidebarHolder.Visible = self.sidebarOpen
 
@@ -15147,7 +14865,6 @@ function Window.new(config)
 	}, container)
 	self.ContentFrame = content
 
-	-- Top Header Bar matching the modern Lunor design
 	local header = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, S.Topbar),
@@ -15165,7 +14882,6 @@ function Window.new(config)
 		ZIndex = 9,
 	}, header)
 
-	-- Sidebar collapse/expand button
 	local sbBtn = create("TextButton", {
 		Name = "SidebarToggle",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -15217,7 +14933,6 @@ function Window.new(config)
 		ZIndex = 11,
 	}, header)
 
-	-- Right header cluster: Pill Search + Bell button + User avatar circle
 	local rightCluster = create("Frame", {
 		Name = "HeaderControls",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -15258,7 +14973,6 @@ function Window.new(config)
 	}, searchPill)
 	self.SearchBox = searchBox
 
-	-- Quick Command Palette (Ctrl+K) pill badge inside SearchPill (1-tap on mobile & PC)
 	if config.CommandPalette ~= false then
 		local cmdHint = create("TextButton", {
 			Name = "CommandHint",
@@ -15290,7 +15004,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- Notification bell circle button
 	local bellBtn = create("TextButton", {
 		Name = "NotificationsButton",
 		LayoutOrder = 2,
@@ -15339,7 +15052,6 @@ function Window.new(config)
 		tween(bellScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 
-	-- User profile avatar circle button
 	local avatarBtn = create("TextButton", {
 		Name = "AvatarButton",
 		LayoutOrder = 3,
@@ -15404,7 +15116,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- PageHost (below Header)
 	self.PageHolder = create("Frame", {
 		Name = "PageHolder",
 		Position = UDim2.fromOffset(0, S.Topbar + 10),
@@ -15413,7 +15124,6 @@ function Window.new(config)
 		ClipsDescendants = true,
 	}, content)
 
-	-- Build interactive popovers (Search results, Notification log, Profile menu)
 	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
 
 	searchBox.Focused:Connect(function()
@@ -15449,7 +15159,6 @@ function Window.new(config)
 		self:_togglePopover("profile")
 	end)
 
-	-- 1-tap sculpted OLED Hide/Minimize button (pairs with Dynamic Island / Orb / Pill / Notch floating dock)
 	if config.MinimizeButton ~= false then
 		local minBtn = create("TextButton", {
 			Name = "MinimizeButton",
@@ -15529,7 +15238,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- Window dragging (header + sidebar top title strip)
 	if config.Draggable ~= false then
 		local function bindDrag(target)
 			local dragging = false
@@ -15620,12 +15328,10 @@ function Window.new(config)
 		end))
 	end
 
-	-- Premium sculpted OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
 	self:_rebuildFloatingDock()
 
 	self:_updateBreadcrumb()
 
-	-- Optional automatic Daily Streak GUI on script load (once per day by default!)
 	if config.DailyStreak then
 		local scfg = type(config.DailyStreak) == "table" and table.clone(config.DailyStreak) or {}
 		if scfg.OnlyOncePerDay == nil then
@@ -15670,7 +15376,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._popoverBackdrop = backdrop
 	self._popovers = {}
 
-	-- Search popover
 	local sPop = Util.card(container, {
 		Name = "SearchPopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -15697,7 +15402,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._searchList = sList
 	self._popovers.search = sPop
 
-	-- Notifications popover (matching obsidian glass card style)
 	local nPop = Util.card(container, {
 		Name = "NotifPopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -15838,7 +15542,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._notifList = nList
 	self._popovers.notif = nPop
 
-	-- Profile popover
 	local pPop = Util.card(container, {
 		Name = "ProfilePopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -16449,7 +16152,6 @@ function Window:Notify(cfg)
 	local duration = cfg.Duration ~= nil and cfg.Duration or 4
 	local kind = string.lower(tostring(cfg.Type or "info"))
 
-	-- Resolve matching obsidian-glass tone, icon, tile fill, pill tag & sound
 	local fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
 		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", "notify", false
 	if kind == "success" then
@@ -16474,7 +16176,6 @@ function Window:Notify(cfg)
 	local tagText = cfg.Tag or defaultTag
 	local clockStr = Util.formatClock()
 
-	-- Save in notification history log
 	table.insert(self.notifHistory, {
 		title = cfg.Title or "Notification",
 		content = cfg.Content or "",
@@ -16497,7 +16198,6 @@ function Window:Notify(cfg)
 		self:_rebuildNotifPopover()
 	end
 
-	-- Keep at most 4 simultaneous visible toasts so stack stays clean
 	self._activeToasts = self._activeToasts or {}
 	while #self._activeToasts >= 4 do
 		local oldest = table.remove(self._activeToasts, 1)
@@ -16509,7 +16209,6 @@ function Window:Notify(cfg)
 	local isLeft = self._notifyPosition == "TopLeft" or self._notifyPosition == "BottomLeft"
 	local slideStart = isLeft and -28 or 28
 
-	-- Compact 244px obsidian-glass toast wrapper
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
@@ -16531,7 +16230,6 @@ function Window:Notify(cfg)
 	corner(card, 11)
 	local cardStroke = stroke(card, isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), 1)
 
-	-- Seamless vertical top atmospheric tint matching bento cards
 	local wash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 0.85),
@@ -16575,7 +16273,6 @@ function Window:Notify(cfg)
 
 	Util.topHighlight(card, 0.64, 5)
 
-	-- Compact 24x24 tinted glass leading icon tile
 	local icTile = create("Frame", {
 		Name = "IconTile",
 		Position = UDim2.fromOffset(9, 9),
@@ -16588,7 +16285,6 @@ function Window:Notify(cfg)
 	stroke(icTile, fg, 1, 0.45)
 	Icons.create(icTile, iconKey, 11, fg, UDim2.fromScale(0.5, 0.5), 4)
 
-	-- Tiny top-right close button (x)
 	local closeBtn = create("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
@@ -16604,7 +16300,6 @@ function Window:Notify(cfg)
 	corner(closeBtn, R.Pill)
 	local closeIcon = Icons.create(closeBtn, "close", 7, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
 
-	-- Slim status tag pill beside close button
 	local tagW = math.clamp(#tostring(tagText) * 4.6 + 15, 34, 58)
 	local tagPill = create("Frame", {
 		Name = "Tag",
@@ -16761,7 +16456,6 @@ function Window:Notify(cfg)
 		}, actRow)
 	end
 
-	-- Slim inset 2px pill countdown bar
 	local barTrack = create("Frame", {
 		Name = "ProgressTrack",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -16790,7 +16484,6 @@ function Window:Notify(cfg)
 		}),
 	}, bar)
 
-	-- Hover & click bindings
 	local hit = create("TextButton", {
 		Name = "Hit",
 		Size = UDim2.fromScale(1, 1),
@@ -16825,7 +16518,6 @@ function Window:Notify(cfg)
 		toast:Close()
 	end)
 
-	-- Smooth obsidian slide + fade-in entrance
 	tween(card, T.Smooth or T.Slow, {
 		Position = UDim2.fromOffset(0, 0),
 		GroupTransparency = 0,
@@ -16951,7 +16643,6 @@ function Window:LoadConfig(json, silent)
 	return false
 end
 
--- Built-in safe file-backed Config Profile Manager (auto-falls back to memory when file APIs are unavailable)
 function Window:CreateConfigManager(folderName)
 	local folder = tostring(folderName or "LunorConfigs"):gsub("[^%w_%-/]", "_")
 	local hasFS = type(isfolder) == "function"
@@ -17131,7 +16822,6 @@ function Window:CreateConfigManager(folderName)
 	return mgr
 end
 
--- Managed safe loop scheduler (auto-stops on Window:Destroy(), safe recursive task.delay + pcall)
 function Window:AddLoop(name, interval, callback)
 	if type(interval) == "function" then
 		callback = interval
@@ -17244,7 +16934,6 @@ function Window:AddConnection(conn)
 	return self.maid:Give(conn)
 end
 
--- Sleek pure-OLED-black Modal Confirmation / Prompt Dialog API
 function Window:Dialog(cfg)
 	cfg = type(cfg) == "string" and { Title = "Confirm", Content = cfg } or cfg or {}
 	Util.playSound("open")
@@ -17309,7 +16998,6 @@ function Window:Dialog(cfg)
 	padding(body, 18, 18, 16, 18)
 	Util.list(body, 12)
 
-	-- Header row
 	local hdr = create("Frame", {
 		Name = "Header",
 		LayoutOrder = 1,
@@ -17478,7 +17166,6 @@ function Window:Dialog(cfg)
 	return dialog
 end
 
--- Optional compact draggable pure-OLED-black Watermark HUD pill
 function Window:CreateWatermark(cfg)
 	cfg = type(cfg) == "string" and { Text = cfg } or cfg or {}
 	local pill = create("Frame", {
@@ -17525,7 +17212,6 @@ function Window:CreateWatermark(cfg)
 		ZIndex = 47,
 	}, pill)
 
-	-- Smooth touch + mouse dragging clamped to viewport (enabled by default)
 	if cfg.Draggable ~= false then
 		local dragging = false
 		local startPt, startPos = Vector2.zero, pill.Position
@@ -17579,9 +17265,6 @@ function Window:CreateWatermark(cfg)
 	return wm
 end
 
--- ============================================================================
--- Floating Top-Level Tooltip Engine (never clipped by ScrollingFrames)
--- ============================================================================
 function Window:_ensureTooltip()
 	if self._tooltipFrame and self._tooltipFrame.Parent then
 		return self._tooltipFrame
@@ -17658,9 +17341,6 @@ function Window:_hideTooltip(owner)
 	end
 end
 
--- ============================================================================
--- Compact Draggable Active Keybinds HUD (Window:CreateKeybindList)
--- ============================================================================
 function Window:_registerKeybind(kbObj)
 	for _, existing in ipairs(self._keybinds) do
 		if existing == kbObj then
@@ -17763,7 +17443,6 @@ function Window:CreateKeybindList(cfg)
 	}, panel)
 	local rowsLayout = Util.list(rowsHolder, 4)
 
-	-- Draggable header/card
 	if cfg.Draggable ~= false then
 		local dragging = false
 		local startPt, startPos = Vector2.zero, panel.Position
@@ -17884,9 +17563,6 @@ function Window:CreateKeybindList(cfg)
 	return hud
 end
 
--- ============================================================================
--- Raycast-Style Quick Command Palette (Ctrl+K / Window:OpenCommandPalette)
--- ============================================================================
 function Window:AddCommand(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local entry = {
@@ -17999,7 +17675,6 @@ function Window:OpenCommandPalette(initialQuery)
 	self._cmdOverlay = overlay
 	self._cmdScale = cardScale
 
-	-- Top search input bar (transparent over card's rounded vertical OLED gradient — zero rx=0 corner bleed)
 	local topBar = create("Frame", {
 		Name = "InputBar",
 		Size = UDim2.new(1, 0, 0, 48),
@@ -18068,7 +17743,6 @@ function Window:OpenCommandPalette(initialQuery)
 	padding(results, 8, 10, 8, 10)
 	local resLayout = Util.list(results, 4)
 
-	-- Subtle footer keyboard hints
 	create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, -28),
@@ -18096,7 +17770,6 @@ function Window:OpenCommandPalette(initialQuery)
 		ZIndex = 67,
 	}, footer)
 
-	-- Gather all entries (custom commands + built-in actions + tabs + controls)
 	local pool = {}
 	for _, c in ipairs(self._commands) do
 		table.insert(pool, c)
@@ -18363,7 +18036,6 @@ function Window:OpenCommandPalette(initialQuery)
 	return overlay
 end
 
--- 1-line helper to mount a complete Config Profile Manager UI inside any Section
 function Window:RegisterConfigUI(section, cfg)
 	cfg = cfg or {}
 	local mgr = self.Configs or self:CreateConfigManager(cfg.Folder or "LunorConfigs")
@@ -18564,7 +18236,6 @@ function Window:_spawnDockPulse()
 	end
 end
 
--- Build / rebuild the sleek pure-OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
 function Window:_rebuildFloatingDock()
 	if self._dockMaid then
 		self._dockMaid:Destroy()
@@ -18616,7 +18287,6 @@ function Window:_rebuildFloatingDock()
 		dockAnchor = Vector2.new(0, 0)
 		defaultPos = UDim2.new(0, 18, 0.5, -19)
 	else
-		-- "island": Dynamic Island floating dock (top-center, crisp sculpted OLED glass + quick actions!)
 		local streakW = hasStreak and 38 or 0
 		dockW = 8 + 28 + 9 + titleW + 7 + badgeW + (hasStreak and (5 + streakW) or 0) + 9 + 1 + 8 + 24 + 5 + 26 + 7
 		dockW = math.clamp(dockW, 214, 410)
@@ -18644,7 +18314,6 @@ function Window:_rebuildFloatingDock()
 	}, self.Gui)
 	corner(floatBtn, dockRadius)
 
-	-- Soft 4-layer feathered OLED drop halo behind the dock (zero hard shadow box!)
 	for si = 1, 4 do
 		local pad = si * 4
 		local sh = create("Frame", {
@@ -18660,7 +18329,6 @@ function Window:_rebuildFloatingDock()
 		corner(sh, 99)
 	end
 
-	-- Pure neutral OLED black sculpted body gradient
 	create("UIGradient", {
 		Name = "DockSurfaceGrad",
 		Rotation = 90,
@@ -18671,7 +18339,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, floatBtn)
 
-	-- Multi-stop metallic chrome bevel rim stroke
 	local floatStroke = stroke(floatBtn, C.pureWhite, 1.15, 0.14)
 	create("UIGradient", {
 		Rotation = 22,
@@ -18683,7 +18350,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, floatStroke)
 
-	-- Crisp 1px top specular glass catchlight (fades gently at both sides)
 	local topSheen = create("Frame", {
 		Name = "TopSheen",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -18702,7 +18368,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, topSheen)
 
-	-- Subtle bottom hover aura hairline (neutral silver -> accent whisper on hover)
 	local botGleam = create("Frame", {
 		Name = "BottomGleam",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -18724,10 +18389,8 @@ function Window:_rebuildFloatingDock()
 	local floatScale = create("UIScale", { Scale = 1 }, floatBtn)
 	self._floatScale = floatScale
 
-	-- Style-specific inner layout
 	local expandIconRef = nil
 	if style == "orb" then
-		-- Inner concentric metallic bezel ring
 		local innerOrb = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -18747,7 +18410,6 @@ function Window:_rebuildFloatingDock()
 		stroke(innerOrb, Color3.fromHex("#2F2F2F"), 1, 0.15)
 		Icons.create(innerOrb, iconName, 19, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
 
-		-- Bottom-right live breathing status dot with dark ring cutout
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(1, 1),
@@ -18761,7 +18423,6 @@ function Window:_rebuildFloatingDock()
 		stroke(dot, Color3.fromHex("#060606"), 2)
 		Util.pulseDot(dot, dMaid, 2.2)
 
-		-- Top-right active toggles count mini-badge
 		local orbTxt = self._floatingBadge ~= nil and tostring(self._floatingBadge) or tostring(activeCount)
 		local ow = math.clamp(math.floor(#orbTxt * 6.2 + 10), 17, 42)
 		local bPill = create("Frame", {
@@ -18788,7 +18449,6 @@ function Window:_rebuildFloatingDock()
 		}, bPill)
 
 	elseif style == "notch" then
-		-- Ultra-stealth slim top handle bar
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -18816,7 +18476,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(floatBtn, "chevdown", 11, Color3.fromHex("#9E9E9E"), UDim2.new(1, -15, 0.5, 0), 50)
 
 	elseif style == "pill" then
-		-- Sculpted logo coin
 		local coin = create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 6, 0.5, 0),
@@ -18862,7 +18521,6 @@ function Window:_rebuildFloatingDock()
 			ZIndex = 50,
 		}, floatBtn)
 
-		-- Hotkey chip (e.g. RShift)
 		local kChip = create("Frame", {
 			Name = "KeyChip",
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -18889,7 +18547,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(floatBtn, "expand", 11, Color3.fromHex("#BFBFBF"), UDim2.new(1, -16, 0.5, 0), 50)
 
 	else
-		-- "island": Premium Dynamic Island floating dock
 		local coin = create("Frame", {
 			Name = "LogoCoin",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -18910,7 +18567,6 @@ function Window:_rebuildFloatingDock()
 		stroke(coin, Color3.fromHex("#3C3C3C"), 1)
 		Icons.create(coin, iconName, 14, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
 
-		-- Breathing emerald live status dot pinned to logo corner
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(1, 1),
@@ -18938,7 +18594,6 @@ function Window:_rebuildFloatingDock()
 		}, floatBtn)
 		cx += titleW + 7
 
-		-- Live active toggles badge pill (e.g. "3 ON" / "READY" / custom)
 		local bPill = create("Frame", {
 			Name = "BadgePill",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -18962,7 +18617,6 @@ function Window:_rebuildFloatingDock()
 		}, bPill)
 		cx += badgeW + 5
 
-		-- Optional mini flame streak chip (auto-shown when daily streak exists!)
 		local sChip = create("TextButton", {
 			Name = "StreakChip",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -18994,7 +18648,6 @@ function Window:_rebuildFloatingDock()
 			self:ShowStreak({ Force = true, AutoRecord = false })
 		end)
 
-		-- Right quick action cluster: hairline divider + Ctrl+K Search micro button + Sculpted Expand Open button
 		local vDiv = create("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -69, 0.5, 0),
@@ -19058,7 +18711,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(openChip, "expand", 11, C.pureWhite, UDim2.fromScale(0.5, 0.5), 51)
 	end
 
-	-- Smart touch/mouse drag (6px tap threshold) + smooth magnetic edge snap
 	local fDragging, fMoved = false, false
 	local fStartPt, fStartPos = Vector2.zero, floatBtn.Position
 	floatBtn.InputBegan:Connect(function(inp)
@@ -19102,13 +18754,11 @@ function Window:_rebuildFloatingDock()
 				local curY = floatBtn.Position.Y.Scale * vh + floatBtn.Position.Y.Offset
 				if self._floatingSnap then
 					if style == "orb" or style == "pill" then
-						-- Magnetic snap to nearest left/right screen edge
 						local snapX = (curX + dockW * 0.5) < (vw * 0.5) and 14 or math.max(14, vw - dockW - 14)
 						local goal = UDim2.fromOffset(snapX, math.clamp(curY, 12, math.max(12, vh - dockH - 12)))
 						self._floatingCustomPos = goal
 						tween(floatBtn, T.Spring or T.Smooth, { Position = goal })
 					else
-						-- Snap cleanly to center if dropped near horizontal center
 						if math.abs((curX + dockW * 0.5) - vw * 0.5) < 56 then
 							local snapY = curY < 48 and (style == "notch" and 8 or 14) or (curY > vh - dockH - 48 and (vh - dockH - 14) or curY)
 							local goal = UDim2.fromOffset(math.floor((vw - dockW) * 0.5), snapY)
@@ -19249,7 +18899,6 @@ function Window:GetAccentColor()
 	return self._accentColor or C.violet
 end
 
--- Lock / Unlock window body with a sleek pure-OLED frosted overlay sheet
 function Window:IsLocked()
 	return self._locked == true
 end
@@ -19355,7 +19004,6 @@ function Window:Unlock()
 	return self
 end
 
--- Quick 1-liner Confirm modal helper
 function Window:Confirm(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	return self:Dialog({
@@ -19377,7 +19025,6 @@ function Window:Confirm(cfg)
 	})
 end
 
--- Quick 1-liner Pure-OLED Text Input Prompt modal with live validation
 function Window:Prompt(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local maid = Util.Maid.new()
@@ -19578,7 +19225,6 @@ function Window:Prompt(cfg)
 	return pHandle
 end
 
--- Draggable pure-OLED floating multi-chip Status Bar HUD
 function Window:CreateStatusBar(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	if self.StatusBar and self.StatusBar.Destroy then
@@ -19638,7 +19284,6 @@ function Window:CreateStatusBar(cfg)
 		bar.Size = UDim2.fromOffset(math.clamp(total, 110, 680), 32)
 	end
 
-	-- Draggable HUD bar
 	if cfg.Draggable ~= false then
 		local drag, sp, spos = false, Vector2.zero, bar.Position
 		bar.InputBegan:Connect(function(inp)
@@ -20208,7 +19853,6 @@ function Tab:Destroy()
 	end
 end
 
--- General-purpose modern dashboard widgets on Tab
 function Tab:AddBentoRow(cfg)
 	return Widgets.BentoRow(self, cfg)
 end
@@ -20295,7 +19939,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 	end
 
 	local card = Util.card(targetParent, cardProps, R.Card, C.pureWhite, cfg.Glow)
-	-- Pure OLED black recessed tray (zero blue/grey cast)
 	create("UIGradient", {
 		Name = "TrayGrad",
 		Rotation = 90,
@@ -20322,7 +19965,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		Util.topHighlight(card, 0.72, 6)
 	end
 
-	-- Keep content in its own ZIndex=2 container so AmbientGlow stays flush edge-to-edge
 	local fillHeight = propsOverride ~= nil and propsOverride.AutomaticSize == Enum.AutomaticSize.None
 	local inner = create("Frame", {
 		Name = "Inner",
@@ -20359,7 +20001,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
-		-- Real-Roblox rx=0-safe rounded header band (concentric top corners + bottom filler)
 		local isVibrantGlow = cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue"
 		local hdrBg = create("Frame", {
 			Name = "HeaderBg",
@@ -20537,7 +20178,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			}),
 		}, hdrDivider)
 
-		-- Hide HeaderFlatBot when section is collapsed so bottom corners stay round!
 		section._hdrSquare = hdrSquare
 		hdrSquare.Visible = not section.collapsed
 
@@ -20708,7 +20348,6 @@ function Section:AddStatusBadge(cfg)
 	return Elements.StatusBadge(self, cfg)
 end
 
--- Auto-syncing live Player selector dropdown (updates automatically on PlayerAdded / PlayerRemoving)
 function Section:AddPlayerDropdown(cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or table.clone(cfg or {})
 	local excludeLocal = cfg.ExcludeLocal ~= false

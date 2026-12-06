@@ -32,7 +32,6 @@ Library.Sound = Util.Sound
 Library.Version = "3.11.0"
 Library.ActiveWindows = {}
 
--- Cross-executor safe clipboard helper
 function Library:CopyToClipboard(text)
 	local str = tostring(text or "")
 	local ok = false
@@ -46,7 +45,6 @@ function Library:CopyToClipboard(text)
 	return ok
 end
 
--- Safe executor name detector
 function Library:GetExecutorName()
 	local name = nil
 	if type(identifyexecutor) == "function" then
@@ -133,7 +131,6 @@ function Library:ClearSavedKey(id, folder)
 	end)
 end
 
--- Built-in floating pure-OLED Key System / Access Gate overlay (zero app background wall!)
 function Library:PromptKey(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local storageId = cfg.Id or cfg.StorageKey or cfg.Title or "lunor_key"
@@ -174,7 +171,6 @@ function Library:PromptKey(cfg)
 		return true, "Access granted!"
 	end
 
-	-- Auto-skip if a saved key is already valid (unless Force = true)
 	if saveKey and not cfg.Force then
 		local saved = readSavedKey(storageId, folder)
 		if saved and saved ~= "" then
@@ -268,7 +264,6 @@ function Library:PromptKey(cfg)
 		}),
 	}, shellStroke)
 
-	-- Soft feathered radial shadow under key card
 	local topRim = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 1),
@@ -300,7 +295,6 @@ function Library:PromptKey(cfg)
 	tween(shell, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
 	Util.playSound("open")
 
-	-- Close 'X' button (if Dismissible ~= false)
 	local handle = { Gui = gui, Closed = Util.Signal.new() }
 	function handle:IsOpen()
 		return alive
@@ -360,7 +354,6 @@ function Library:PromptKey(cfg)
 		end)
 	end
 
-	-- Icon medallion
 	local medal = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 22),
@@ -402,7 +395,6 @@ function Library:PromptKey(cfg)
 		ZIndex = 12,
 	}, shell)
 
-	-- Pure OLED input box
 	local inputWell = create("Frame", {
 		Name = "KeyInputWell",
 		Position = UDim2.new(0, 22, 0, 138),
@@ -452,7 +444,6 @@ function Library:PromptKey(cfg)
 		ZIndex = 12,
 	}, shell)
 
-	-- Button row
 	local btnRow = create("Frame", {
 		Position = UDim2.new(0, 22, 1, -54),
 		Size = UDim2.new(1, -44, 0, 36),
@@ -760,7 +751,6 @@ function Window.new(config)
 	self._keybinds = {}
 	self._userScale = math.clamp(tonumber(config.Scale) or 1, 0.65, 1.45)
 
-	-- Re-execute singleton guard (cleanly unloads previous mounted window + loops)
 	local uniqueId = tostring(config.UniqueId or config.Name or self.Title or "LunorUILibrary")
 	self._uniqueId = uniqueId
 	local reg = getGlobalRegistry()
@@ -828,12 +818,10 @@ function Window.new(config)
 	end
 	self.UIScale = uiScale
 
-	-- Smooth entrance animation on initial mount
 	uiScale.Scale = self._baseScale * 0.94
 	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
 	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- Configure subtle UI Sound Engine from window options
 	if config.Sounds ~= nil then
 		Util.Sound.setEnabled(config.Sounds)
 	end
@@ -847,7 +835,6 @@ function Window.new(config)
 		Util.Sound.setOverrides(config.SoundPack)
 	end
 
-	-- Compact floating obsidian-glass toast notification stack (defaults to BottomRight)
 	self._notifyPosition = config.NotifyPosition or "BottomRight"
 	self._activeToasts = {}
 	self.NotifyHolder = create("Frame", {
@@ -878,7 +865,6 @@ function Window.new(config)
 	end
 	self:SetNotifyPosition(self._notifyPosition)
 
-	-- Mount custom 2-column TabsBar (NavigationBar capsule + TabsSidebar card)
 	local shell = TabsBar.mountShell(container, {
 		OuterPad = S.OuterPad,
 		Gap = S.Gap,
@@ -894,7 +880,6 @@ function Window.new(config)
 	self.BottomNavList = shell.BottomNavList
 	self.SidebarHolder = shell.SidebarHolder
 
-	-- Main right-hand workspace area (Header + transparent PageHolder for sleek cards)
 	local contentX = self.sidebarOpen and shell.TotalWidth or shell.CollapsedWidth
 	shell.SidebarHolder.Visible = self.sidebarOpen
 
@@ -908,7 +893,6 @@ function Window.new(config)
 	}, container)
 	self.ContentFrame = content
 
-	-- Top Header Bar matching the modern Lunor design
 	local header = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, S.Topbar),
@@ -926,7 +910,6 @@ function Window.new(config)
 		ZIndex = 9,
 	}, header)
 
-	-- Sidebar collapse/expand button
 	local sbBtn = create("TextButton", {
 		Name = "SidebarToggle",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -978,7 +961,6 @@ function Window.new(config)
 		ZIndex = 11,
 	}, header)
 
-	-- Right header cluster: Pill Search + Bell button + User avatar circle
 	local rightCluster = create("Frame", {
 		Name = "HeaderControls",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1019,7 +1001,6 @@ function Window.new(config)
 	}, searchPill)
 	self.SearchBox = searchBox
 
-	-- Quick Command Palette (Ctrl+K) pill badge inside SearchPill (1-tap on mobile & PC)
 	if config.CommandPalette ~= false then
 		local cmdHint = create("TextButton", {
 			Name = "CommandHint",
@@ -1051,7 +1032,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- Notification bell circle button
 	local bellBtn = create("TextButton", {
 		Name = "NotificationsButton",
 		LayoutOrder = 2,
@@ -1100,7 +1080,6 @@ function Window.new(config)
 		tween(bellScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 
-	-- User profile avatar circle button
 	local avatarBtn = create("TextButton", {
 		Name = "AvatarButton",
 		LayoutOrder = 3,
@@ -1165,7 +1144,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- PageHost (below Header)
 	self.PageHolder = create("Frame", {
 		Name = "PageHolder",
 		Position = UDim2.fromOffset(0, S.Topbar + 10),
@@ -1174,7 +1152,6 @@ function Window.new(config)
 		ClipsDescendants = true,
 	}, content)
 
-	-- Build interactive popovers (Search results, Notification log, Profile menu)
 	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
 
 	searchBox.Focused:Connect(function()
@@ -1210,7 +1187,6 @@ function Window.new(config)
 		self:_togglePopover("profile")
 	end)
 
-	-- 1-tap sculpted OLED Hide/Minimize button (pairs with Dynamic Island / Orb / Pill / Notch floating dock)
 	if config.MinimizeButton ~= false then
 		local minBtn = create("TextButton", {
 			Name = "MinimizeButton",
@@ -1290,7 +1266,6 @@ function Window.new(config)
 		end)
 	end
 
-	-- Window dragging (header + sidebar top title strip)
 	if config.Draggable ~= false then
 		local function bindDrag(target)
 			local dragging = false
@@ -1381,12 +1356,10 @@ function Window.new(config)
 		end))
 	end
 
-	-- Premium sculpted OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
 	self:_rebuildFloatingDock()
 
 	self:_updateBreadcrumb()
 
-	-- Optional automatic Daily Streak GUI on script load (once per day by default!)
 	if config.DailyStreak then
 		local scfg = type(config.DailyStreak) == "table" and table.clone(config.DailyStreak) or {}
 		if scfg.OnlyOncePerDay == nil then
@@ -1431,7 +1404,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._popoverBackdrop = backdrop
 	self._popovers = {}
 
-	-- Search popover
 	local sPop = Util.card(container, {
 		Name = "SearchPopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -1458,7 +1430,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._searchList = sList
 	self._popovers.search = sPop
 
-	-- Notifications popover (matching obsidian glass card style)
 	local nPop = Util.card(container, {
 		Name = "NotifPopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -1599,7 +1570,6 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._notifList = nList
 	self._popovers.notif = nPop
 
-	-- Profile popover
 	local pPop = Util.card(container, {
 		Name = "ProfilePopover",
 		AnchorPoint = Vector2.new(1, 0),
@@ -2210,7 +2180,6 @@ function Window:Notify(cfg)
 	local duration = cfg.Duration ~= nil and cfg.Duration or 4
 	local kind = string.lower(tostring(cfg.Type or "info"))
 
-	-- Resolve matching obsidian-glass tone, icon, tile fill, pill tag & sound
 	local fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
 		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", "notify", false
 	if kind == "success" then
@@ -2235,7 +2204,6 @@ function Window:Notify(cfg)
 	local tagText = cfg.Tag or defaultTag
 	local clockStr = Util.formatClock()
 
-	-- Save in notification history log
 	table.insert(self.notifHistory, {
 		title = cfg.Title or "Notification",
 		content = cfg.Content or "",
@@ -2258,7 +2226,6 @@ function Window:Notify(cfg)
 		self:_rebuildNotifPopover()
 	end
 
-	-- Keep at most 4 simultaneous visible toasts so stack stays clean
 	self._activeToasts = self._activeToasts or {}
 	while #self._activeToasts >= 4 do
 		local oldest = table.remove(self._activeToasts, 1)
@@ -2270,7 +2237,6 @@ function Window:Notify(cfg)
 	local isLeft = self._notifyPosition == "TopLeft" or self._notifyPosition == "BottomLeft"
 	local slideStart = isLeft and -28 or 28
 
-	-- Compact 244px obsidian-glass toast wrapper
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
@@ -2292,7 +2258,6 @@ function Window:Notify(cfg)
 	corner(card, 11)
 	local cardStroke = stroke(card, isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), 1)
 
-	-- Seamless vertical top atmospheric tint matching bento cards
 	local wash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 0.85),
@@ -2336,7 +2301,6 @@ function Window:Notify(cfg)
 
 	Util.topHighlight(card, 0.64, 5)
 
-	-- Compact 24x24 tinted glass leading icon tile
 	local icTile = create("Frame", {
 		Name = "IconTile",
 		Position = UDim2.fromOffset(9, 9),
@@ -2349,7 +2313,6 @@ function Window:Notify(cfg)
 	stroke(icTile, fg, 1, 0.45)
 	Icons.create(icTile, iconKey, 11, fg, UDim2.fromScale(0.5, 0.5), 4)
 
-	-- Tiny top-right close button (x)
 	local closeBtn = create("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
@@ -2365,7 +2328,6 @@ function Window:Notify(cfg)
 	corner(closeBtn, R.Pill)
 	local closeIcon = Icons.create(closeBtn, "close", 7, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
 
-	-- Slim status tag pill beside close button
 	local tagW = math.clamp(#tostring(tagText) * 4.6 + 15, 34, 58)
 	local tagPill = create("Frame", {
 		Name = "Tag",
@@ -2522,7 +2484,6 @@ function Window:Notify(cfg)
 		}, actRow)
 	end
 
-	-- Slim inset 2px pill countdown bar
 	local barTrack = create("Frame", {
 		Name = "ProgressTrack",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -2551,7 +2512,6 @@ function Window:Notify(cfg)
 		}),
 	}, bar)
 
-	-- Hover & click bindings
 	local hit = create("TextButton", {
 		Name = "Hit",
 		Size = UDim2.fromScale(1, 1),
@@ -2586,7 +2546,6 @@ function Window:Notify(cfg)
 		toast:Close()
 	end)
 
-	-- Smooth obsidian slide + fade-in entrance
 	tween(card, T.Smooth or T.Slow, {
 		Position = UDim2.fromOffset(0, 0),
 		GroupTransparency = 0,
@@ -2712,7 +2671,6 @@ function Window:LoadConfig(json, silent)
 	return false
 end
 
--- Built-in safe file-backed Config Profile Manager (auto-falls back to memory when file APIs are unavailable)
 function Window:CreateConfigManager(folderName)
 	local folder = tostring(folderName or "LunorConfigs"):gsub("[^%w_%-/]", "_")
 	local hasFS = type(isfolder) == "function"
@@ -2892,7 +2850,6 @@ function Window:CreateConfigManager(folderName)
 	return mgr
 end
 
--- Managed safe loop scheduler (auto-stops on Window:Destroy(), safe recursive task.delay + pcall)
 function Window:AddLoop(name, interval, callback)
 	if type(interval) == "function" then
 		callback = interval
@@ -3005,7 +2962,6 @@ function Window:AddConnection(conn)
 	return self.maid:Give(conn)
 end
 
--- Sleek pure-OLED-black Modal Confirmation / Prompt Dialog API
 function Window:Dialog(cfg)
 	cfg = type(cfg) == "string" and { Title = "Confirm", Content = cfg } or cfg or {}
 	Util.playSound("open")
@@ -3070,7 +3026,6 @@ function Window:Dialog(cfg)
 	padding(body, 18, 18, 16, 18)
 	Util.list(body, 12)
 
-	-- Header row
 	local hdr = create("Frame", {
 		Name = "Header",
 		LayoutOrder = 1,
@@ -3239,7 +3194,6 @@ function Window:Dialog(cfg)
 	return dialog
 end
 
--- Optional compact draggable pure-OLED-black Watermark HUD pill
 function Window:CreateWatermark(cfg)
 	cfg = type(cfg) == "string" and { Text = cfg } or cfg or {}
 	local pill = create("Frame", {
@@ -3286,7 +3240,6 @@ function Window:CreateWatermark(cfg)
 		ZIndex = 47,
 	}, pill)
 
-	-- Smooth touch + mouse dragging clamped to viewport (enabled by default)
 	if cfg.Draggable ~= false then
 		local dragging = false
 		local startPt, startPos = Vector2.zero, pill.Position
@@ -3340,9 +3293,6 @@ function Window:CreateWatermark(cfg)
 	return wm
 end
 
--- ============================================================================
--- Floating Top-Level Tooltip Engine (never clipped by ScrollingFrames)
--- ============================================================================
 function Window:_ensureTooltip()
 	if self._tooltipFrame and self._tooltipFrame.Parent then
 		return self._tooltipFrame
@@ -3419,9 +3369,6 @@ function Window:_hideTooltip(owner)
 	end
 end
 
--- ============================================================================
--- Compact Draggable Active Keybinds HUD (Window:CreateKeybindList)
--- ============================================================================
 function Window:_registerKeybind(kbObj)
 	for _, existing in ipairs(self._keybinds) do
 		if existing == kbObj then
@@ -3524,7 +3471,6 @@ function Window:CreateKeybindList(cfg)
 	}, panel)
 	local rowsLayout = Util.list(rowsHolder, 4)
 
-	-- Draggable header/card
 	if cfg.Draggable ~= false then
 		local dragging = false
 		local startPt, startPos = Vector2.zero, panel.Position
@@ -3645,9 +3591,6 @@ function Window:CreateKeybindList(cfg)
 	return hud
 end
 
--- ============================================================================
--- Raycast-Style Quick Command Palette (Ctrl+K / Window:OpenCommandPalette)
--- ============================================================================
 function Window:AddCommand(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local entry = {
@@ -3760,7 +3703,6 @@ function Window:OpenCommandPalette(initialQuery)
 	self._cmdOverlay = overlay
 	self._cmdScale = cardScale
 
-	-- Top search input bar (transparent over card's rounded vertical OLED gradient — zero rx=0 corner bleed)
 	local topBar = create("Frame", {
 		Name = "InputBar",
 		Size = UDim2.new(1, 0, 0, 48),
@@ -3829,7 +3771,6 @@ function Window:OpenCommandPalette(initialQuery)
 	padding(results, 8, 10, 8, 10)
 	local resLayout = Util.list(results, 4)
 
-	-- Subtle footer keyboard hints
 	create("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, -28),
@@ -3857,7 +3798,6 @@ function Window:OpenCommandPalette(initialQuery)
 		ZIndex = 67,
 	}, footer)
 
-	-- Gather all entries (custom commands + built-in actions + tabs + controls)
 	local pool = {}
 	for _, c in ipairs(self._commands) do
 		table.insert(pool, c)
@@ -4124,7 +4064,6 @@ function Window:OpenCommandPalette(initialQuery)
 	return overlay
 end
 
--- 1-line helper to mount a complete Config Profile Manager UI inside any Section
 function Window:RegisterConfigUI(section, cfg)
 	cfg = cfg or {}
 	local mgr = self.Configs or self:CreateConfigManager(cfg.Folder or "LunorConfigs")
@@ -4325,7 +4264,6 @@ function Window:_spawnDockPulse()
 	end
 end
 
--- Build / rebuild the sleek pure-OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
 function Window:_rebuildFloatingDock()
 	if self._dockMaid then
 		self._dockMaid:Destroy()
@@ -4377,7 +4315,6 @@ function Window:_rebuildFloatingDock()
 		dockAnchor = Vector2.new(0, 0)
 		defaultPos = UDim2.new(0, 18, 0.5, -19)
 	else
-		-- "island": Dynamic Island floating dock (top-center, crisp sculpted OLED glass + quick actions!)
 		local streakW = hasStreak and 38 or 0
 		dockW = 8 + 28 + 9 + titleW + 7 + badgeW + (hasStreak and (5 + streakW) or 0) + 9 + 1 + 8 + 24 + 5 + 26 + 7
 		dockW = math.clamp(dockW, 214, 410)
@@ -4405,7 +4342,6 @@ function Window:_rebuildFloatingDock()
 	}, self.Gui)
 	corner(floatBtn, dockRadius)
 
-	-- Soft 4-layer feathered OLED drop halo behind the dock (zero hard shadow box!)
 	for si = 1, 4 do
 		local pad = si * 4
 		local sh = create("Frame", {
@@ -4421,7 +4357,6 @@ function Window:_rebuildFloatingDock()
 		corner(sh, 99)
 	end
 
-	-- Pure neutral OLED black sculpted body gradient
 	create("UIGradient", {
 		Name = "DockSurfaceGrad",
 		Rotation = 90,
@@ -4432,7 +4367,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, floatBtn)
 
-	-- Multi-stop metallic chrome bevel rim stroke
 	local floatStroke = stroke(floatBtn, C.pureWhite, 1.15, 0.14)
 	create("UIGradient", {
 		Rotation = 22,
@@ -4444,7 +4378,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, floatStroke)
 
-	-- Crisp 1px top specular glass catchlight (fades gently at both sides)
 	local topSheen = create("Frame", {
 		Name = "TopSheen",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -4463,7 +4396,6 @@ function Window:_rebuildFloatingDock()
 		}),
 	}, topSheen)
 
-	-- Subtle bottom hover aura hairline (neutral silver -> accent whisper on hover)
 	local botGleam = create("Frame", {
 		Name = "BottomGleam",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -4485,10 +4417,8 @@ function Window:_rebuildFloatingDock()
 	local floatScale = create("UIScale", { Scale = 1 }, floatBtn)
 	self._floatScale = floatScale
 
-	-- Style-specific inner layout
 	local expandIconRef = nil
 	if style == "orb" then
-		-- Inner concentric metallic bezel ring
 		local innerOrb = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -4508,7 +4438,6 @@ function Window:_rebuildFloatingDock()
 		stroke(innerOrb, Color3.fromHex("#2F2F2F"), 1, 0.15)
 		Icons.create(innerOrb, iconName, 19, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
 
-		-- Bottom-right live breathing status dot with dark ring cutout
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(1, 1),
@@ -4522,7 +4451,6 @@ function Window:_rebuildFloatingDock()
 		stroke(dot, Color3.fromHex("#060606"), 2)
 		Util.pulseDot(dot, dMaid, 2.2)
 
-		-- Top-right active toggles count mini-badge
 		local orbTxt = self._floatingBadge ~= nil and tostring(self._floatingBadge) or tostring(activeCount)
 		local ow = math.clamp(math.floor(#orbTxt * 6.2 + 10), 17, 42)
 		local bPill = create("Frame", {
@@ -4549,7 +4477,6 @@ function Window:_rebuildFloatingDock()
 		}, bPill)
 
 	elseif style == "notch" then
-		-- Ultra-stealth slim top handle bar
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -4577,7 +4504,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(floatBtn, "chevdown", 11, Color3.fromHex("#9E9E9E"), UDim2.new(1, -15, 0.5, 0), 50)
 
 	elseif style == "pill" then
-		-- Sculpted logo coin
 		local coin = create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 6, 0.5, 0),
@@ -4623,7 +4549,6 @@ function Window:_rebuildFloatingDock()
 			ZIndex = 50,
 		}, floatBtn)
 
-		-- Hotkey chip (e.g. RShift)
 		local kChip = create("Frame", {
 			Name = "KeyChip",
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -4650,7 +4575,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(floatBtn, "expand", 11, Color3.fromHex("#BFBFBF"), UDim2.new(1, -16, 0.5, 0), 50)
 
 	else
-		-- "island": Premium Dynamic Island floating dock
 		local coin = create("Frame", {
 			Name = "LogoCoin",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -4671,7 +4595,6 @@ function Window:_rebuildFloatingDock()
 		stroke(coin, Color3.fromHex("#3C3C3C"), 1)
 		Icons.create(coin, iconName, 14, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
 
-		-- Breathing emerald live status dot pinned to logo corner
 		local dot = create("Frame", {
 			Name = "StatusDot",
 			AnchorPoint = Vector2.new(1, 1),
@@ -4699,7 +4622,6 @@ function Window:_rebuildFloatingDock()
 		}, floatBtn)
 		cx += titleW + 7
 
-		-- Live active toggles badge pill (e.g. "3 ON" / "READY" / custom)
 		local bPill = create("Frame", {
 			Name = "BadgePill",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -4723,7 +4645,6 @@ function Window:_rebuildFloatingDock()
 		}, bPill)
 		cx += badgeW + 5
 
-		-- Optional mini flame streak chip (auto-shown when daily streak exists!)
 		local sChip = create("TextButton", {
 			Name = "StreakChip",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -4755,7 +4676,6 @@ function Window:_rebuildFloatingDock()
 			self:ShowStreak({ Force = true, AutoRecord = false })
 		end)
 
-		-- Right quick action cluster: hairline divider + Ctrl+K Search micro button + Sculpted Expand Open button
 		local vDiv = create("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -69, 0.5, 0),
@@ -4819,7 +4739,6 @@ function Window:_rebuildFloatingDock()
 		expandIconRef = Icons.create(openChip, "expand", 11, C.pureWhite, UDim2.fromScale(0.5, 0.5), 51)
 	end
 
-	-- Smart touch/mouse drag (6px tap threshold) + smooth magnetic edge snap
 	local fDragging, fMoved = false, false
 	local fStartPt, fStartPos = Vector2.zero, floatBtn.Position
 	floatBtn.InputBegan:Connect(function(inp)
@@ -4863,13 +4782,11 @@ function Window:_rebuildFloatingDock()
 				local curY = floatBtn.Position.Y.Scale * vh + floatBtn.Position.Y.Offset
 				if self._floatingSnap then
 					if style == "orb" or style == "pill" then
-						-- Magnetic snap to nearest left/right screen edge
 						local snapX = (curX + dockW * 0.5) < (vw * 0.5) and 14 or math.max(14, vw - dockW - 14)
 						local goal = UDim2.fromOffset(snapX, math.clamp(curY, 12, math.max(12, vh - dockH - 12)))
 						self._floatingCustomPos = goal
 						tween(floatBtn, T.Spring or T.Smooth, { Position = goal })
 					else
-						-- Snap cleanly to center if dropped near horizontal center
 						if math.abs((curX + dockW * 0.5) - vw * 0.5) < 56 then
 							local snapY = curY < 48 and (style == "notch" and 8 or 14) or (curY > vh - dockH - 48 and (vh - dockH - 14) or curY)
 							local goal = UDim2.fromOffset(math.floor((vw - dockW) * 0.5), snapY)
@@ -5010,7 +4927,6 @@ function Window:GetAccentColor()
 	return self._accentColor or C.violet
 end
 
--- Lock / Unlock window body with a sleek pure-OLED frosted overlay sheet
 function Window:IsLocked()
 	return self._locked == true
 end
@@ -5116,7 +5032,6 @@ function Window:Unlock()
 	return self
 end
 
--- Quick 1-liner Confirm modal helper
 function Window:Confirm(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	return self:Dialog({
@@ -5138,7 +5053,6 @@ function Window:Confirm(cfg)
 	})
 end
 
--- Quick 1-liner Pure-OLED Text Input Prompt modal with live validation
 function Window:Prompt(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	local maid = Util.Maid.new()
@@ -5339,7 +5253,6 @@ function Window:Prompt(cfg)
 	return pHandle
 end
 
--- Draggable pure-OLED floating multi-chip Status Bar HUD
 function Window:CreateStatusBar(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 	if self.StatusBar and self.StatusBar.Destroy then
@@ -5399,7 +5312,6 @@ function Window:CreateStatusBar(cfg)
 		bar.Size = UDim2.fromOffset(math.clamp(total, 110, 680), 32)
 	end
 
-	-- Draggable HUD bar
 	if cfg.Draggable ~= false then
 		local drag, sp, spos = false, Vector2.zero, bar.Position
 		bar.InputBegan:Connect(function(inp)
@@ -5969,7 +5881,6 @@ function Tab:Destroy()
 	end
 end
 
--- General-purpose modern dashboard widgets on Tab
 function Tab:AddBentoRow(cfg)
 	return Widgets.BentoRow(self, cfg)
 end
@@ -6056,7 +5967,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 	end
 
 	local card = Util.card(targetParent, cardProps, R.Card, C.pureWhite, cfg.Glow)
-	-- Pure OLED black recessed tray (zero blue/grey cast)
 	create("UIGradient", {
 		Name = "TrayGrad",
 		Rotation = 90,
@@ -6083,7 +5993,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		Util.topHighlight(card, 0.72, 6)
 	end
 
-	-- Keep content in its own ZIndex=2 container so AmbientGlow stays flush edge-to-edge
 	local fillHeight = propsOverride ~= nil and propsOverride.AutomaticSize == Enum.AutomaticSize.None
 	local inner = create("Frame", {
 		Name = "Inner",
@@ -6120,7 +6029,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
-		-- Real-Roblox rx=0-safe rounded header band (concentric top corners + bottom filler)
 		local isVibrantGlow = cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue"
 		local hdrBg = create("Frame", {
 			Name = "HeaderBg",
@@ -6298,7 +6206,6 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			}),
 		}, hdrDivider)
 
-		-- Hide HeaderFlatBot when section is collapsed so bottom corners stay round!
 		section._hdrSquare = hdrSquare
 		hdrSquare.Visible = not section.collapsed
 
@@ -6469,7 +6376,6 @@ function Section:AddStatusBadge(cfg)
 	return Elements.StatusBadge(self, cfg)
 end
 
--- Auto-syncing live Player selector dropdown (updates automatically on PlayerAdded / PlayerRemoving)
 function Section:AddPlayerDropdown(cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or table.clone(cfg or {})
 	local excludeLocal = cfg.ExcludeLocal ~= false

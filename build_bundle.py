@@ -31,15 +31,6 @@ class ModuleSpec:
 ENTRY_MODULE_ID = "Library"
 DEFAULT_OUTPUT = "Bundle.lua"
 
-# Module hierarchy matching the Roblox Studio ModuleScript layout:
-#   Library (Library.lua)
-#   ├── Theme (Theme.lua)
-#   ├── Util (Util.lua)
-#   ├── Icons (Icons.lua)
-#   ├── Charts (Charts.lua)
-#   ├── TabsBar (TabsBar.lua)
-#   ├── Elements (Elements.lua)
-#   └── Widgets (Widgets.lua)
 MODULE_SPECS: tuple[ModuleSpec, ...] = (
     ModuleSpec(module_id="Library", name="Library", filename="Library.lua", parent_id=None),
     ModuleSpec(module_id="Library.Theme", name="Theme", filename="Theme.lua", parent_id="Library"),

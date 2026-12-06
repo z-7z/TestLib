@@ -1,7 +1,6 @@
 local Theme = {}
 
 Theme.Colors = {
-	-- Pure neutral OLED carbon & monochrome glass palette (zero navy/purple surface cast)
 	mainBackground = Color3.fromHex("#040404"),
 	window = Color3.fromHex("#080808"),
 	background = Color3.fromHex("#080808"),
@@ -21,13 +20,11 @@ Theme.Colors = {
 	borderSubtle = Color3.fromHex("#191919"),
 	borderFocus = Color3.fromHex("#3A3A3A"),
 
-	-- Typography (true crisp neutral greys)
 	text = Color3.fromHex("#F5F5F5"),
 	textSoft = Color3.fromHex("#D0D0D0"),
 	secondary = Color3.fromHex("#8A8A8A"),
 	muted = Color3.fromHex("#565656"),
 
-	-- Signature Electric Violet & Aurora Glow accents (used for highlights & photo bento charts)
 	accent = Color3.fromHex("#8B5CF6"),
 	accentBright = Color3.fromHex("#A855F7"),
 	accentLight = Color3.fromHex("#C084FC"),
@@ -42,7 +39,6 @@ Theme.Colors = {
 	peach = Color3.fromHex("#F7B6A2"),
 	blush = Color3.fromHex("#FFE1D4"),
 
-	-- Semantic tones (backwards compatible)
 	blue = Color3.fromHex("#3478F6"),
 	blueTrack = Color3.fromHex("#1B2433"),
 	bluePillBg = Color3.fromHex("#131F32"),
@@ -55,7 +51,6 @@ Theme.Colors = {
 	yellowPillBg = Color3.fromHex("#262111"),
 	amber = Color3.fromHex("#E59B3E"),
 
-	-- Legacy semantic aliases (used by Elements & Notify)
 	danger = Color3.fromHex("#F16D79"),
 	success = Color3.fromHex("#35D878"),
 	white = Color3.fromHex("#F5F5F5"),

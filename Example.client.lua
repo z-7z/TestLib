@@ -264,9 +264,6 @@ else
 	Library = result
 end
 
--- ============================================================================
--- Script Configuration (edit these fields once — Dashboard updates everywhere)
--- ============================================================================
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -290,8 +287,6 @@ local SCRIPT_META = {
 	Status = "Online",
 	Author = "z-7z",
 	Community = "discord.gg/lunor",
-	-- Replace these defaults or connect your own HTTPS counter endpoint below:
-	-- CounterUrl = "https://your-api.example.com/stats",
 	GlobalRuns = 148920,
 	WeekRuns = 18450,
 	TodayRuns = 1240,
@@ -324,7 +319,6 @@ local function tryCopyClipboard(text, label)
 	return copied, label
 end
 
--- Live Roblox player, place & server metadata (100% safe standard reads)
 local localPlayer = Players.LocalPlayer
 local displayName = (localPlayer and localPlayer.DisplayName) or "Player"
 local userName = (localPlayer and localPlayer.Name) or "player"
@@ -382,7 +376,6 @@ local function readPingMs()
 	return ping
 end
 
--- Local per-user execution counter (auto-increments if file storage is available)
 local userRuns = 1
 pcall(function()
 	if type(isfile) == "function" and type(readfile) == "function" and type(writefile) == "function" then
@@ -402,7 +395,6 @@ local currentFps = 60
 local currentPing = readPingMs()
 local silentToasts = false
 
--- Create the main window (compact notifications, built-in sound effects, 2-column TabsBar)
 local Window = Library:CreateWindow({
 	Title = SCRIPT_META.Name,
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -430,7 +422,6 @@ local function notify(cfg)
 	return Window:Notify(cfg)
 end
 
--- Track active script feature toggles live so the Dashboard updates in real time
 local activeFeatureFlags = {}
 local totalTrackedFeatures = 0
 local refreshDashboardStats = function() end
@@ -457,9 +448,6 @@ local function countActiveFeatures()
 	return n
 end
 
--- ============================================================================
--- 1. Main Nav — Single Dashboard Tab + Core Script Feature Tabs
--- ============================================================================
 local MainNav = Window:AddNav({
 	Id = "main",
 	Icon = "home",
@@ -485,7 +473,6 @@ local function buildInfoRows()
 	local pText, pCount, pMax = getPlayerCountText()
 	local uptime = formatDuration((os.clock and os.clock() or 0) - sessionStart)
 	return {
-		-- Profile tab
 		{ Title = "Display Name", Values = { displayName, "Verified" }, Status = "Active", Category = "Profile", StatusTone = "green" },
 		{ Title = "Username", Values = { "@" .. userName, "ID " .. tostring(userId) }, Status = "User", Category = "Profile", StatusTone = "violet" },
 		{ Title = "Your Executions", Values = { formatNumber(userRuns) .. " runs", "This device" }, Status = "+1 now", Category = "Profile", StatusTone = "green" },
@@ -493,7 +480,6 @@ local function buildInfoRows()
 		{ Title = "Script Version", Values = { SCRIPT_META.Version, SCRIPT_META.Build }, Status = "Latest", Category = "Profile", StatusTone = "green" },
 		{ Title = "Author", Values = { SCRIPT_META.Author, SCRIPT_META.Community }, Status = "Official", Category = "Profile", StatusTone = "violet" },
 
-		-- Server tab
 		{ Title = "Map Name", Values = { mapName, "#" .. tostring(placeId) }, Status = "Live", Category = "Server", StatusTone = "green" },
 		{ Title = "Players", Values = { pText, tostring(pMax - pCount) .. " free" }, Status = pCount >= pMax and "Full" or "Open", Category = "Server", StatusTone = pCount >= pMax and "yellow" or "green" },
 		{ Title = "Job ID", Values = { shortJobId, "#" .. tostring(gameId) }, Status = "Copy", Category = "Server", StatusTone = "violet" },
@@ -501,7 +487,6 @@ local function buildInfoRows()
 		{ Title = "Session Time", Values = { uptime, deviceType }, Status = "Running", Category = "Server", StatusTone = "green" },
 		{ Title = "Global Runs", Values = { formatNumber(globalRuns), "+" .. formatNumber(todayRuns) .. " today" }, Status = "Public", Category = "Server", StatusTone = "violet" },
 
-		-- Updates tab
 		{ Title = SCRIPT_META.Version, Values = { "Pure black obsidian cards", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
 		{ Title = "v3.6.0", Values = { "Single Dashboard + Features", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
 		{ Title = "v3.5.1", Values = { "Pure concentric Toggle/Slider", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
@@ -545,7 +530,6 @@ local function buildHeroRanges()
 	}
 end
 
--- Row 1: Aurora Hero Card (Map Name + Total/User Executions + Version) & Live Tabbed Info Table
 DashboardTab:AddBentoRow({
 	Height = 292,
 	Gap = 12,
@@ -607,7 +591,6 @@ DashboardTab:AddBentoRow({
 	},
 })
 
--- Row 2: Quick Script & Map Status Banner
 statusBanner = DashboardTab:AddBannerCard({
 	Caption = SCRIPT_META.Name .. " • " .. SCRIPT_META.Build .. " Build",
 	Title = mapName,
@@ -628,7 +611,6 @@ statusBanner = DashboardTab:AddBannerCard({
 	end,
 })
 
--- Row 3: 4 Live Compact Metric Cards (Global Runs, Your Runs, Active Modules, Server / Uptime)
 kpiGrid = DashboardTab:AddCardGrid({
 	Columns = 4,
 	CardHeight = 122,
@@ -693,7 +675,6 @@ kpiGrid = DashboardTab:AddCardGrid({
 	end,
 })
 
--- Row 4: Execution Activity Area Chart + Script Overview Donut
 DashboardTab:AddBentoRow({
 	Height = 214,
 	Gap = 12,
@@ -789,7 +770,6 @@ DashboardTab:AddBentoRow({
 	},
 })
 
--- Row 5: Quick Copy & Launch Utilities
 local QuickDashSec = DashboardTab:AddSection({
 	Title = "Quick Utilities",
 	Subtitle = "One-tap map IDs, session summary & navigation",
@@ -831,7 +811,6 @@ QuickDashSec:AddButton({
 	end,
 })
 
--- Helper to refresh all live Dashboard labels safely
 refreshDashboardStats = function()
 	currentPing = readPingMs()
 	local uptime = formatDuration((os.clock and os.clock() or 0) - sessionStart)
@@ -878,7 +857,6 @@ refreshDashboardStats = function()
 	end
 end
 
--- Real lightweight FPS sampler (uses RunService.RenderStepped via pcall)
 pcall(function()
 	local RunService = game:GetService("RunService")
 	local frames, lastSample = 0, os.clock and os.clock() or 0
@@ -896,7 +874,6 @@ pcall(function()
 	end
 end)
 
--- Fetch real live map name safely without blocking UI startup
 if MarketplaceService and placeId > 0 then
 	task.spawn(function()
 		local okInfo, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, placeId)
@@ -907,7 +884,6 @@ if MarketplaceService and placeId > 0 then
 	end)
 end
 
--- Live FPS / uptime / player count updates (stops cleanly when Window is destroyed)
 local alive = true
 Window.Gui.Destroying:Once(function()
 	alive = false
@@ -935,12 +911,8 @@ task.delay(2, function()
 	tickStats()
 end)
 
--- ============================================================================
--- Core Script Feature Tabs (clean template callbacks ready for your logic)
--- ============================================================================
 local ScriptGroup = MainNav:AddGroup({ Id = "script_group", Title = "Features" })
 
--- 1) Auto Farm Tab
 local FarmTab = ScriptGroup:AddTab({
 	Id = "auto_farm",
 	Name = "Auto Farm",
@@ -969,7 +941,6 @@ local autoFarmToggle = FarmMainSec:AddToggle({
 	Default = false,
 	Flag = "AutoFarm",
 	Callback = trackFeature("AutoFarm", false, function(on)
-		-- TODO: start / stop your game's main farm loop here
 		notify({
 			Title = "Auto Farm",
 			Content = on and "Farming routine started." or "Farming routine paused.",
@@ -1089,7 +1060,6 @@ FarmExtrasSec:AddButton({
 	end,
 })
 
--- 2) Combat Tab
 local CombatTab = ScriptGroup:AddTab({
 	Id = "combat",
 	Name = "Combat",
@@ -1186,7 +1156,6 @@ SurvSec:AddSlider({
 	Flag = "SafeHP",
 })
 
--- 3) Player Tab
 local PlayerTab = ScriptGroup:AddTab({
 	Id = "player",
 	Name = "Player",
@@ -1276,7 +1245,6 @@ MoveSec:AddToggle({
 	Callback = trackFeature("IdleGuard", true),
 })
 
--- 4) Teleport Tab
 local TeleportTab = ScriptGroup:AddTab({
 	Id = "teleport",
 	Name = "Teleport",
@@ -1326,7 +1294,6 @@ TpSec:AddButton({
 	ActionText = "Teleport",
 	ActionTone = "ice",
 	Callback = function()
-		-- TODO: move character to zone CFrame table
 		notify({
 			Title = "Teleport",
 			Content = "Traveling to " .. tostring(zoneDrop:GetValue()) .. ".",
@@ -1355,7 +1322,6 @@ TeleportTab:AddCardGrid({
 	end,
 })
 
--- 5) Shop & Visuals Tab
 local VisualsTab = ScriptGroup:AddTab({
 	Id = "visuals_shop",
 	Name = "Shop & Visuals",
@@ -1436,7 +1402,6 @@ VisualsTab:AddCardGrid({
 	end,
 })
 
--- 6) Misc Tab
 local MiscTab = ScriptGroup:AddTab({
 	Id = "misc",
 	Name = "Misc",
@@ -1517,9 +1482,6 @@ MiscSec:AddButton({
 	end,
 })
 
--- ============================================================================
--- 2. UI Kit Nav — Reference Gallery for Buttons, Toggles, Sliders & Toasts
--- ============================================================================
 local KitNav = Window:AddNav({
 	Id = "uikit",
 	Icon = "sparkle",
@@ -2221,9 +2183,6 @@ ToastSec:AddButton({
 	end,
 })
 
--- ============================================================================
--- 3. Bottom Settings Nav — Sound Effects, Window Layout, Config JSON & About
--- ============================================================================
 local SettingsNav = Window:AddNav({
 	Id = "settings",
 	Icon = "settings",
@@ -2529,7 +2488,6 @@ AboutSec:AddParagraph({
 	Content = "Bundle.lua still exports every chart & bento card (HeroMetricCard, TabbedTable, CashflowCard, AreaChartCard, SegmentedDonutCard, SpotlightCard, TileDeckCard, BannerCard, CardGrid, StatRow) plus standalone Library:CreateTabsBar().",
 })
 
--- Initialize live Active Modules counter with defaults
 refreshDashboardStats()
 
 Window:Notify({
