@@ -797,9 +797,9 @@ function Elements.Paragraph(section, cfg)
 		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 	}, section.Body)
-	Util.corner(row, 10)
-	Util.stroke(row, C.borderSubtle or C.border, 1)
-	Util.padding(row, 11, 14, 11, 14)
+	Util.corner(row, 12)
+	Util.stroke(row, C.border, 1)
+	Util.padding(row, 12, 14, 12, 14)
 	Util.list(row, 4)
 
 	local title = label({
