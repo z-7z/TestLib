@@ -49,6 +49,7 @@ MODULE_SPECS: tuple[ModuleSpec, ...] = (
     ModuleSpec(module_id="Library.TabsBar", name="TabsBar", filename="TabsBar.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Elements", name="Elements", filename="Elements.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Widgets", name="Widgets", filename="Widgets.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Streak", name="Streak", filename="Streak.lua", parent_id="Library"),
 )
 
 _REQUIRE_START_RE = re.compile(r"\brequire\s*\(")

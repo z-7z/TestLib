@@ -10,6 +10,7 @@ local TabsBar = require(script.TabsBar)
 local Elements = require(script.Elements)
 local Charts = require(script.Charts)
 local Widgets = require(script.Widgets)
+local Streak = require(script.Streak)
 
 local C = Theme.Colors
 local F = Theme.Fonts
@@ -26,9 +27,26 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
+Library.Streak = Streak
 Library.Sound = Util.Sound
-Library.Version = "3.9.0"
+Library.Version = "3.10.0"
 Library.ActiveWindows = {}
+
+function Library:ShowStreak(cfg)
+	return Streak.Show(cfg)
+end
+
+function Library:GetStreakInfo(key, folder)
+	return Streak.GetInfo(key, folder)
+end
+
+function Library:RecordDailyStreak(key, folder, customToday)
+	return Streak.RecordDaily(key, folder, customToday)
+end
+
+function Library:ResetStreak(key, folder)
+	return Streak.Reset(key, folder)
+end
 
 local function getGlobalRegistry()
 	local env = nil
@@ -891,6 +909,33 @@ function Window.new(config)
 	self.FloatingButton = floatBtn
 
 	self:_updateBreadcrumb()
+
+	-- Optional automatic Daily Streak GUI on script load (once per day by default!)
+	if config.DailyStreak then
+		local scfg = type(config.DailyStreak) == "table" and table.clone(config.DailyStreak) or {}
+		if scfg.OnlyOncePerDay == nil then
+			scfg.OnlyOncePerDay = true
+		end
+		local hideUntil = scfg.HideWindowUntilContinue == true
+		local userOnContinue = scfg.OnContinue
+		scfg.OnContinue = function(info)
+			if hideUntil and not self._destroyed then
+				self:SetVisible(true)
+			end
+			if type(userOnContinue) == "function" then
+				userOnContinue(info)
+			end
+		end
+		local handle, info = self:ShowStreak(scfg)
+		self.StreakInfo = info
+		if handle and hideUntil then
+			self:SetVisible(false, true)
+			if self.FloatingButton then
+				self.FloatingButton.Visible = false
+			end
+		end
+	end
+
 	return self
 end
 
@@ -3345,6 +3390,7 @@ function Window:OpenCommandPalette(initialQuery)
 		{ Title = "Center Window", Subtitle = "Reset window position to screen center", Icon = "compass", Category = "Window", Callback = function() win:Center() end },
 		{ Title = "Toggle Sidebar", Subtitle = "Expand or collapse secondary tabs rail", Icon = "sidebar", Category = "Window", Callback = function() win:ToggleSidebar() end },
 		{ Title = "Toggle UI Sounds", Subtitle = "Mute or unmute hover & click audio", Icon = "volume", Category = "Audio", Callback = function() win:SetSoundsEnabled(not win:IsSoundsEnabled()) end },
+		{ Title = "Show Daily Streak", Subtitle = "Replay floating animated flame streak GUI", Icon = "flame", Category = "Streak", Callback = function() win:ShowStreak({ Force = true, AutoRecord = false }) end },
 		{ Title = "Reset All Flags", Subtitle = "Restore every control to default value", Icon = "refresh", Category = "Config", Callback = function() win:ResetConfig(false) end },
 	}
 	if self.Watermark then
@@ -3714,6 +3760,23 @@ function Window:SetVisible(visible, instant)
 			end
 		end
 	end
+end
+
+function Window:GetStreakInfo(folder)
+	return Streak.GetInfo(self._uniqueId or self.Title, folder)
+end
+
+function Window:ShowStreak(cfg)
+	local scfg = type(cfg) == "table" and table.clone(cfg) or {}
+	scfg.Key = scfg.Key or scfg.StorageKey or self._uniqueId or self.Title
+	scfg.Parent = scfg.Parent or (self.Gui and self.Gui.Parent)
+	local handle, info = Streak.Show(scfg)
+	self.StreakInfo = info
+	if handle then
+		self.ActiveStreak = handle
+		self.maid:Give(handle)
+	end
+	return handle, info
 end
 
 function Window:Toggle()
