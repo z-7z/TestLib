@@ -411,6 +411,14 @@ local Window = Library:CreateWindow({
 	Sounds = true,
 	SoundVolume = 0.65,
 	SoundPreset = "Modern",
+	DailyStreak = {
+		Key = "lunor_hub_daily_streak",
+		OnlyOncePerDay = true,
+		HideWindowUntilContinue = true,
+		Theme = "fire",
+		BackdropTransparency = 0.86,
+		ButtonText = "Continue",
+	},
 })
 
 local function notify(cfg)
@@ -1694,6 +1702,93 @@ local PowerTab = KitGroup:AddTab({
 	Count = 9,
 	Pinned = true,
 	Description = "v3.9 dual-thumb RangeSlider, Stepper, TagPicker, CopyField, Console, live PlayerDropdown, DependsOn & Ctrl+K Palette.",
+})
+
+local StreakSec = PowerTab:AddSection({
+	Title = "Daily Streak GUI (v3.10)",
+	Subtitle = "Auto-shows once daily on load — floating flame with zero app background",
+	Icon = "flame",
+	Badge = "NEW",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+local streakThemeSeg = StreakSec:AddSegmented({
+	Name = "Flame Theme",
+	Description = "Switch volumetric pure-Instance flame color palette.",
+	Icon = "flame",
+	IconTone = "yellow",
+	Options = { "fire", "violet", "cyan", "emerald", "gold" },
+	Default = "fire",
+	Flag = "StreakTheme",
+})
+local streakDemoStep = StreakSec:AddStepper({
+	Name = "Preview Day Count",
+	Description = "Test count-up animation, weekly ember capsule & milestone badges.",
+	Icon = "hash",
+	IconTone = "red",
+	Min = 1,
+	Max = 100,
+	Step = 1,
+	Default = 4,
+	Flag = "StreakPreviewDays",
+})
+StreakSec:AddMultiButton({
+	Name = "Launch Streak Overlay",
+	Description = "Hides no app wall — floats directly over the game with rising embers & sound.",
+	Icon = "sparkle",
+	IconTone = "yellow",
+	Buttons = {
+		{
+			Text = "Preview Streak",
+			Tone = "smoky",
+			Callback = function()
+				local n = streakDemoStep:GetValue()
+				Window:SetVisible(false, true)
+				if Window.FloatingButton then
+					Window.FloatingButton.Visible = false
+				end
+				Window:ShowStreak({
+					DemoStreak = n,
+					Previous = n > 1 and (n - 1) or 0,
+					Theme = streakThemeSeg:GetValue(),
+					BackdropTransparency = 0.86,
+					IsNewRecord = n >= 4,
+					Force = true,
+					OnContinue = function()
+						Window:SetVisible(true)
+					end,
+				})
+			end,
+		},
+		{
+			Text = "My Real Streak",
+			Tone = "mint",
+			Callback = function()
+				Window:SetVisible(false, true)
+				if Window.FloatingButton then
+					Window.FloatingButton.Visible = false
+				end
+				Window:ShowStreak({
+					Key = "lunor_hub_daily_streak",
+					AutoRecord = false,
+					Theme = streakThemeSeg:GetValue(),
+					BackdropTransparency = 0.86,
+					Force = true,
+					OnContinue = function()
+						Window:SetVisible(true)
+					end,
+				})
+			end,
+		},
+		{
+			Text = "Reset Saved",
+			Tone = "rose_prism",
+			Callback = function()
+				Library:ResetStreak("lunor_hub_daily_streak")
+				notify({ Title = "Streak Reset", Content = "Will auto-show again on next script run.", Type = "warning", Duration = 2.4, Force = true })
+			end,
+		},
+	},
 })
 
 local PowerSec = PowerTab:AddSection({
