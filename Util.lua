@@ -131,6 +131,9 @@ function Util.ambientGlow(card, preset)
 		ZIndex = 0,
 	}, card)
 
+	local parentCorner = card:FindFirstChildOfClass("UICorner")
+	local inheritedRadius = parentCorner and parentCorner.CornerRadius or nil
+
 	local function addLayer(props, colors, trans, rotation, radius)
 		local f = Util.create("Frame", {
 			Name = props.Name or "GlowLayer",
@@ -144,6 +147,8 @@ function Util.ambientGlow(card, preset)
 		}, holder)
 		if radius then
 			Util.corner(f, radius)
+		elseif inheritedRadius then
+			Util.create("UICorner", { CornerRadius = inheritedRadius }, f)
 		end
 		Util.create("UIGradient", {
 			Rotation = rotation or 135,

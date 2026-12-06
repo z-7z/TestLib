@@ -27,7 +27,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.6.0"
+Library.Version = "3.7.0"
 
 local Window = {}
 Window.__index = Window
@@ -2244,7 +2244,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		LayoutOrder = parentOverride and 0 or self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+		BackgroundColor3 = C.pureWhite,
 		ClipsDescendants = true,
 	}
 	if propsOverride then
@@ -2253,9 +2253,32 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		end
 	end
 
-	local card = Util.card(targetParent, cardProps, R.Card, C.border, cfg.Glow)
+	local card = Util.card(targetParent, cardProps, R.Card, C.pureWhite, cfg.Glow)
+	-- Deep recessed smoked-obsidian tray so elevated control cards float with crisp depth
+	create("UIGradient", {
+		Name = "TrayGrad",
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#0C0C10")),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#09090C")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#060608")),
+		}),
+	}, card)
+	local secStroke = card:FindFirstChildOfClass("UIStroke")
+	if secStroke then
+		secStroke.Color = C.pureWhite
+		secStroke.Transparency = 0.22
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#343640")),
+				ColorSequenceKeypoint.new(0.35, Color3.fromHex("#1E1F26")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#15161B")),
+			}),
+		}, secStroke)
+	end
 	if not cfg.Glow then
-		Util.topHighlight(card, 0.80, 6)
+		Util.topHighlight(card, 0.72, 6)
 	end
 
 	-- Keep content in its own ZIndex=2 container so AmbientGlow stays flush edge-to-edge
@@ -2291,12 +2314,45 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			Name = "Header",
 			LayoutOrder = 0,
 			Size = UDim2.new(1, 0, 0, hdrH),
-			BackgroundColor3 = Color3.fromHex("#131313"),
-			BackgroundTransparency = (cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue") and 0.45 or 0,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
-		padding(hdr, 0, 16, 0, 16)
+		-- Real-Roblox rx=0-safe rounded header band (concentric top corners + bottom filler)
+		local isVibrantGlow = cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue"
+		local hdrBg = create("Frame", {
+			Name = "HeaderBg",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.pureWhite,
+			BackgroundTransparency = isVibrantGlow and 0.55 or 0,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, hdr)
+		corner(hdrBg, R.Card)
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#15161B")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0E12")),
+			}),
+		}, hdrBg)
+		local hdrSquare = create("Frame", {
+			Name = "HeaderFlatBot",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, R.Card),
+			BackgroundColor3 = Color3.fromHex("#0D0E12"),
+			BackgroundTransparency = isVibrantGlow and 0.55 or 0,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, hdr)
+		local hdrContent = create("Frame", {
+			Name = "HeaderContent",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, hdr)
+		padding(hdrContent, 0, 16, 0, 16)
 
 		local textX = 0
 		if hasIcon then
@@ -2304,15 +2360,22 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				Name = "IconTile",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.fromScale(0, 0.5),
-				Size = UDim2.fromOffset(28, 28),
-				BackgroundColor3 = Color3.fromHex("#1D1D1D"),
+				Size = UDim2.fromOffset(30, 30),
+				BackgroundColor3 = C.pureWhite,
 				BorderSizePixel = 0,
 				ZIndex = 4,
-			}, hdr)
-			corner(iconBox, 8)
-			stroke(iconBox, Color3.fromHex("#303030"), 1, 0.12)
+			}, hdrContent)
+			corner(iconBox, 9)
+			create("UIGradient", {
+				Rotation = 135,
+				Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromHex("#252730")),
+					ColorSequenceKeypoint.new(1, Color3.fromHex("#14151B")),
+				}),
+			}, iconBox)
+			stroke(iconBox, Color3.fromHex("#383A47"), 1, 0.16)
 			Icons.create(iconBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
-			textX = 38
+			textX = 40
 		end
 
 		local rightReserve = (cfg.Badge and 104 or 0) + (collapsible and 28 or 0)
@@ -2326,7 +2389,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			TextColor3 = C.text,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 4,
-		}, hdr)
+		}, hdrContent)
 		section.TitleLabel = title
 
 		if hasSub then
@@ -2337,10 +2400,10 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				Text = tostring(subText),
 				TextSize = 10,
 				Font = F.Regular,
-				TextColor3 = Color3.fromHex("#7D7D7D"),
+				TextColor3 = Color3.fromHex("#828593"),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 4,
-			}, hdr)
+			}, hdrContent)
 		end
 
 		if cfg.Badge and cfg.Badge ~= "" then
@@ -2370,7 +2433,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				BackgroundColor3 = toneBg,
 				BorderSizePixel = 0,
 				ZIndex = 4,
-			}, hdr)
+			}, hdrContent)
 			corner(pill, R.Pill)
 			stroke(pill, toneStroke, 1, strokeTrans)
 			local dot = create("Frame", {
@@ -2398,7 +2461,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		end
 
 		if collapsible then
-			collapseArrow = Icons.create(hdr, "chevdown", 12, C.secondary, UDim2.new(1, -8, 0.5, 0), 5)
+			collapseArrow = Icons.create(hdrContent, "chevdown", 12, C.secondary, UDim2.new(1, -8, 0.5, 0), 5)
 			collapseArrow.holder.Rotation = section.collapsed and -90 or 0
 			local hBtn = create("TextButton", {
 				Name = "CollapseHit",
@@ -2418,11 +2481,24 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			Name = "HeaderDivider",
 			LayoutOrder = 1,
 			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+			BackgroundColor3 = C.pureWhite,
 			BorderSizePixel = 0,
 			Visible = not section.collapsed,
 			ZIndex = 3,
 		}, inner)
+		create("UIGradient", {
+			Color = ColorSequence.new(Color3.fromHex("#2E303B")),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.12, 0.18),
+				NumberSequenceKeypoint.new(0.88, 0.18),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, hdrDivider)
+
+		-- Hide HeaderFlatBot when section is collapsed so bottom corners stay round!
+		section._hdrSquare = hdrSquare
+		hdrSquare.Visible = not section.collapsed
 
 		self.Window:_registerSearch("Section", cfg.Title, self.Name, self)
 	end
@@ -2436,12 +2512,15 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		Visible = not section.collapsed,
 		ZIndex = 3,
 	}, inner)
-	padding(section.Body, 11, 12, 12, 12)
-	Util.list(section.Body, 6)
+	padding(section.Body, 12, 13, 13, 13)
+	Util.list(section.Body, 8)
 
 	function section:SetCollapsed(collapsed)
 		self.collapsed = collapsed == true
 		self.Body.Visible = not self.collapsed
+		if self._hdrSquare then
+			self._hdrSquare.Visible = not self.collapsed
+		end
 		if hdrDivider then
 			hdrDivider.Visible = not self.collapsed
 		end
