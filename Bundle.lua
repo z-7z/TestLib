@@ -26,8 +26,8 @@
 		4. TabsBar (TabsBar.lua) [sha256:e9ee1b9c4e46] — deps: Theme, Util, Icons
 		5. Elements (Elements.lua) [sha256:21d7286012f4] — deps: Util, Theme, Icons
 		6. Charts (Charts.lua) [sha256:a7d4148eff68] — deps: Theme, Util
-		7. Widgets (Widgets.lua) [sha256:4e81b75cb36d] — deps: Theme, Util, Icons, Charts
-		8. Library (Library.lua) [sha256:569ebabb9388] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
+		7. Widgets (Widgets.lua) [sha256:5066be7efa72] — deps: Theme, Util, Icons, Charts
+		8. Library (Library.lua) [sha256:0f4fe3979744] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
 ]]
 
 local __nativeRequire = require
@@ -6094,7 +6094,7 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	end
 
 	local hasControls = cfg.Range ~= nil or (type(cfg.Ranges) == "table" and #cfg.Ranges > 0) or cfg.OnMenu ~= nil
-	label({
+	local captionLbl = label({
 		Position = UDim2.fromOffset(46, 2),
 		Size = UDim2.new(1, hasControls and -178 or -50, 0, 14),
 		Text = tostring(cfg.Caption or "Overview"),
@@ -6309,7 +6309,13 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	-- Bottom fading sparkline
 	local spark = Charts.Sparkline(body, UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 1, -52))
 
-	local api = { Instance = card, TitleLabel = titleLbl, ValueLabel = valLbl, Sparkline = spark }
+	local api = { Instance = card, TitleLabel = titleLbl, CaptionLabel = captionLbl, ValueLabel = valLbl, Sparkline = spark }
+	function api:SetTitle(txt)
+		titleLbl.Text = tostring(txt or "")
+	end
+	function api:SetCaption(txt)
+		captionLbl.Text = tostring(txt or "")
+	end
 	function api:SetValue(val, prefix, suffix)
 		valLbl.Text = formatHero(
 			val,
@@ -7674,7 +7680,7 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 		}, orb)
 	end
 
-	label({
+	local bCaptionLbl = label({
 		Position = UDim2.fromOffset(50, 5),
 		Size = UDim2.new(0.40, -50, 0, 14),
 		Text = tostring(cfg.Caption or ""),
@@ -7684,7 +7690,7 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 4,
 	}, card)
-	label({
+	local bTitleLbl = label({
 		Position = UDim2.fromOffset(50, 20),
 		Size = UDim2.new(0.40, -50, 0, 18),
 		Text = tostring(cfg.Title or "Summary"),
@@ -7748,7 +7754,13 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 		end)
 	end
 
-	local api = { Instance = card }
+	local api = { Instance = card, TitleLabel = bTitleLbl, CaptionLabel = bCaptionLbl }
+	function api:SetTitle(txt)
+		bTitleLbl.Text = tostring(txt or "")
+	end
+	function api:SetCaption(txt)
+		bCaptionLbl.Text = tostring(txt or "")
+	end
 	function api:SetActionLabel(txt)
 		if actionLbl then
 			actionLbl.Text = tostring(txt or "")
@@ -9641,7 +9653,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.5.1"
+Library.Version = "3.6.0"
 
 local Window = {}
 Window.__index = Window

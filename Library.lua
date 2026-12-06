@@ -27,7 +27,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.5.1"
+Library.Version = "3.6.0"
 
 local Window = {}
 Window.__index = Window
