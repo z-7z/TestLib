@@ -65,7 +65,6 @@ local function createRow(section, name, description, reserve, cfg)
 	local fg, bg, br, washCol = resolveTone(toneInput)
 	local rightCol = cfg._rightGlowColor or (hasTone and washCol or Color3.fromHex("#9DA4BC"))
 
-	-- Sculpted obsidian-glass row card (concentric UICorner overlays — 100% real-Roblox rx=0 safe)
 	local ROW_RADIUS = 13
 	local row = create("Frame", {
 		Name = name,
@@ -79,7 +78,6 @@ local function createRow(section, name, description, reserve, cfg)
 	}, section.Body)
 	Util.corner(row, ROW_RADIUS)
 
-	-- Pure OLED black sculpted obsidian-glass fill (zero color cast — pure neutral carbon)
 	create("UIGradient", {
 		Name = "SurfaceGrad",
 		Rotation = 90,
@@ -90,7 +88,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, row)
 
-	-- Subtle monochrome silver overhead glass sheen (pure black onyx depth, concentric corner)
 	local toneWash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 1),
@@ -115,7 +112,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, toneWash)
 
-	-- Right-side whisper monochrome catch-light (only softly wakes up when a Toggle is ON)
 	local rightWash = create("Frame", {
 		Name = "RightWash",
 		Size = UDim2.fromScale(1, 1),
@@ -140,7 +136,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, rightWash)
 
-	-- Top hover luminance veil (pure neutral glass lift without mutating #FFFFFF row base)
 	local hoverVeil = create("Frame", {
 		Name = "HoverVeil",
 		Size = UDim2.fromScale(1, 1),
@@ -164,7 +159,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, hoverVeil)
 
-	-- Crisp 1px inset top specular glass lip (strictly inside rounded corners, pure silver-white)
 	local topRim = create("Frame", {
 		Name = "TopRim",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -186,7 +180,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, topRim)
 
-	-- Pure neutral sculpted bevel border (bright top-left specular edge fading to deep black-grey)
 	local idleStrokeTrans = 0.14
 	local leftBevel = Color3.fromHex("#363636")
 	local rowStroke = Util.stroke(row, C.pureWhite, 1, idleStrokeTrans)
@@ -200,7 +193,6 @@ local function createRow(section, name, description, reserve, cfg)
 		}),
 	}, rowStroke)
 
-	-- Subtle animated left focus rail on hover (clean monochrome silver)
 	local hoverRail = create("Frame", {
 		Name = "HoverRail",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -235,7 +227,6 @@ local function createRow(section, name, description, reserve, cfg)
 			ZIndex = 2,
 		}, row)
 		Util.corner(iconBox, 9)
-		-- Pure black onyx glass icon tile (only the crisp icon glyph carries subtle tone color)
 		create("UIGradient", {
 			Rotation = 135,
 			Color = ColorSequence.new({
@@ -498,7 +489,6 @@ local function finish(section, cfg, object, row, title, detail)
 		return self
 	end
 
-	-- Inline Disabled / Lock overlay (pure OLED translucent veil with concentric r=13 corner)
 	local disabledState = false
 	local lockVeil, lockBadge, lockLabel
 	function object:SetDisabled(disabled, reason)
@@ -561,7 +551,6 @@ local function finish(section, cfg, object, row, title, detail)
 		return disabledState
 	end
 
-	-- Floating hover Tooltip support (rendered in top-level Window Gui, never clipped by ScrollingFrame)
 	local tooltipText = type(cfg.Tooltip) == "string" and cfg.Tooltip or nil
 	local tooltipBound = false
 	local function ensureTooltipHook()
@@ -644,9 +633,7 @@ local function normalize(cfg, key)
 	return cfg or {}
 end
 
--- Aurora mesh & iridescent-outline pill button styles (inspired by soft glass capsule buttons)
 local BUTTON_STYLES = {
-	-- Dark obsidian capsule with iridescent lavender-to-azure hairline stroke
 	default = {
 		baseBg = Color3.fromHex("#0B0B10"),
 		hoverBg = Color3.fromHex("#13131C"),
@@ -667,7 +654,6 @@ local BUTTON_STYLES = {
 			rot = 18,
 		},
 	},
-	-- Dark obsidian capsule with pastel mint-butter-rose gradient border
 	rose_prism = {
 		baseBg = Color3.fromHex("#0C0B0F"),
 		hoverBg = Color3.fromHex("#151218"),
@@ -689,7 +675,6 @@ local BUTTON_STYLES = {
 			rot = -12,
 		},
 	},
-	-- Smoky frosted glass capsule with subtle sage, copper & plum bloom
 	smoky = {
 		baseBg = Color3.fromHex("#14151A"),
 		hoverBg = Color3.fromHex("#1C1D24"),
@@ -714,7 +699,6 @@ local BUTTON_STYLES = {
 		bloom = Color3.fromHex("#E09458"),
 		bloomTrans = 0.62,
 	},
-	-- Luminous pearlescent pastel aurora mesh capsule (dark crisp text)
 	primary = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -740,7 +724,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.22,
 		bold = true,
 	},
-	-- Vivid electric sky-blue to icy white & warm champagne cream mesh capsule
 	ice = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -766,7 +749,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.28,
 		bold = true,
 	},
-	-- Electric aqua-mint to pastel orchid-pink luminous capsule
 	mint = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -792,7 +774,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.20,
 		bold = true,
 	},
-	-- Aurora teal + electric violet + deep obsidian cyber mesh capsule
 	accent = {
 		baseBg = C.pureWhite,
 		hoverBg = C.pureWhite,
@@ -819,7 +800,6 @@ local BUTTON_STYLES = {
 		bloomTrans = 0.42,
 		bold = true,
 	},
-	-- Deep obsidian emerald capsule with glowing mint-emerald border & wash
 	green = {
 		baseBg = Color3.fromHex("#08140F"),
 		hoverBg = Color3.fromHex("#0D2118"),
@@ -882,7 +862,6 @@ function Elements.Button(section, cfg)
 	}, row)
 	Util.corner(chip, 99)
 
-	-- Gradient hairline capsule border (UIGradient on #FFFFFF UIStroke)
 	local chipStroke = Util.stroke(chip, C.pureWhite, 1.1, style.strokeTrans or 0.1)
 	local strokeGrad = create("UIGradient", {
 		Rotation = style.strokeRot or 0,
@@ -905,7 +884,6 @@ function Elements.Button(section, cfg)
 			Color = makeColorSeq(style.mesh),
 		}, meshBg)
 
-		-- Full-capsule bottom glow (exact concentric UICorner=99, zero square corner leak in Roblox)
 		if style.bloom then
 			bloomLayer = create("Frame", {
 				Name = "MeshBloom",
@@ -1055,7 +1033,6 @@ function Elements.Button(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Tactile frosted-glass toggle tones (default: warm backlit amber-orange glass matching reference)
 local TOGGLE_TONES = {
 	amber = {
 		coreBright = Color3.fromHex("#FFAF38"),
@@ -1117,8 +1094,6 @@ function Elements.Toggle(section, cfg)
 
 	local SLIDE_TWEEN = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-	-- Outer recessed matte capsule track (68x28) — every child uses concentric UICorner(99) & strict insets
-	-- so NOTHING ever pokes past rounded corners under Roblox's rectangular Frame ClipsDescendants.
 	local track = create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1139,7 +1114,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, trackStroke)
 
-	-- Concentric full-pill backlit glow (66x26, UICorner=99 — matches track curve perfectly, zero overflow)
 	local coreGlow = create("Frame", {
 		Name = "CoreGlow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1170,7 +1144,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, coreGlow)
 
-	-- Recessed subtle dark inner ring when OFF for machined depth
 	local coreOrb = create("Frame", {
 		Name = "CoreOrb",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1191,7 +1164,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, coreOrb)
 
-	-- Crisp ON / OFF track labels with generous clearance from the crescent & sliding capsule
 	local onLbl = label({
 		Name = "OnLabel",
 		Position = UDim2.fromOffset(5, 0),
@@ -1218,7 +1190,6 @@ function Elements.Toggle(section, cfg)
 		ZIndex = 4,
 	}, track)
 
-	-- Sliding frosted-glass grip capsule thumb (36x22, strictly 3px inset inside 68x28 track on all sides)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -1249,7 +1220,6 @@ function Elements.Toggle(section, cfg)
 	}, knobStroke)
 	local knobScale = create("UIScale", { Name = "PopScale", Scale = 1 }, knob)
 
-	-- Concentric full-pill top glass rim highlight (UICorner=99 — zero square top corners!)
 	local topSheen = create("Frame", {
 		Name = "TopSheen",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1272,7 +1242,6 @@ function Elements.Toggle(section, cfg)
 		}),
 	}, topSheen)
 
-	-- Crisp 3x3 tactile micro-dot grip matrix (2px dots w/ clean 2px gaps so they stay sharp on mobile)
 	local grip = create("Frame", {
 		Name = "GripDots",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -1297,7 +1266,6 @@ function Elements.Toggle(section, cfg)
 		end
 	end
 
-	-- Circular recessed finger-well indent (14x14, 4px inset top & bottom inside 22px knob)
 	local well = create("Frame", {
 		Name = "FingerWell",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -1458,7 +1426,6 @@ function Elements.Label(section, cfg)
 	return finish(section, cfg, object, frame, text, nil)
 end
 
--- Luminous capsule slider palettes (default: iridescent lavender-violet matching reference)
 local SLIDER_TONES = {
 	violet = {
 		eyebrow = Color3.fromHex("#C8B4F2"),
@@ -1550,7 +1517,6 @@ function Elements.Slider(section, cfg)
 		decimals = #incrementText - dot
 	end
 
-	-- Optional subtle tinted uppercase eyebrow tag beside / style polish
 	if cfg.Eyebrow then
 		title.Text = tostring(cfg.Eyebrow):upper()
 		title.TextSize = 9
@@ -1586,7 +1552,6 @@ function Elements.Slider(section, cfg)
 		ZIndex = 3,
 	}, valueBadge)
 
-	-- Fixed-height drag region housing the dark translucent pill track + luminous orb capsule
 	local holder = create("TextButton", {
 		Name = "Drag",
 		LayoutOrder = 3,
@@ -1615,7 +1580,6 @@ function Elements.Slider(section, cfg)
 	}, track)
 	local trackStroke = Util.stroke(track, tone.glow, 1, 0.84)
 
-	-- Active subtle glowing track fill up to thumb
 	local fill = create("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
@@ -1639,7 +1603,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, fill)
 
-	-- Concentric full-pill trailing bloom (UIGradient.Offset tracks thumb — zero rounded-end overflow in Roblox)
 	local THUMB_W = 26
 	local trailGlow = create("Frame", {
 		Name = "TrailGlow",
@@ -1665,7 +1628,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, trailGlow)
 
-	-- Ultra-soft outer ambient aura around the capsule thumb
 	local outerHalo = create("Frame", {
 		Name = "ThumbHalo",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1689,7 +1651,6 @@ function Elements.Slider(section, cfg)
 		}),
 	}, outerHalo)
 
-	-- Iridescent luminous glass capsule thumb (26x17 full pill)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1712,7 +1673,6 @@ function Elements.Slider(section, cfg)
 	}, knob)
 	Util.stroke(knob, tone.rim, 1.0, 0.24)
 
-	-- Pearl inner specular glow highlight on left side of the capsule
 	local spec = create("Frame", {
 		Name = "Specular",
 		Position = UDim2.fromOffset(2, 1),
@@ -1744,7 +1704,6 @@ function Elements.Slider(section, cfg)
 
 	local function thumbPosFor(alpha)
 		local half = THUMB_W * 0.5
-		-- Interpolate offset cleanly from +half (at alpha=0) to -half (at alpha=1) so thumb stays inside track at any width
 		return UDim2.new(alpha, half * (1 - 2 * alpha), 0.5, 0)
 	end
 
@@ -2395,7 +2354,6 @@ function Elements.Paragraph(section, cfg)
 	}, pStroke)
 	Util.topHighlight(row, 0.72, 4)
 
-	-- Crisp left accent bar inside callout
 	local rail = create("Frame", {
 		Name = "AccentRail",
 		Position = UDim2.new(0, 6, 0, 10),
@@ -2559,7 +2517,6 @@ function Elements.Divider(section, text)
 	return { Instance = frame, Type = "Divider" }
 end
 
--- Helper: convert Color3 <-> HSV & #RRGGBB (pure math fallback safe for any Luau VM)
 local function color3ToHSV(col)
 	local r, g, b = col.R or 0, col.G or 0, col.B or 0
 	local maxC = math.max(r, g, b)
@@ -2637,7 +2594,6 @@ local COLOR_PRESETS = {
 	"#EF4444", "#FFFFFF", "#9CA3AF", "#262626",
 }
 
--- Pure native HSV ColorPicker (0 external images, full presets + 3 UIGradient sliders + Hex input)
 function Elements.ColorPicker(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -2649,7 +2605,6 @@ function Elements.ColorPicker(section, cfg)
 	local initial = parseColorInput(cfg.Default) or C.accent
 	local curH, curS, curV = color3ToHSV(initial)
 
-	-- Right preview chip (#RRGGBB + glowing rounded swatch)
 	local previewChip = create("TextButton", {
 		Name = "ColorChip",
 		AnchorPoint = Vector2.new(1, 0),
@@ -2688,7 +2643,6 @@ function Elements.ColorPicker(section, cfg)
 		ZIndex = 4,
 	}, previewChip)
 
-	-- Collapsible inline picker panel
 	local panel = create("Frame", {
 		Name = "PickerPanel",
 		LayoutOrder = 3,
@@ -2704,7 +2658,6 @@ function Elements.ColorPicker(section, cfg)
 	Util.padding(panel, 10, 10, 10, 10)
 	Util.list(panel, 8)
 
-	-- 12 curated quick-preset dots
 	local presetRow = create("Frame", {
 		Name = "Presets",
 		LayoutOrder = 1,
@@ -2878,7 +2831,6 @@ function Elements.ColorPicker(section, cfg)
 	satThumb, satGrad, satValLbl = buildChannelBar(3, "S", ColorSequence.new(C.pureWhite, initial), function(a) curS = a end)
 	valThumb, valGrad, valValLbl = buildChannelBar(4, "V", ColorSequence.new(Color3.fromHex("#000000"), initial), function(a) curV = a end)
 
-	-- Bottom Hex input bar
 	local hexRow = create("Frame", {
 		Name = "HexRow",
 		LayoutOrder = 5,
@@ -2978,7 +2930,6 @@ function Elements.ColorPicker(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Sleek animated inline Segmented Control (2-5 quick-switch options)
 function Elements.Segmented(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local options = table.clone(type(cfg.Options) == "table" and #cfg.Options > 0 and cfg.Options or { "Off", "On" })
@@ -3143,7 +3094,6 @@ function Elements.Segmented(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Live animated luminous Progress Bar card (Quest / Boss HP / XP / Backpack)
 local PROGRESS_TONES = {
 	violet = { l = Color3.fromHex("#4C1D95"), r = Color3.fromHex("#A855F7"), rim = Color3.fromHex("#D8B4FE") },
 	aurora = { l = Color3.fromHex("#7C3AED"), r = Color3.fromHex("#F472B6"), rim = Color3.fromHex("#FDE2FF") },
@@ -3290,7 +3240,6 @@ function Elements.Progress(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- Compact multi-action row with 2-4 side-by-side Aurora Pill buttons
 function Elements.MultiButton(section, cfg)
 	cfg = cfg or {}
 	local defs = type(cfg.Buttons) == "table" and cfg.Buttons or {}
@@ -3388,10 +3337,6 @@ function Elements.MultiButton(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
-
--- ============================================================================
--- RangeSlider — Pure-Instance dual-thumb Min..Max capsule slider (touch+mouse)
--- ============================================================================
 function Elements.RangeSlider(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -3599,7 +3544,7 @@ function Elements.RangeSlider(section, cfg)
 		end
 	end
 
-	local activeThumb = nil -- "low" | "high"
+	local activeThumb = nil
 	local function applyPx(px)
 		local w = math.max(1, track.AbsoluteSize.X)
 		local alpha = math.clamp((px - track.AbsolutePosition.X) / w, 0, 1)
@@ -3652,9 +3597,6 @@ function Elements.RangeSlider(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- Stepper — Precision [ - ] value [ + ] numeric pill (great for mobile)
--- ============================================================================
 function Elements.Stepper(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local minV = tonumber(cfg.Min) or 0
@@ -3791,9 +3733,6 @@ function Elements.Stepper(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- TagPicker — Multi-select wrapping obsidian chip pills
--- ============================================================================
 function Elements.TagPicker(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -4019,9 +3958,6 @@ function Elements.TagPicker(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- CopyField — Read-only monospace copyable pill card (JobId / Discord / Keys)
--- ============================================================================
 function Elements.CopyField(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local rowCfg = table.clone(cfg)
@@ -4162,9 +4098,6 @@ function Elements.CopyField(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- ============================================================================
--- Console — Live scrolling OLED black activity / debug log widget
--- ============================================================================
 local CONSOLE_LEVELS = {
 	info = { tag = "INFO", color = Color3.fromHex("#A5B4FC") },
 	success = { tag = "OK", color = Color3.fromHex("#34D399") },
@@ -4377,9 +4310,6 @@ function Elements.Console(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- =========================================================================
--- Checkbox (compact sculpted OLED rounded-square check control w/ spring tick)
--- =========================================================================
 function Elements.Checkbox(section, cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or (cfg or {})
 	local value = cfg.Default == true
@@ -4421,7 +4351,6 @@ function Elements.Checkbox(section, cfg)
 		}),
 	}, fill)
 
-	-- Crisp pure-Instance vector checkmark
 	local tickHolder = create("Frame", {
 		Name = "Tick",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4523,9 +4452,6 @@ function Elements.Checkbox(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
--- =========================================================================
--- StatusBadge (live telemetry status row w/ pulsing dot & explicit-width pill)
--- =========================================================================
 local STATUS_TONES = {
 	green = { dot = Color3.fromHex("#22C55E"), text = Color3.fromHex("#86EFAC"), rim = Color3.fromHex("#1F4D32") },
 	blue = { dot = Color3.fromHex("#3B82F6"), text = Color3.fromHex("#93C5FD"), rim = Color3.fromHex("#1E3A5F") },

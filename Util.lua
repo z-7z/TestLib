@@ -115,8 +115,6 @@ function Util.label(props, parent)
 	return Util.create("TextLabel", base, parent)
 end
 
--- Adds pure-Instance UIGradient ambient corner glow inside a ClipsDescendants card.
--- Presets: "aurora" (warm peach -> magenta -> electric violet), "violet", "subtle", "emerald", "blue".
 function Util.ambientGlow(card, preset)
 	if not preset or preset == false then
 		return nil
@@ -159,8 +157,6 @@ function Util.ambientGlow(card, preset)
 	end
 
 	if preset == "aurora" then
-		-- Pure full-card seamless multi-angle linear washes (zero hard circle edges!)
-		-- 1. Wide warm-peach -> rose-magenta -> electric-violet diagonal bloom from top-right
 		addLayer({ Name = "DiagonalAurora" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFE8DC")),
 			ColorSequenceKeypoint.new(0.14, C.peach),
@@ -177,7 +173,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 
-		-- 2. Right-edge vivid magenta-violet vertical-skew glow (keeps left side deep obsidian)
 		addLayer({ Name = "RightMagentaSweep" }, {
 			ColorSequenceKeypoint.new(0, C.pink),
 			ColorSequenceKeypoint.new(0.26, C.accentBright),
@@ -191,7 +186,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 172)
 
-		-- 3. Top-right warm peach/blush specular highlight
 		addLayer({ Name = "TopRightWarmth" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFF1E8")),
 			ColorSequenceKeypoint.new(0.24, C.peach),
@@ -205,7 +199,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 118)
 
-		-- 4. Soft dark bottom vignette so axis labels & bottom edge stay crisp obsidian
 		addLayer({ Name = "BottomVignette" }, {
 			ColorSequenceKeypoint.new(0, C.card),
 			ColorSequenceKeypoint.new(1, C.card),
@@ -216,7 +209,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, -90)
 	elseif preset == "violet" then
-		-- Tight crisp top-right violet edge bloom without tinting the whole card navy
 		addLayer({ Name = "VioletWash" }, {
 			ColorSequenceKeypoint.new(0, C.accentLight),
 			ColorSequenceKeypoint.new(0.32, C.accent),
@@ -251,7 +243,6 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 	else
-		-- Pure neutral silver-glass vertical top sheen + specular top hairline (zero purple/navy cast)
 		addLayer({ Name = "SilverSheen" }, {
 			ColorSequenceKeypoint.new(0, C.pureWhite),
 			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#CFCFCF")),
@@ -268,7 +259,6 @@ function Util.ambientGlow(card, preset)
 	return holder
 end
 
--- Adds a delicate 1px horizontal fading specular highlight along the top edge of a dark glass container.
 function Util.topHighlight(parent, peakTransparency, zIndex)
 	local line = Util.create("Frame", {
 		Name = "TopHighlight",
@@ -516,9 +506,7 @@ function Util.newHover()
 	return hover
 end
 
--- Pure-scale expanding frosted glass sheen inside a rounded button/card.
 -- Uses ZERO pixel offsets (Size stays strictly within 0..1 Scale) so it can
--- NEVER expand AutomaticSize.Y / AutomaticCanvasSize ancestors in Roblox.
 function Util.ripple(parent, color, startAlpha, duration)
 	if not parent or not parent.Parent then
 		return
@@ -562,7 +550,6 @@ function Util.ripple(parent, color, startAlpha, duration)
 	t:Play()
 end
 
--- Elastic UIScale bump (reuses PopScale child so repeated triggers never stack).
 function Util.pop(instance, peakScale, baseScale)
 	if not instance or not instance.Parent then
 		return
@@ -584,7 +571,6 @@ function Util.pop(instance, peakScale, baseScale)
 	end
 end
 
--- Playful damped wiggle for notification bell or alert icons.
 function Util.wiggle(instance, angle)
 	if not instance or not instance.Parent then
 		return
@@ -611,7 +597,6 @@ function Util.wiggle(instance, angle)
 	runNext()
 end
 
--- Gentle looping breathing pulse for live/synced status dots.
 function Util.pulseDot(dot, maid, period)
 	if not dot then
 		return
@@ -664,7 +649,6 @@ function Util.pulseDot(dot, maid, period)
 	task.delay(0.4, tickPulse)
 end
 
--- Subtle periodic diagonal light sweep across a ClipsDescendants hero/banner card.
 function Util.shimmer(parent, maid, color, peakTrans, interval)
 	if not parent then
 		return
@@ -720,9 +704,6 @@ function Util.shimmer(parent, maid, color, peakTrans, interval)
 	return overlay
 end
 
--- ============================================================================
--- Subtle UI Sound Engine (Modern public SFX + guaranteed local client fallback)
--- ============================================================================
 local SOUND_PRESETS = {
 	Modern = {
 		click = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.14, fbPitch = 1.65 },
@@ -917,7 +898,6 @@ function Sound.play(name, pitchScale)
 
 		s:Play()
 
-		-- If a remote rbxassetid fails to stream in restricted networks, remember & switch to built-in client sound
 		if not useFallback and spec.fb and string.sub(sid, 1, 13) == "rbxassetid://" then
 			task.delay(0.45, function()
 				if not cleaned and s.Parent and not s.IsLoaded and s.TimeLength == 0 then

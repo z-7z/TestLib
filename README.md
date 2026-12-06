@@ -7,8 +7,6 @@
 
 A modern, open-source **pure-OLED-black (`R == G == B`)** Roblox Luau UI library designed for both **PC and mobile**, built entirely out of native Roblox UI instances — **zero external image assets**, **zero dependencies**, single-file deployable via `Bundle.lua` or modular in Roblox Studio.
 
-> مكتبة واجهات **Luau / Roblox** مفتوحة المصدر بترخيص **MIT** — تصميم أسود OLED نقي بدون أي صور خارجية، تدعم الجوال والكمبيوتر، وتشمل واجهة **Daily Streak** متوهجة عائمة، **4 ستايلات إخفاء/تصغير**، نظام **Key System** مدمج، لوحة أوامر `Ctrl+K`، وأكثر من **20 عنصر تحكم** و**95 أيقونة متجهة**.
-
 ---
 
 ## Highlights

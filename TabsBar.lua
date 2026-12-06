@@ -15,8 +15,6 @@ local create, tween, label = Util.create, Util.tween, Util.label
 
 local TabsBar = {}
 
--- Mounts the 2-column custom TabsBar (floating capsule NavigationBar + rounded TabsSidebar)
--- styled in the modern dark Lunor theme.
 function TabsBar.mountShell(parent, config)
 	config = config or {}
 	local pad = config.OuterPad ~= nil and config.OuterPad or S.OuterPad
@@ -36,7 +34,6 @@ function TabsBar.mountShell(parent, config)
 	Util.stroke(navBar, C.borderSubtle, 1)
 	Util.topHighlight(navBar, 0.78, 1)
 
-	-- Refined brushed-graphite glass squircle brand mark
 	local logo = create("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -84,7 +81,6 @@ function TabsBar.mountShell(parent, config)
 		Util.pop(logoIcon.holder, 1.18)
 	end)
 
-	-- Hairline divider below logo
 	create("Frame", {
 		Name = "LogoDivider",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -105,7 +101,6 @@ function TabsBar.mountShell(parent, config)
 	local navLayout = Util.list(navList, 6)
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-	-- Hairline divider above bottom utility nav buttons
 	create("Frame", {
 		Name = "BottomDivider",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -142,7 +137,6 @@ function TabsBar.mountShell(parent, config)
 	Util.stroke(sidebarHolder, C.border, 1)
 	Util.topHighlight(sidebarHolder, 0.78, 5)
 
-	-- Optional tooltip pill rendered in parent above everything
 	local tooltip = create("Frame", {
 		Name = "NavTooltip",
 		Size = UDim2.fromOffset(100, 28),
@@ -182,8 +176,6 @@ function TabsBar.mountShell(parent, config)
 	}
 end
 
--- Creates a sleek 38x38 ghost/squircle NavigationBar icon button with left edge active notch,
--- hover tooltip, press scale & inverted monochrome micro-badge.
 function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onClick, shell)
 	local id = cfg.Id or ("nav_" .. order)
 	local wrapper = create("Frame", {
@@ -193,7 +185,6 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		BackgroundTransparency = 1,
 	}, host)
 
-	-- Flush inner-left active indicator notch
 	local indicator = create("Frame", {
 		Name = "ActiveNotch",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -341,7 +332,6 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	return state
 end
 
--- Creates a refined sidebar header band, hairline divider, and clipped TabsScroller.
 function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText)
 	local hasSub = subtitleText ~= nil and subtitleText ~= ""
 	local topOffset = hasSub and 58 or 48
@@ -413,7 +403,6 @@ function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText
 	return scroller, title
 end
 
--- Creates a compact 22x22 rounded-6 hover action icon button (chevup, chevdown, close).
 function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColor, onClick)
 	local button = create("TextButton", {
 		LayoutOrder = order,
@@ -450,7 +439,6 @@ function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColo
 	return button
 end
 
--- Creates a collapsible tab group with optional title header and "Add ..." row.
 function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	local holder = create("Frame", {
 		Name = cfg.Id or cfg.Title or ("Group_" .. order),
@@ -606,7 +594,6 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	}
 end
 
--- Creates a single 36px obsidian-glass tab row with crisp active highlight pill, indicator, icon, name & counter pill.
 function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover, maid, callbacks)
 	local pinned = cfg.Pinned == true or cfg.Locked == true
 
@@ -831,7 +818,6 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 	return rowObj
 end
 
--- Standalone compact TabsBar (336x640 default) styled in the modern dark Lunor theme.
 function TabsBar.new(config)
 	config = config or {}
 	local maid = Util.Maid.new()

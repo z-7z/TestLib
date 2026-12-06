@@ -3,9 +3,7 @@ local Util = require(script.Parent.Util)
 local Icons = {}
 
 -- Each spec is: { cx, cy, w, h, mode ("f"=fill, "o"=outline), cornerRadius, rotation?, strokeThickness? }
--- Drawn inside a normalized 20x20 coordinate box scaled via UIScale.
 Icons.Shapes = {
-	-- Exact TabsBar icon shapes
 	list = { { 10, 5, 14, 2, "f", 1 }, { 10, 10, 14, 2, "f", 1 }, { 10, 15, 14, 2, "f", 1 } },
 	archive = { { 10, 6, 16, 4, "o", 1 }, { 10, 13, 14, 8, "o", 2 }, { 10, 12, 4, 2, "f", 1 } },
 	circle = { { 10, 10, 15, 15, "o", 8 } },
@@ -84,7 +82,6 @@ Icons.Shapes = {
 		{ 10, 10, 4.2, 4.2, "f", 99 },
 	},
 
-	-- Additional general-purpose icons
 	gear = {
 		{ 10, 10, 10.4, 10.4, "o", 6, 0, 1.5 },
 		{ 10, 10, 4.0, 4.0, "o", 3, 0, 1.4 },
@@ -105,7 +102,6 @@ Icons.Shapes = {
 		{ 16.0, 10.5, 4.2, 1.6, "f", 1 },
 	},
 
-	-- Lunor Hub dashboard monochrome vector icons
 	lunor = {
 		{ 6.2, 10, 3.0, 11.2, "f", 1.2 },
 		{ 13.8, 10, 3.0, 11.2, "f", 1.2 },
@@ -114,7 +110,6 @@ Icons.Shapes = {
 		{ 10, 10, 3.8, 3.8, "f", 1.2, 45 },
 	},
 	grid = {
-		-- 2x2 rounded squares (exact reference Dashboard icon)
 		{ 6.5, 6.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
 		{ 13.5, 6.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
 		{ 6.5, 13.5, 5.0, 5.0, "o", 1.4, 0, 1.4 },
@@ -159,7 +154,6 @@ Icons.Shapes = {
 		{ 14.5, 11.5, 2.4, 10.0, "f", 1 },
 	},
 	headset = {
-		-- Reference bottom support icon
 		{ 10, 9.2, 12.2, 11.6, "o", 7, 0, 1.4 },
 		{ 4.1, 12.4, 2.8, 5.2, "f", 1.2 },
 		{ 15.9, 12.4, 2.8, 5.2, "f", 1.2 },

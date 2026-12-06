@@ -6,7 +6,6 @@ local create, tween, corner, stroke, label = Util.create, Util.tween, Util.corne
 
 local Charts = {}
 
--- 1. Chunky split horizontal blue progress bar (matches Health Score bar)
 function Charts.BlueBar(parent, size, position)
 	local root = create("Frame", {
 		Name = "BlueProgressBar",
@@ -62,7 +61,6 @@ function Charts.BlueBar(parent, size, position)
 	return api
 end
 
--- 2. Green horizontal slider indicator bar (matches Hydration bar)
 function Charts.GreenProgress(parent, size, position)
 	local root = create("Frame", {
 		Name = "GreenProgressBar",
@@ -116,7 +114,6 @@ function Charts.GreenProgress(parent, size, position)
 	return api
 end
 
--- 3. 5-segment horizontal pill status indicator (matches Blood Pressure pills)
 function Charts.SegmentedBar(parent, size, position)
 	local root = create("Frame", {
 		Name = "SegmentedBar",
@@ -157,7 +154,6 @@ function Charts.SegmentedBar(parent, size, position)
 	return api
 end
 
--- 4. Smooth multi-segment circular donut chart (matches Health Status chart)
 function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	diameter = diameter or 84
 	thickness = thickness or 11
@@ -179,7 +175,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 
 	local ringBars = {}
 	for i = 1, ringCount do
-		-- Start at top-right (-90 deg) going clockwise
 		local angleRad = ((i - 1) / ringCount) * math.pi * 2 - math.pi * 0.5
 		local px = cx + math.cos(angleRad) * radius
 		local py = cy + math.sin(angleRad) * radius
@@ -222,7 +217,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	}, inner)
 
 	local api = { Instance = root, Label = valueLabel }
-	-- segments = { { ratio = 0.5, color = Color3 }, ... }
 	function api:SetData(centerText, segDefs)
 		valueLabel.Text = tostring(centerText or "0%")
 		local total = 0
@@ -259,7 +253,6 @@ function Charts.Donut(parent, diameter, thickness, position, bgColor)
 	return api
 end
 
--- 5. Overlapping multi-line flowing wave chart (supports UDim2 size or pixel width/height)
 function Charts.WaveLines(parent, sizeOrWidth, heightOrPos, maybePos)
 	local size, position, fallbackW, fallbackH
 	if typeof(sizeOrWidth) == "UDim2" then
@@ -342,7 +335,6 @@ function Charts.WaveLines(parent, sizeOrWidth, heightOrPos, maybePos)
 	return api
 end
 
--- 6. Stepped blue histogram bar chart (matches Glucoge Label card)
 function Charts.SteppedBars(parent, size, position)
 	local root = create("Frame", {
 		Name = "SteppedBarChart",
@@ -400,7 +392,6 @@ function Charts.SteppedBars(parent, size, position)
 	return api
 end
 
--- 7. Left-to-right fading polyline sparkline + optional uppercase axis labels (Hero Metric Card)
 function Charts.Sparkline(parent, size, position)
 	local root = create("Frame", {
 		Name = "SparklineChart",
@@ -457,7 +448,6 @@ function Charts.Sparkline(parent, size, position)
 				local norm = (vals[i] - minV) / span
 				local y = (h - 4) - norm * (h - 8)
 				if prevX then
-					-- Smooth fade-in from left (dim) to right (crisp bright)
 					local segT = (i - 1.5) / math.max(1, count - 1)
 					local trans = math.clamp(0.84 - segT * 0.80, 0.04, 0.86)
 					local col = C.muted:Lerp(lineColor, math.clamp(segT * 1.15, 0, 1))
@@ -507,7 +497,6 @@ function Charts.Sparkline(parent, size, position)
 	return api
 end
 
--- 8. Diverging vertical split bar chart (Cashflow Inflow/Outflow) with glowing active column & floating tooltip
 function Charts.DivergingBars(parent, size, position, onSelect)
 	local root = create("Frame", {
 		Name = "DivergingBarChart",
@@ -558,7 +547,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 		}, root)
 
 		local baseScaleY = 0.57
-		-- Subtle dashed midpoint baseline
 		local dashCount = 28
 		for d = 1, dashCount do
 			if d % 2 == 1 then
@@ -600,7 +588,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 			local inRatio = math.clamp(iv / maxIn, 0.20, 0.92) * (baseScaleY - 0.04)
 			local outRatio = math.clamp(ov / maxOut, 0.16, 0.88) * (1 - baseScaleY - 0.06)
 
-			-- Vertical dashed highlight guide line on active bar
 			if isActive then
 				for vd = 1, 14 do
 					if vd % 2 == 1 then
@@ -617,7 +604,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				end
 			end
 
-			-- Upper bar (Inflow)
 			local upBar = create("Frame", {
 				Name = "Up",
 				AnchorPoint = Vector2.new(0.5, 1),
@@ -648,7 +634,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				}, upBar)
 			end
 
-			-- Lower bar (Outflow)
 			local dnBar = create("Frame", {
 				Name = "Down",
 				AnchorPoint = Vector2.new(0.5, 0),
@@ -697,7 +682,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 			}, axis)
 		end
 
-		-- Floating dark frosted tooltip pinned near active column
 		local activeItem = items[activeIndex]
 		if activeItem then
 			local placeLeft = activeIndex > math.ceil(count * 0.58)
@@ -784,7 +768,6 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 	return api
 end
 
--- 9. Electric-violet gradient area line chart (Apple Inc. / Stock / Traffic card)
 function Charts.AreaLine(parent, size, position)
 	local root = create("Frame", {
 		Name = "AreaLineChart",
@@ -821,7 +804,6 @@ function Charts.AreaLine(parent, size, position)
 		end
 		local span = math.max(0.001, maxV - minV)
 
-		-- Dense vertical gradient slices under curve for smooth area fill
 		local slices = math.max(count - 1, 24)
 		for s = 1, slices do
 			local t = (s - 0.5) / slices
@@ -858,7 +840,6 @@ function Charts.AreaLine(parent, size, position)
 			}, col)
 		end
 
-		-- Crisp glowing polyline across the peak edge
 		local prevX, prevY
 		for i = 1, count do
 			local t = (i - 1) / (count - 1)
@@ -892,7 +873,6 @@ function Charts.AreaLine(parent, size, position)
 	return api
 end
 
--- 10. Gapped segmented luminous violet ring donut (May, 2023 / Expenses card)
 function Charts.SegmentedDonut(parent, diameter, thickness, position, bgColor)
 	diameter = diameter or 122
 	thickness = thickness or 11

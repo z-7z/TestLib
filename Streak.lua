@@ -1,8 +1,3 @@
--- Pure-Instance Floating Daily Streak Overlay GUI (zero external images, zero app background)
--- Inspired by modern OLED streak celebration overlays: floats cleanly directly over gameplay
--- with a layered animated glowing flame, radial light aura, light rays, shockwave rings,
--- rising ember sparks, count-up spring animation, pure-OLED-black weekly pill card & Continue pill.
-
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
@@ -20,7 +15,6 @@ local T = Theme.Tween
 
 local Streak = {}
 
--- 5 curated volumetric flame palettes (default "fire" matches classic blazing crimson-orange-gold)
 Streak.Themes = {
 	fire = {
 		auraOuter = Color3.fromHex("#FF2200"),
@@ -184,7 +178,6 @@ Streak.Themes = {
 	},
 }
 
--- Pure-Lua Gregorian civil-day serial number (zero dependence on os.time(tbl) quirks)
 local function daysFromCivil(y, m, d)
 	y = m <= 2 and (y - 1) or y
 	local era = math.floor((y >= 0 and y or (y - 399)) / 400)
@@ -237,7 +230,6 @@ local function weekdayMon1(serialDay)
 	return ((serialDay + 3) % 7) + 1
 end
 
--- Safe storage backend (file system if available, seamless memory fallback in Studio)
 local function getMemStore()
 	local env = nil
 	pcall(function()
@@ -377,7 +369,6 @@ function Streak.RecordDaily(storageKey, folder, customTodayStr)
 			totalDays += 1
 			isNewToday = true
 		elseif lastSerial and (todaySerial - lastSerial) < 0 then
-			-- Clock moved backwards; preserve current streak gracefully
 			newStreak = math.max(1, prevStreak)
 			isNewToday = false
 		else
@@ -391,7 +382,6 @@ function Streak.RecordDaily(storageKey, folder, customTodayStr)
 	local isNewRecord = newStreak > best or (best == 0 and newStreak == 1)
 	best = math.max(best, newStreak)
 
-	-- Keep unique sorted history of last 35 check-in dates
 	local seen = {}
 	for _, dt in ipairs(history) do
 		seen[dt] = true
@@ -440,7 +430,6 @@ function Streak.Reset(storageKey, folder)
 	end
 end
 
--- Pure-Instance crisp checkmark vector (no images / no missing unicode font boxes!)
 local function buildCheckmark(parent, size, color, zIndex)
 	local holder = create("Frame", {
 		Name = "Check",
@@ -473,7 +462,6 @@ local function buildCheckmark(parent, size, color, zIndex)
 	return holder
 end
 
--- Pure-Instance mini chevron '>' for Continue pill
 local function buildChevronRight(parent, xOffset, size, color, zIndex)
 	local holder = create("Frame", {
 		Name = "Chevron",
@@ -508,7 +496,6 @@ local function buildChevronRight(parent, xOffset, size, color, zIndex)
 	return holder
 end
 
--- Sample a continuous 3-stop Color3 ramp at t in [0, 1] (zero per-slice gradient seams!)
 local function sampleRamp3(c0, c1, c2, t)
 	t = math.clamp(t, 0, 1)
 	if t <= 0.5 then
@@ -517,8 +504,6 @@ local function sampleRamp3(c0, c1, c2, t)
 	return c1:Lerp(c2, (t - 0.5) * 2)
 end
 
--- Build a silky-smooth parametric teardrop flame lobe using overlapping capsule slices
--- (100% pure Instance, zero external images, zero gradient restart bands, zero scalloped bumps!)
 local function addSmoothTeardrop(parentObj, opts)
 	local steps = opts.steps or 26
 	local baseX = opts.baseX
@@ -537,7 +522,6 @@ local function addSmoothTeardrop(parentObj, opts)
 	local sliceH = math.max(3.6, stepY * 2.35)
 
 	local tipFrame = nil
-	-- Rounded lower-belly cap so the bottom curve forms a seamless semicircle (no flat pinch)
 	local cap = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(baseX + sway1 * 0.14, baseY - height * 0.14),
@@ -551,7 +535,6 @@ local function addSmoothTeardrop(parentObj, opts)
 
 	for i = 1, steps do
 		local t = i / steps
-		-- Classic sculpted teardrop envelope: plump rounded base, sweeping waist, tapered sharp tip
 		local env = math.sin(math.pi * (t ^ 0.54)) * ((1 - t) ^ 0.26)
 		local w = math.max(minTip, maxW * env)
 		local h = math.min(sliceH, math.max(minTip, w * 0.92 + stepY))
@@ -561,7 +544,6 @@ local function addSmoothTeardrop(parentObj, opts)
 		end
 		local cx = baseX + sway1 * math.sin(t * math.pi * 1.12) + sway2 * (t ^ 1.85)
 		local cy = baseY - t * height
-		-- Solid continuous color sampled along global lobe height -> 100% smooth gradient!
 		local col = sampleRamp3(cBot, cMid, cTop, t)
 		local f = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -578,8 +560,6 @@ local function addSmoothTeardrop(parentObj, opts)
 	return tipFrame
 end
 
--- Build an ultra-smooth feathered Gaussian radial bloom from N faint concentric circles
--- (each single step has <= 4% alpha so NO hard target-ring edges ever appear!)
 local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW, maxH, layers, colOuter, colMid, colInner, stepTransOuter, stepTransInner, zBase)
 	local wrap = create("Frame", {
 		Name = name,
@@ -591,7 +571,7 @@ local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW
 	}, parentObj)
 	local sc = create("UIScale", { Scale = 1 }, wrap)
 	for i = 0, layers - 1 do
-		local u = i / math.max(1, layers - 1) -- 0 = outermost, 1 = innermost
+		local u = i / math.max(1, layers - 1)
 		local frac = 1 - u * 0.80
 		local w = maxW * (frac ^ 1.12)
 		local h = maxH * (frac ^ 1.12)
@@ -611,7 +591,6 @@ local function addFeatheredBloom(parentObj, name, cxScale, cyScale, ox, oy, maxW
 	return wrap, sc
 end
 
--- Mini pure-Instance sculpted flame badge for the card footer
 local function buildMiniFlame(parent, color, zIndex)
 	local wrap = create("Frame", {
 		Name = "MiniFlame",
@@ -635,7 +614,6 @@ local function buildMiniFlame(parent, color, zIndex)
 		minTip = 1.4,
 		z = zIndex,
 	})
-	-- Hollow inner notch matching sleek outline flame aesthetic
 	addSmoothTeardrop(wrap, {
 		steps = 6,
 		baseX = 9,
@@ -653,7 +631,6 @@ local function buildMiniFlame(parent, color, zIndex)
 	return wrap
 end
 
--- Construct a silky volumetric 3D-style flame with feathered Gaussian fire glow (pure Instances)
 local function buildVolumetricFlame(parent, pal, zBase)
 	local stage = create("Frame", {
 		Name = "FlameStage",
@@ -664,21 +641,18 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		ZIndex = zBase,
 	}, parent)
 
-	-- 14-layer silky Gaussian outer fire aura (NO hard target-ring edges over bright gameplay!)
 	local auraOuter, auraOuterSc = addFeatheredBloom(
 		stage, "AuraOuter", 0.5, 0.54, 0, 0,
 		276, 256, 14,
 		pal.auraOuter, pal.auraOuter, pal.auraMid,
 		0.974, 0.946, zBase
 	)
-	-- 9-layer mid warm corona hugging the flame silhouette
 	local auraMid, auraMidSc = addFeatheredBloom(
 		stage, "AuraMid", 0.5, 0.56, 0, 2,
 		154, 152, 9,
 		pal.auraMid, pal.auraInner, pal.auraInner,
 		0.958, 0.910, zBase + 1
 	)
-	-- 6-layer incandescent hot core glow behind the lower heart
 	local auraInner, auraInnerSc = addFeatheredBloom(
 		stage, "AuraInner", 0.5, 0.61, 0, 2,
 		94, 94, 6,
@@ -692,7 +666,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		0.910, 0.840, zBase + 3
 	)
 
-	-- Delicate tapered radial light rays (thin & airy, fading cleanly to 100% transparent!)
 	local raysHolder = create("Frame", {
 		Name = "LightRays",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -729,7 +702,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		table.insert(rayFrames, ray)
 	end
 
-	-- Main animated flame pivot (anchored near bottom-center so it sways organically like real fire!)
 	local flameBody = create("Frame", {
 		Name = "FlameBody",
 		AnchorPoint = Vector2.new(0.5, 0.82),
@@ -740,7 +712,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 	}, stage)
 	local flameScale = create("UIScale", { Scale = 1 }, flameBody)
 
-	-- Soft silhouette rim halo hugging the outer teardrop
 	addSmoothTeardrop(flameBody, {
 		steps = 16,
 		baseX = 54,
@@ -757,7 +728,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 4,
 	})
 
-	-- LAYER 1: OUTER BLAZING FLAME SILHOUETTE (smooth seamless sweeping teardrop!)
 	local tipLobe = addSmoothTeardrop(flameBody, {
 		steps = 30,
 		baseX = 54,
@@ -773,7 +743,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Left sculpted licking flame shoulder
 	local leftTongue = create("Frame", {
 		Name = "LeftTongue",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -797,7 +766,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Iconic right rising flame tongue (matches reference silhouette's sweeping right curve!)
 	local rightTongue = create("Frame", {
 		Name = "RightTongue",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -821,7 +789,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 5,
 	})
 
-	-- Subtle bright outer-edge sheen inside the left curve
 	addSmoothTeardrop(flameBody, {
 		steps = 16,
 		baseX = 48,
@@ -838,7 +805,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 6,
 	})
 
-	-- LAYER 2: MID LUMINOUS AMBER-GOLD TEARDROP
 	local midGroup = create("Frame", {
 		Name = "MidFlame",
 		AnchorPoint = Vector2.new(0.5, 0.86),
@@ -862,7 +828,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		minTip = 2.0,
 		z = zBase + 7,
 	})
-	-- Mid nested right curl
 	addSmoothTeardrop(midGroup, {
 		steps = 14,
 		baseX = 52,
@@ -878,7 +843,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 7,
 	})
 
-	-- LAYER 3: HOT PEARL-WHITE INNER CORE TEARDROP (glowing heart from reference!)
 	local coreGroup = create("Frame", {
 		Name = "InnerCore",
 		AnchorPoint = Vector2.new(0.5, 0.88),
@@ -888,7 +852,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		ZIndex = zBase + 9,
 	}, flameBody)
 	local coreScale = create("UIScale", { Scale = 1 }, coreGroup)
-	-- Soft inner halo
 	addSmoothTeardrop(coreGroup, {
 		steps = 12,
 		baseX = 24,
@@ -918,7 +881,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		minTip = 1.6,
 		z = zBase + 9,
 	})
-	-- Crisp side spark curl inside the white heart
 	addSmoothTeardrop(coreGroup, {
 		steps = 10,
 		baseX = 33,
@@ -934,7 +896,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		z = zBase + 9,
 	})
 
-	-- Ambient twinkling ember dash streaks & floating spark orbs around the flame
 	local dashSpecs = {
 		{ x = -40, y = -40, w = 2.2, h = 9, rot = -32, a = 0.22 },
 		{ x = 42, y = -34, w = 2.2, h = 9, rot = 34, a = 0.24 },
@@ -964,7 +925,6 @@ local function buildVolumetricFlame(parent, pal, zBase)
 		table.insert(dashNodes, { frame = d, spec = sp })
 	end
 
-	-- Dedicated particle container for rising live embers & shockwave bursts
 	local fxLayer = create("Frame", {
 		Name = "ParticleLayer",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1034,11 +994,9 @@ end
 
 local DAY_LETTERS = { "M", "T", "W", "T", "F", "S", "S" }
 
--- Show the floating pure-Instance Streak Overlay GUI
 function Streak.Show(cfg)
 	cfg = type(cfg) == "table" and cfg or {}
 
-	-- Determine streak data (auto-persisted daily tracker OR explicit preview/override)
 	local storageKey = cfg.Key or cfg.StorageKey or cfg.UniqueId or "default"
 	local folder = cfg.Folder or "TestLibStreaks"
 	local info
@@ -1071,7 +1029,6 @@ function Streak.Show(cfg)
 		info = Streak.RecordDaily(storageKey, folder, cfg.Today)
 	end
 
-	-- Respect OnlyOncePerDay unless Force = true
 	if cfg.OnlyOncePerDay == true and not cfg.Force and not info.IsNewToday then
 		return nil, info
 	end
@@ -1085,7 +1042,6 @@ function Streak.Show(cfg)
 		return nil, info
 	end
 
-	-- Singleton guard: replace any existing Streak overlay cleanly
 	local guiName = tostring(cfg.Name or "TestLibStreakGui")
 	local prevGui = parent:FindFirstChild(guiName)
 	if prevGui then
@@ -1104,7 +1060,6 @@ function Streak.Show(cfg)
 	local alive = true
 	local closing = false
 
-	-- NO opaque app/phone background! Ultra-light optional dim (default 0.86 transparent; 1 = 100% clear over game)
 	local targetDim = cfg.BackdropTransparency ~= nil and math.clamp(tonumber(cfg.BackdropTransparency), 0, 1) or 0.86
 	local backdrop = create("TextButton", {
 		Name = "Backdrop",
@@ -1120,7 +1075,6 @@ function Streak.Show(cfg)
 		BackgroundTransparency = targetDim,
 	})
 
-	-- Floating center wrapper (100% transparent — ZERO card wall / phone box behind flame & digit!)
 	local stageW, stageH = 356, 488
 	local root = create("Frame", {
 		Name = "StreakFloatingRoot",
@@ -1156,7 +1110,6 @@ function Streak.Show(cfg)
 	tween(rootScale, T.Spring or TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = baseScale })
 	tween(root, TweenInfo.new(0.40, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- 1) Optional floating top header pill (subtle, transparent floating text or milestone pill)
 	local mBadgeTxt = cfg.Badge or milestoneLabel(info.Streak, info.IsNewRecord)
 	if mBadgeTxt and mBadgeTxt ~= "" then
 		local bw = math.clamp(math.floor(#tostring(mBadgeTxt) * 6.4 + 28), 88, 196)
@@ -1196,10 +1149,8 @@ function Streak.Show(cfg)
 		}, root)
 	end
 
-	-- 2) Layered Volumetric Animated Glowing Pure-Instance Flame
 	local flame = buildVolumetricFlame(root, pal, 6)
 
-	-- Shockwave burst helper
 	local function spawnShockwave(maxScale, dur, startTrans)
 		if not alive or not flame.fxLayer.Parent then
 			return
@@ -1233,7 +1184,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Radial spark burst helper (on ignite + count-up flip!)
 	local function spawnSparkBurst(count, speed)
 		if not alive or not flame.fxLayer.Parent then
 			return
@@ -1272,7 +1222,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Continuous rising ember spawner (pure recursive task.delay — zero while loops!)
 	local function startEmberLoop()
 		local function tickEmber()
 			if not alive or not flame.fxLayer.Parent then
@@ -1312,7 +1261,6 @@ function Streak.Show(cfg)
 		task.delay(0.08, tickEmber)
 	end
 
-	-- Organic flame breathing, sway, inner core flicker & ambient rays animation
 	local flickerStep = 0
 	local function startFlameAnim()
 		local function tickFlicker()
@@ -1352,7 +1300,6 @@ function Streak.Show(cfg)
 		task.delay(0.18, tickFlicker)
 	end
 
-	-- 3) Giant Glowing Streak Number flanked by horizontal wing hairlines (───  4  ───)
 	local numBlock = create("Frame", {
 		Name = "NumberBlock",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -1362,7 +1309,6 @@ function Streak.Show(cfg)
 		ZIndex = 12,
 	}, root)
 
-	-- Ultra-smooth 10-layer feathered Gaussian radial glow behind digits (ZERO hard oval edge!)
 	addFeatheredBloom(
 		numBlock, "NumberGlow", 0.5, 0, 0, 46,
 		204, 134, 10,
@@ -1370,7 +1316,6 @@ function Streak.Show(cfg)
 		0.978, 0.946, 11
 	)
 
-	-- Crisp flanking tapered hairlines matching right-hand reference image
 	local function makeWing(isRight)
 		local w = create("Frame", {
 			Name = isRight and "RightWing" or "LeftWing",
@@ -1409,7 +1354,6 @@ function Streak.Show(cfg)
 	}, numBlock)
 	local numScale = create("UIScale", { Scale = 1 }, numHolder)
 
-	-- Soft drop shadow digit so it pops over bright sky/snow Roblox maps with zero solid background
 	local numShadow = label({
 		Name = "DigitShadow",
 		Position = UDim2.fromOffset(0, 4),
@@ -1472,7 +1416,6 @@ function Streak.Show(cfg)
 	}, numBlock)
 	local _ = subLabel
 
-	-- 4) Floating Pure-OLED-Black Weekly Calendar Pill Card (M T W T F S S)
 	local cardW = 332
 	local weekCard = create("Frame", {
 		Name = "WeekCard",
@@ -1485,7 +1428,6 @@ function Streak.Show(cfg)
 		ZIndex = 14,
 	}, root)
 	corner(weekCard, 22)
-	-- Pure neutral OLED black sculpted obsidian surface (R == G == B)
 	create("UIGradient", {
 		Name = "WeekCardGrad",
 		Rotation = 90,
@@ -1510,10 +1452,9 @@ function Streak.Show(cfg)
 	local innerW = cardW - padX * 2
 	local colW = innerW / 7
 	local todaySerial = parseDateKey(info.Today) or daysFromCivil(getTodayCivil())
-	local todayIdx = weekdayMon1(todaySerial) -- 1=Mon .. 7=Sun
+	local todayIdx = weekdayMon1(todaySerial)
 	local mondaySerial = todaySerial - (todayIdx - 1)
 
-	-- Build completed day lookup from saved history + backfill current consecutive streak ending today
 	local completedSet = {}
 	if type(info.History) == "table" then
 		for _, dt in ipairs(info.History) do
@@ -1527,7 +1468,6 @@ function Streak.Show(cfg)
 		completedSet[todaySerial - off] = true
 	end
 
-	-- Find contiguous streak run in this week ending on today (for connected ember pill capsule!)
 	local runStart = todayIdx
 	while runStart > 1 and completedSet[mondaySerial + (runStart - 2)] do
 		runStart -= 1
@@ -1563,7 +1503,6 @@ function Streak.Show(cfg)
 		local isDone = completedSet[daySerial] == true
 		local isFuture = i > todayIdx
 
-		-- Day letter header (M T W T F S S)
 		label({
 			Name = "Dow_" .. i,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1578,7 +1517,6 @@ function Streak.Show(cfg)
 		}, weekCard)
 
 		if isToday then
-			-- Feathered 6-layer Gaussian fire halo behind today's checkmark circle
 			addFeatheredBloom(
 				weekCard, "TodayHalo", 0, 0, cx, rowY,
 				50, 50, 6,
@@ -1604,7 +1542,6 @@ function Streak.Show(cfg)
 			todayCircleScale = create("UIScale", { Scale = 0.5 }, circ)
 			buildCheckmark(circ, 13, C.pureWhite, 18)
 		elseif isDone then
-			-- Completed streak day: crisp white checkmark inside connected ember capsule
 			local slot = create("Frame", {
 				Name = "DoneDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1618,7 +1555,6 @@ function Streak.Show(cfg)
 			corner(slot, 999)
 			buildCheckmark(slot, 11, C.pureWhite, 18)
 		elseif isFuture then
-			-- Upcoming day: subtle dark circular pill with date number
 			local pill = create("Frame", {
 				Name = "FutureDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1640,7 +1576,6 @@ function Streak.Show(cfg)
 				ZIndex = 17,
 			}, pill)
 		else
-			-- Past missed day: minimalist bare date numeral (matches reference "5")
 			label({
 				Name = "MissedDay_" .. i,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1656,7 +1591,6 @@ function Streak.Show(cfg)
 		end
 	end
 
-	-- Hairline divider inside OLED weekly card
 	create("Frame", {
 		Name = "CardDivider",
 		Position = UDim2.fromOffset(padX, 72),
@@ -1666,7 +1600,6 @@ function Streak.Show(cfg)
 		ZIndex = 15,
 	}, weekCard)
 
-	-- Bottom motivational copy + mini flame glyph
 	local msgRow = create("Frame", {
 		Name = "MessageRow",
 		Position = UDim2.fromOffset(padX, 82),
@@ -1689,7 +1622,6 @@ function Streak.Show(cfg)
 		ZIndex = 17,
 	}, msgRow)
 
-	-- 5) Floating Pure-OLED-Black "Continue  >" Capsule Pill Button
 	local btnText = tostring(cfg.ButtonText or "Continue")
 	local continueBtn = create("TextButton", {
 		Name = "ContinueButton",
@@ -1735,7 +1667,6 @@ function Streak.Show(cfg)
 	local chevOffset = math.clamp(math.floor(#btnText * 3.8 + 10), 28, 76)
 	buildChevronRight(continueBtn, chevOffset, 10, C.pureWhite, 17)
 
-	-- Controller handle
 	local closedSignal = Util.Signal.new()
 	local handle = {
 		Gui = gui,
@@ -1815,7 +1746,6 @@ function Streak.Show(cfg)
 		end
 	end))
 
-	-- Launch entrance choreography (ignition sound, shockwave, burst sparks, count-up flip, live embers!)
 	if cfg.Sound ~= false then
 		Util.playSound("open")
 	end
@@ -1824,7 +1754,6 @@ function Streak.Show(cfg)
 	startEmberLoop()
 	startFlameAnim()
 
-	-- Pop today's glowing checkmark badge
 	if todayCircleScale then
 		task.delay(0.22, function()
 			if alive and todayCircleScale.Parent then
@@ -1833,7 +1762,6 @@ function Streak.Show(cfg)
 		end)
 	end
 
-	-- Dramatic count-up tick animation (prev -> streak) when advancing daily streak!
 	if initialNum < info.Streak then
 		task.delay(0.42, function()
 			if not alive or not numLabel.Parent then
@@ -1853,7 +1781,6 @@ function Streak.Show(cfg)
 		todayCircleScale.Scale = 1
 	end
 
-	-- Optional AutoDismiss timeout
 	if type(cfg.AutoDismiss) == "number" and cfg.AutoDismiss > 0 then
 		task.delay(cfg.AutoDismiss, function()
 			if alive then
