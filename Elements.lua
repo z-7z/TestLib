@@ -373,7 +373,61 @@ local function hoverRow(section, row, extra, meta)
 	return entry
 end
 
+local function cloneValue(v)
+	if type(v) == "table" and v._t == nil then
+		local copy = {}
+		for k, item in pairs(v) do
+			copy[k] = item
+		end
+		return copy
+	end
+	return v
+end
+
 local function finish(section, cfg, object, row, title, detail)
+	local listeners = {}
+	object._flag = cfg.Flag
+	if type(object.GetValue) == "function" then
+		local okDef, defVal = pcall(object.GetValue, object)
+		if okDef then
+			object._default = cloneValue(defVal)
+		end
+	end
+
+	function object:_notifyChanged(val)
+		for _, fn in ipairs(listeners) do
+			safeCall(fn, val)
+		end
+		if cfg.Flag and section.Window and type(section.Window._emitFlag) == "function" then
+			section.Window:_emitFlag(cfg.Flag, val)
+		end
+	end
+
+	function object:OnChanged(fn)
+		if type(fn) == "function" then
+			table.insert(listeners, fn)
+		end
+		return self
+	end
+
+	function object:Reset(silent)
+		if type(self.SetValue) == "function" and self._default ~= nil then
+			self:SetValue(cloneValue(self._default), silent)
+		end
+	end
+
+	if type(object.SetValue) == "function" then
+		local rawSet = object.SetValue
+		function object:SetValue(value, silent, ...)
+			local prev = type(self.GetValue) == "function" and self:GetValue() or nil
+			rawSet(self, value, silent, ...)
+			local cur = type(self.GetValue) == "function" and self:GetValue() or value
+			if not silent and (type(cur) == "table" or cur ~= prev) then
+				self:_notifyChanged(cur)
+			end
+		end
+	end
+
 	function object:SetName(text)
 		title.Text = text
 	end
@@ -393,6 +447,10 @@ local function finish(section, cfg, object, row, title, detail)
 	end
 
 	function object:Destroy()
+		table.clear(listeners)
+		if cfg.Flag and section.Window and section.Window.Flags[cfg.Flag] == object then
+			section.Window.Flags[cfg.Flag] = nil
+		end
 		row:Destroy()
 	end
 
@@ -1674,14 +1732,54 @@ function Elements.Dropdown(section, cfg)
 		LayoutOrder = 3,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromHex("#101010"),
+		BackgroundColor3 = Color3.fromHex("#070707"),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, info)
-	Util.corner(list, 8)
+	Util.corner(list, 9)
 	local listStroke = Util.stroke(list, Color3.fromHex("#242424"), 1)
-	Util.padding(list, 4, 4, 4, 4)
+	Util.padding(list, 5, 5, 5, 5)
 	Util.list(list, 2)
+
+	local searchQuery = ""
+	local useSearch = cfg.Searchable == true or (cfg.Searchable ~= false and #options >= 8)
+	local searchWrap, searchInput
+	local function applySearchFilter()
+		local q = string.lower(searchQuery or "")
+		for option, item in items do
+			item.button.Visible = (q == "") or (string.find(string.lower(tostring(option)), q, 1, true) ~= nil)
+		end
+	end
+	if useSearch then
+		searchWrap = create("Frame", {
+			Name = "SearchWrap",
+			LayoutOrder = 0,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+			BorderSizePixel = 0,
+		}, list)
+		Util.corner(searchWrap, 7)
+		Util.stroke(searchWrap, Color3.fromHex("#252525"), 1)
+		Icons.create(searchWrap, "search", 11, C.secondary, UDim2.new(0, 13, 0.5, 0), 2)
+		searchInput = create("TextBox", {
+			Name = "FilterInput",
+			Position = UDim2.fromOffset(26, 0),
+			Size = UDim2.new(1, -32, 1, 0),
+			BackgroundTransparency = 1,
+			ClearTextOnFocus = false,
+			Text = "",
+			PlaceholderText = cfg.SearchPlaceholder or "Filter options...",
+			PlaceholderColor3 = C.muted,
+			TextColor3 = C.text,
+			TextSize = 11,
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, searchWrap)
+		searchInput:GetPropertyChangedSignal("Text"):Connect(function()
+			searchQuery = searchInput.Text
+			applySearchFilter()
+		end)
+	end
 
 	local function refreshText()
 		local names = {}
@@ -1751,7 +1849,11 @@ function Elements.Dropdown(section, cfg)
 		end
 		refreshText()
 		refreshMarks()
-		safeCall(object.Callback, object:GetValue())
+		local val = object:GetValue()
+		safeCall(object.Callback, val)
+		if object._notifyChanged then
+			object:_notifyChanged(val)
+		end
 		if not multi then
 			object:Close()
 		end
@@ -1824,15 +1926,37 @@ function Elements.Dropdown(section, cfg)
 		end
 	end
 
-	function object:SetOptions(newOptions)
-		options = table.clone(newOptions)
-		local valid = {}
-		for _, option in options do
-			valid[option] = selected[option]
+	function object:SetOptions(newOptions, keepSelection)
+		options = table.clone(newOptions or {})
+		if keepSelection == false then
+			selected = {}
+		else
+			local valid = {}
+			for _, option in options do
+				valid[option] = selected[option]
+			end
+			selected = valid
 		end
-		selected = valid
 		build()
+		applySearchFilter()
 		refreshText()
+	end
+
+	function object:Refresh(newOptions, keepSelection)
+		self:SetOptions(newOptions, keepSelection)
+	end
+
+	function object:Clear(silent)
+		selected = {}
+		refreshText()
+		refreshMarks()
+		if not silent then
+			local val = self:GetValue()
+			safeCall(self.Callback, val)
+			if self._notifyChanged then
+				self:_notifyChanged(val)
+			end
+		end
 	end
 
 	if multi and type(cfg.Default) == "table" then
@@ -1909,8 +2033,12 @@ function Elements.Input(section, cfg)
 	box.FocusLost:Connect(function(enterPressed)
 		tween(stroke, T.Fast, { Color = Color3.fromHex("#262626"), Transparency = 0 })
 		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#070707") })
+		local changed = object.Value ~= box.Text
 		object.Value = box.Text
 		safeCall(object.Callback, box.Text, enterPressed)
+		if changed and object._notifyChanged then
+			object:_notifyChanged(box.Text)
+		end
 	end)
 
 	function object:SetValue(value, silent)
@@ -2259,6 +2387,835 @@ function Elements.Divider(section, text)
 		}),
 	}, fLine)
 	return { Instance = frame, Type = "Divider" }
+end
+
+-- Helper: convert Color3 <-> HSV & #RRGGBB (pure math fallback safe for any Luau VM)
+local function color3ToHSV(col)
+	local r, g, b = col.R or 0, col.G or 0, col.B or 0
+	local maxC = math.max(r, g, b)
+	local minC = math.min(r, g, b)
+	local delta = maxC - minC
+	local h = 0
+	if delta > 1e-5 then
+		if maxC == r then
+			h = ((g - b) / delta) % 6
+		elseif maxC == g then
+			h = ((b - r) / delta) + 2
+		else
+			h = ((r - g) / delta) + 4
+		end
+		h = h / 6
+		if h < 0 then
+			h = h + 1
+		end
+	end
+	local s = maxC > 1e-5 and (delta / maxC) or 0
+	return h, s, maxC
+end
+
+local function hsvToColor3(h, s, v)
+	h = (h or 0) % 1
+	s = math.clamp(s or 0, 0, 1)
+	v = math.clamp(v or 0, 0, 1)
+	local c = v * s
+	local x = c * (1 - math.abs(((h * 6) % 2) - 1))
+	local m = v - c
+	local r, g, b = 0, 0, 0
+	local seg = math.floor(h * 6) % 6
+	if seg == 0 then
+		r, g, b = c, x, 0
+	elseif seg == 1 then
+		r, g, b = x, c, 0
+	elseif seg == 2 then
+		r, g, b = 0, c, x
+	elseif seg == 3 then
+		r, g, b = 0, x, c
+	elseif seg == 4 then
+		r, g, b = x, 0, c
+	else
+		r, g, b = c, 0, x
+	end
+	return Color3.new(r + m, g + m, b + m)
+end
+
+local function color3ToHex(col)
+	return string.format(
+		"#%02X%02X%02X",
+		math.clamp(math.floor((col.R or 0) * 255 + 0.5), 0, 255),
+		math.clamp(math.floor((col.G or 0) * 255 + 0.5), 0, 255),
+		math.clamp(math.floor((col.B or 0) * 255 + 0.5), 0, 255)
+	)
+end
+
+local function parseColorInput(val)
+	if type(val) == "string" then
+		local clean = val:gsub("^#", ""):gsub("%s+", "")
+		if #clean == 6 and clean:match("^[0-9a-fA-F]+$") then
+			return Color3.fromHex(clean)
+		end
+	elseif type(val) == "table" and type(val.__color) == "string" then
+		return parseColorInput(val.__color)
+	elseif typeof(val) == "Color3" or (type(val) == "table" and val._t == "Color3") then
+		return val
+	end
+	return nil
+end
+
+local COLOR_PRESETS = {
+	"#8B5CF6", "#EC5CD8", "#49A8FF", "#45F0C2",
+	"#35D878", "#FF9B38", "#EBCB48", "#F16D79",
+	"#EF4444", "#FFFFFF", "#9CA3AF", "#262626",
+}
+
+-- Pure native HSV ColorPicker (0 external images, full presets + 3 UIGradient sliders + Hex input)
+function Elements.ColorPicker(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, hit, title, detail, info, rowMeta = createRow(section, cfg.Name or "Color", cfg.Description, 0, rowCfg)
+	title.Size = UDim2.new(1, -126, 0, 18)
+	hit.Size = UDim2.new(1, 0, 0, 52)
+
+	local initial = parseColorInput(cfg.Default) or C.accent
+	local curH, curS, curV = color3ToHSV(initial)
+
+	-- Right preview chip (#RRGGBB + glowing rounded swatch)
+	local previewChip = create("TextButton", {
+		Name = "ColorChip",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(108, 30),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(previewChip, 9)
+	local chipStroke = Util.stroke(previewChip, Color3.fromHex("#282828"), 1)
+
+	local swatch = create("Frame", {
+		Name = "Swatch",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 0),
+		Size = UDim2.fromOffset(22, 18),
+		BackgroundColor3 = initial,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, previewChip)
+	Util.corner(swatch, 6)
+	Util.stroke(swatch, C.pureWhite, 1, 0.55)
+
+	local chipHex = label({
+		Name = "HexReadout",
+		Position = UDim2.fromOffset(34, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		Text = color3ToHex(initial),
+		TextSize = 10,
+		Font = Enum.Font.Code,
+		TextColor3 = C.textSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, previewChip)
+
+	-- Collapsible inline picker panel
+	local panel = create("Frame", {
+		Name = "PickerPanel",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromHex("#060606"),
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 3,
+	}, info)
+	Util.corner(panel, 10)
+	Util.stroke(panel, Color3.fromHex("#222222"), 1)
+	Util.padding(panel, 10, 10, 10, 10)
+	Util.list(panel, 8)
+
+	-- 12 curated quick-preset dots
+	local presetRow = create("Frame", {
+		Name = "Presets",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundTransparency = 1,
+	}, panel)
+	Util.hlist(presetRow, 6, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
+
+	local presets = type(cfg.Presets) == "table" and #cfg.Presets > 0 and cfg.Presets or COLOR_PRESETS
+	local object = {
+		Instance = row,
+		Type = "ColorPicker",
+		Value = initial,
+		Opened = false,
+		Callback = cfg.Callback,
+	}
+
+	local hueThumb, satThumb, valThumb, satGrad, valGrad, hexBox
+	local hueValLbl, satValLbl, valValLbl
+
+	local function syncVisuals()
+		local col = hsvToColor3(curH, curS, curV)
+		object.Value = col
+		local hexStr = color3ToHex(col)
+		swatch.BackgroundColor3 = col
+		chipHex.Text = hexStr
+		if hexBox and not hexBox:IsFocused() then
+			hexBox.Text = hexStr
+		end
+		local pureHue = hsvToColor3(curH, 1, 1)
+		if satGrad then
+			satGrad.Color = ColorSequence.new(hsvToColor3(curH, 0, curV), hsvToColor3(curH, 1, curV))
+		end
+		if valGrad then
+			valGrad.Color = ColorSequence.new(Color3.fromHex("#000000"), hsvToColor3(curH, curS, 1))
+		end
+		if hueThumb then
+			hueThumb.Position = UDim2.new(math.clamp(curH, 0, 1), 0, 0.5, 0)
+			hueThumb.BackgroundColor3 = pureHue
+		end
+		if satThumb then
+			satThumb.Position = UDim2.new(math.clamp(curS, 0, 1), 0, 0.5, 0)
+			satThumb.BackgroundColor3 = col
+		end
+		if valThumb then
+			valThumb.Position = UDim2.new(math.clamp(curV, 0, 1), 0, 0.5, 0)
+			valThumb.BackgroundColor3 = col
+		end
+		if hueValLbl then
+			hueValLbl.Text = tostring(math.floor(curH * 360 + 0.5)) .. "°"
+		end
+		if satValLbl then
+			satValLbl.Text = tostring(math.floor(curS * 100 + 0.5)) .. "%"
+		end
+		if valValLbl then
+			valValLbl.Text = tostring(math.floor(curV * 100 + 0.5)) .. "%"
+		end
+	end
+
+	local function buildChannelBar(order, tag, colorSeq, onDrag)
+		local wrap = create("Frame", {
+			Name = "Chan_" .. tag,
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 18),
+			BackgroundTransparency = 1,
+		}, panel)
+		label({
+			Size = UDim2.fromOffset(18, 18),
+			Text = tag,
+			TextSize = 10,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.secondary,
+		}, wrap)
+		local readLbl = label({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(36, 18),
+			Text = "0",
+			TextSize = 10,
+			Font = Enum.Font.Code,
+			TextColor3 = C.textSoft,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, wrap)
+		local bar = create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 22, 0.5, 0),
+			Size = UDim2.new(1, -64, 0, 10),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+		}, wrap)
+		Util.corner(bar, 99)
+		Util.stroke(bar, Color3.fromHex("#2C2C2C"), 1, 0.25)
+		local grad = create("UIGradient", { Color = colorSeq }, bar)
+		local thumb = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(14, 14),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, bar)
+		Util.corner(thumb, 99)
+		Util.stroke(thumb, C.pureWhite, 2, 0)
+
+		local dragging = false
+		local function applyX(px)
+			local w = math.max(1, bar.AbsoluteSize.X)
+			local a = math.clamp((px - bar.AbsolutePosition.X) / w, 0, 1)
+			onDrag(a)
+			syncVisuals()
+			safeCall(object.Callback, object.Value)
+			if object._notifyChanged then
+				object:_notifyChanged(object.Value)
+			end
+		end
+		bar.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				if section.Region and section.Region.Parent then
+					section.Region.ScrollingEnabled = false
+				end
+				applyX(inp.Position.X)
+			end
+		end)
+		section.maid:Give(UserInputService.InputChanged:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+				applyX(inp.Position.X)
+			end
+		end))
+		section.maid:Give(UserInputService.InputEnded:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+				dragging = false
+				if section.Region and section.Region.Parent then
+					section.Region.ScrollingEnabled = true
+				end
+			end
+		end))
+		return thumb, grad, readLbl
+	end
+
+	for idx, hexPreset in ipairs(presets) do
+		local pCol = parseColorInput(hexPreset) or C.accent
+		local dot = create("TextButton", {
+			Name = "Preset_" .. idx,
+			LayoutOrder = idx,
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = pCol,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+		}, presetRow)
+		Util.corner(dot, 99)
+		Util.stroke(dot, C.pureWhite, 1, 0.58)
+		dot.MouseButton1Click:Connect(function()
+			Util.playSound("click")
+			Util.pop(dot, 1.18)
+			object:SetValue(pCol)
+		end)
+	end
+
+	hueThumb, _, hueValLbl = buildChannelBar(2, "H", ColorSequence.new({
+		ColorSequenceKeypoint.new(0 / 6, Color3.fromHex("#FF3B30")),
+		ColorSequenceKeypoint.new(1 / 6, Color3.fromHex("#FFCC00")),
+		ColorSequenceKeypoint.new(2 / 6, Color3.fromHex("#34C759")),
+		ColorSequenceKeypoint.new(3 / 6, Color3.fromHex("#00C7BE")),
+		ColorSequenceKeypoint.new(4 / 6, Color3.fromHex("#3478F6")),
+		ColorSequenceKeypoint.new(5 / 6, Color3.fromHex("#AF52DE")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#FF3B30")),
+	}), function(a) curH = a end)
+
+	satThumb, satGrad, satValLbl = buildChannelBar(3, "S", ColorSequence.new(C.pureWhite, initial), function(a) curS = a end)
+	valThumb, valGrad, valValLbl = buildChannelBar(4, "V", ColorSequence.new(Color3.fromHex("#000000"), initial), function(a) curV = a end)
+
+	-- Bottom Hex input bar
+	local hexRow = create("Frame", {
+		Name = "HexRow",
+		LayoutOrder = 5,
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+	}, panel)
+	label({
+		Size = UDim2.fromOffset(42, 26),
+		Text = "HEX",
+		TextSize = 9,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.secondary,
+	}, hexRow)
+	hexBox = create("TextBox", {
+		Name = "HexInput",
+		Position = UDim2.fromOffset(44, 0),
+		Size = UDim2.fromOffset(102, 26),
+		BackgroundColor3 = Color3.fromHex("#0E0E0E"),
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Text = color3ToHex(initial),
+		PlaceholderText = "#8B5CF6",
+		PlaceholderColor3 = C.muted,
+		TextColor3 = C.text,
+		TextSize = 11,
+		Font = Enum.Font.Code,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, hexRow)
+	Util.corner(hexBox, 7)
+	local hexStroke = Util.stroke(hexBox, Color3.fromHex("#282828"), 1)
+	hexBox.Focused:Connect(function()
+		tween(hexStroke, T.Fast, { Color = Color3.fromHex("#4D4D4D") })
+	end)
+	hexBox.FocusLost:Connect(function()
+		tween(hexStroke, T.Fast, { Color = Color3.fromHex("#282828") })
+		local parsed = parseColorInput(hexBox.Text)
+		if parsed then
+			object:SetValue(parsed)
+		else
+			hexBox.Text = color3ToHex(object.Value)
+		end
+	end)
+
+	function object:GetValue()
+		return self.Value
+	end
+
+	function object:GetHex()
+		return color3ToHex(self.Value)
+	end
+
+	function object:SetValue(val, silent)
+		local parsed = parseColorInput(val)
+		if not parsed then
+			return
+		end
+		curH, curS, curV = color3ToHSV(parsed)
+		syncVisuals()
+		if not silent then
+			safeCall(self.Callback, self.Value)
+		end
+	end
+
+	function object:Open()
+		self.Opened = true
+		panel.Visible = true
+		tween(chipStroke, T.Fast, { Color = Color3.fromHex("#4A4A4A") })
+	end
+
+	function object:Close()
+		self.Opened = false
+		panel.Visible = false
+		tween(chipStroke, T.Fast, { Color = Color3.fromHex("#282828") })
+	end
+
+	local function toggleOpen()
+		Util.playSound("click")
+		if object.Opened then
+			object:Close()
+		else
+			object:Open()
+		end
+	end
+	hit.MouseButton1Click:Connect(toggleOpen)
+	previewChip.MouseButton1Click:Connect(toggleOpen)
+
+	syncVisuals()
+	hoverRow(section, row, function(hovered)
+		if hovered then
+			Util.playSound("hover")
+		end
+		if not object.Opened then
+			tween(chipStroke, T.Fast, { Color = hovered and Color3.fromHex("#3D3D3D") or Color3.fromHex("#282828") })
+		end
+	end, rowMeta)
+
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- Sleek animated inline Segmented Control (2-5 quick-switch options)
+function Elements.Segmented(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local options = table.clone(type(cfg.Options) == "table" and #cfg.Options > 0 and cfg.Options or { "Off", "On" })
+	local count = #options
+	local segW = math.clamp(cfg.Width or (count * 64 + 8), 116, 286)
+	local row, _, title, detail, _, rowMeta = createRow(section, cfg.Name or "Mode", cfg.Description, segW + 24, cfg)
+
+	local track = create("Frame", {
+		Name = "SegmentTrack",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(segW, 30),
+		BackgroundColor3 = Color3.fromHex("#050505"),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 2,
+	}, row)
+	Util.corner(track, 9)
+	Util.stroke(track, Color3.fromHex("#232323"), 1)
+
+	local indicator = create("Frame", {
+		Name = "ActivePill",
+		Position = UDim2.new(0, 3, 0, 3),
+		Size = UDim2.new(1 / math.max(1, count), -6, 1, -6),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, track)
+	Util.corner(indicator, 7)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#262626")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#161616")),
+		}),
+	}, indicator)
+	Util.stroke(indicator, Color3.fromHex("#3E3E3E"), 1, 0.12)
+
+	local btnHolder = create("Frame", {
+		Name = "Buttons",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+	}, track)
+
+	local activeIdx = 1
+	if type(cfg.Default) == "number" and options[cfg.Default] then
+		activeIdx = cfg.Default
+	elseif cfg.Default ~= nil then
+		for i, opt in ipairs(options) do
+			if opt == cfg.Default then
+				activeIdx = i
+				break
+			end
+		end
+	end
+
+	local object = {
+		Instance = row,
+		Type = "Segmented",
+		Value = options[activeIdx],
+		Index = activeIdx,
+		Callback = cfg.Callback,
+	}
+
+	local buttons = {}
+	local function updateIndicator(animate)
+		local n = math.max(1, #options)
+		local goal = {
+			Position = UDim2.new((activeIdx - 1) / n, 3, 0, 3),
+			Size = UDim2.new(1 / n, -6, 1, -6),
+		}
+		tween(indicator, animate and T.Fast or nil, goal)
+		for i, btn in ipairs(buttons) do
+			tween(btn, animate and T.Fast or nil, {
+				TextColor3 = i == activeIdx and C.pureWhite or C.secondary,
+			})
+		end
+	end
+
+	local function rebuild()
+		for _, b in ipairs(buttons) do
+			b:Destroy()
+		end
+		buttons = {}
+		local n = math.max(1, #options)
+		for i, opt in ipairs(options) do
+			local b = create("TextButton", {
+				Name = "Seg_" .. i,
+				Position = UDim2.fromScale((i - 1) / n, 0),
+				Size = UDim2.fromScale(1 / n, 1),
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Text = tostring(opt),
+				TextSize = 10,
+				Font = Enum.Font.GothamMedium,
+				TextColor3 = i == activeIdx and C.pureWhite or C.secondary,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 4,
+			}, btnHolder)
+			b.MouseButton1Click:Connect(function()
+				if i ~= activeIdx then
+					Util.playSound("tab")
+					object:SetValue(opt)
+				end
+			end)
+			table.insert(buttons, b)
+		end
+		updateIndicator(false)
+	end
+
+	function object:GetValue()
+		return self.Value
+	end
+
+	function object:GetIndex()
+		return self.Index
+	end
+
+	function object:SetValue(val, silent)
+		local targetIdx = nil
+		if type(val) == "number" and options[val] then
+			targetIdx = val
+		else
+			for i, opt in ipairs(options) do
+				if opt == val then
+					targetIdx = i
+					break
+				end
+			end
+		end
+		if not targetIdx then
+			return
+		end
+		activeIdx = targetIdx
+		self.Index = targetIdx
+		self.Value = options[targetIdx]
+		updateIndicator(true)
+		if not silent then
+			safeCall(self.Callback, self.Value, self.Index)
+		end
+	end
+
+	function object:SetOptions(newList)
+		if type(newList) ~= "table" or #newList == 0 then
+			return
+		end
+		options = table.clone(newList)
+		activeIdx = math.clamp(activeIdx, 1, #options)
+		self.Index = activeIdx
+		self.Value = options[activeIdx]
+		rebuild()
+	end
+
+	rebuild()
+	hoverRow(section, row, function(hovered)
+		if hovered then
+			Util.playSound("hover")
+		end
+	end, rowMeta)
+
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- Live animated luminous Progress Bar card (Quest / Boss HP / XP / Backpack)
+local PROGRESS_TONES = {
+	violet = { l = Color3.fromHex("#4C1D95"), r = Color3.fromHex("#A855F7"), rim = Color3.fromHex("#D8B4FE") },
+	aurora = { l = Color3.fromHex("#7C3AED"), r = Color3.fromHex("#F472B6"), rim = Color3.fromHex("#FDE2FF") },
+	cyan = { l = Color3.fromHex("#0E7490"), r = Color3.fromHex("#38BDF8"), rim = Color3.fromHex("#BAE6FD") },
+	amber = { l = Color3.fromHex("#9A3412"), r = Color3.fromHex("#FB923C"), rim = Color3.fromHex("#FED7AA") },
+	green = { l = Color3.fromHex("#065F46"), r = Color3.fromHex("#34D399"), rim = Color3.fromHex("#A7F3D0") },
+	white = { l = Color3.fromHex("#7A7A7A"), r = Color3.fromHex("#F5F5F5"), rim = Color3.fromHex("#FFFFFF") },
+}
+
+function Elements.Progress(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, _, title, detail, info, rowMeta = createRow(section, cfg.Name or "Progress", cfg.Description or cfg.Status or "", 0, rowCfg)
+	title.Size = UDim2.new(1, -92, 0, 18)
+
+	local maxVal = math.max(1e-5, tonumber(cfg.Max) or 100)
+	local curVal = math.clamp(tonumber(cfg.Value or cfg.Default) or 0, 0, maxVal)
+	local toneKey = string.lower(tostring(cfg.Tone or "violet"))
+	local tone = PROGRESS_TONES[toneKey] or PROGRESS_TONES.violet
+
+	local badge = create("Frame", {
+		Name = "ProgressBadge",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(72, 22),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(badge, 99)
+	Util.stroke(badge, Color3.fromHex("#292929"), 1)
+	local badgeLbl = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "0%",
+		TextSize = 10,
+		Font = Enum.Font.Code,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, badge)
+
+	local trackWrap = create("Frame", {
+		Name = "TrackWrap",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 16),
+		BackgroundTransparency = 1,
+	}, info)
+
+	local barTrack = create("Frame", {
+		Name = "BarTrack",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.65),
+		Size = UDim2.new(1, 0, 0, 8),
+		BackgroundColor3 = Color3.fromHex("#050505"),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, trackWrap)
+	Util.corner(barTrack, 99)
+	Util.stroke(barTrack, Color3.fromHex("#222222"), 1)
+
+	local fill = create("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, barTrack)
+	Util.corner(fill, 99)
+	local fillGrad = create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tone.l),
+			ColorSequenceKeypoint.new(0.82, tone.r),
+			ColorSequenceKeypoint.new(1, tone.rim),
+		}),
+	}, fill)
+
+	local object = {
+		Instance = row,
+		Type = "Progress",
+		Value = curVal,
+		Max = maxVal,
+	}
+
+	local function formatBadge(v, m)
+		if type(cfg.Format) == "function" then
+			return tostring(cfg.Format(v, m))
+		end
+		if cfg.ShowRatio then
+			return string.format("%d / %d", math.floor(v + 0.5), math.floor(m + 0.5))
+		end
+		return string.format("%d%%", math.floor((v / m) * 100 + 0.5))
+	end
+
+	local function renderBar(animate)
+		local ratio = math.clamp(curVal / maxVal, 0, 1)
+		fill.Visible = ratio > 0.004
+		tween(fill, animate and T.Slow or nil, { Size = UDim2.fromScale(math.max(0.02, ratio), 1) })
+		badgeLbl.Text = formatBadge(curVal, maxVal)
+	end
+
+	function object:SetValue(v, newMax, statusText)
+		if newMax ~= nil then
+			maxVal = math.max(1e-5, tonumber(newMax) or maxVal)
+			self.Max = maxVal
+		end
+		curVal = math.clamp(tonumber(v) or 0, 0, maxVal)
+		self.Value = curVal
+		if statusText ~= nil and detail then
+			detail.Text = tostring(statusText)
+		end
+		renderBar(true)
+	end
+
+	function object:GetValue()
+		return self.Value
+	end
+
+	function object:GetMax()
+		return self.Max
+	end
+
+	function object:GetRatio()
+		return math.clamp(self.Value / self.Max, 0, 1)
+	end
+
+	function object:SetStatus(text)
+		if detail then
+			detail.Text = tostring(text or "")
+		end
+	end
+
+	function object:SetTone(newTone)
+		local t = PROGRESS_TONES[string.lower(tostring(newTone or "violet"))] or PROGRESS_TONES.violet
+		fillGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, t.l),
+			ColorSequenceKeypoint.new(0.82, t.r),
+			ColorSequenceKeypoint.new(1, t.rim),
+		})
+	end
+
+	renderBar(false)
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- Compact multi-action row with 2-4 side-by-side Aurora Pill buttons
+function Elements.MultiButton(section, cfg)
+	cfg = cfg or {}
+	local defs = type(cfg.Buttons) == "table" and cfg.Buttons or {}
+	if #defs == 0 then
+		defs = { { Text = "Confirm", Tone = "mint" }, { Text = "Cancel", Tone = "rose_prism" } }
+	end
+	local hasTitle = cfg.Name ~= nil and cfg.Name ~= ""
+	local row, _, title, detail, info, rowMeta = createRow(
+		section,
+		hasTitle and cfg.Name or "Actions",
+		cfg.Description,
+		0,
+		hasTitle and cfg or { Icon = cfg.Icon, IconTone = cfg.IconTone }
+	)
+	if not hasTitle then
+		title.Visible = false
+	end
+
+	local bar = create("Frame", {
+		Name = "ActionButtons",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+	}, info)
+	local gap = cfg.Gap or 8
+	local n = #defs
+	local btnApis = {}
+
+	for i, def in ipairs(defs) do
+		local tKey = string.lower(tostring(def.Tone or def.ActionTone or def.Style or "default"))
+		local style = BUTTON_STYLES[tKey] or BUTTON_STYLES.default
+		local leftOff = i == 1 and 0 or (gap * 0.5)
+		local rightOff = i == n and 0 or (gap * 0.5)
+		local btn = create("TextButton", {
+			Name = "Btn_" .. i,
+			Position = UDim2.new((i - 1) / n, leftOff, 0, 2),
+			Size = UDim2.new(1 / n, -(leftOff + rightOff), 0, 28),
+			BackgroundColor3 = style.mesh and C.pureWhite or style.baseBg,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			ZIndex = 3,
+		}, bar)
+		Util.corner(btn, 99)
+
+		local bStroke = Util.stroke(btn, C.pureWhite, 1.1, style.strokeTrans or 0.1)
+		create("UIGradient", { Rotation = style.strokeRot or 0, Color = makeColorSeq(style.strokeGrad) }, bStroke)
+		if style.mesh then
+			create("UIGradient", { Rotation = style.meshRot or 12, Color = makeColorSeq(style.mesh) }, btn)
+		end
+		local bScale = create("UIScale", { Scale = 1 }, btn)
+
+		local lbl = label({
+			Size = UDim2.fromScale(1, 1),
+			Text = tostring(def.Text or def.Name or ("Action " .. i)),
+			TextSize = 11,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = style.text or C.pureWhite,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+		}, btn)
+
+		local function fire()
+			Util.playSound("click")
+			Util.ripple(btn, style.ripple or C.pureWhite, 0.72, 0.30)
+			safeCall(def.Callback)
+		end
+		btn.MouseEnter:Connect(function()
+			Util.playSound("hover")
+			tween(bScale, T.Fast, { Scale = 1.02 })
+			tween(bStroke, T.Fast, { Transparency = 0 })
+		end)
+		btn.MouseLeave:Connect(function()
+			tween(bScale, T.Fast, { Scale = 1 })
+			tween(bStroke, T.Fast, { Transparency = style.strokeTrans or 0.1 })
+		end)
+		btn.MouseButton1Down:Connect(function()
+			tween(bScale, T.Press, { Scale = 0.94 })
+		end)
+		btn.MouseButton1Up:Connect(function()
+			tween(bScale, T.Spring or T.Fast, { Scale = 1 })
+		end)
+		btn.MouseButton1Click:Connect(fire)
+
+		table.insert(btnApis, {
+			Instance = btn,
+			Fire = fire,
+			SetText = function(_, txt) lbl.Text = tostring(txt or "") end,
+		})
+	end
+
+	local object = { Instance = row, Type = "MultiButton", Buttons = btnApis }
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
 end
 
 return Elements
