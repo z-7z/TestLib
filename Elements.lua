@@ -79,18 +79,18 @@ local function createRow(section, name, description, reserve, cfg)
 	}, section.Body)
 	Util.corner(row, ROW_RADIUS)
 
-	-- Satin vertical obsidian-glass fill (refined smoky elevation melting into deep carbon base)
+	-- Pure OLED black sculpted obsidian-glass fill (zero color cast — pure neutral carbon)
 	create("UIGradient", {
 		Name = "SurfaceGrad",
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#18191F")),
-			ColorSequenceKeypoint.new(0.40, Color3.fromHex("#111216")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0B0C0F")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#111111")),
+			ColorSequenceKeypoint.new(0.42, Color3.fromHex("#0B0B0B")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#070707")),
 		}),
 	}, row)
 
-	-- Soft left atmospheric glass tint behind icon tile (concentric corner — zero leak)
+	-- Subtle monochrome silver overhead glass sheen (pure black onyx depth, concentric corner)
 	local toneWash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 1),
@@ -101,48 +101,46 @@ local function createRow(section, name, description, reserve, cfg)
 	}, row)
 	Util.corner(toneWash, ROW_RADIUS)
 	create("UIGradient", {
-		Rotation = 12,
+		Rotation = 135,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, washCol),
-			ColorSequenceKeypoint.new(0.32, washCol:Lerp(Color3.fromHex("#111216"), 0.62)),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0F1014")),
+			ColorSequenceKeypoint.new(0, C.pureWhite),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#B8B8B8")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#080808")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, hasTone and 0.855 or 0.945),
-			NumberSequenceKeypoint.new(0.18, hasTone and 0.935 or 0.975),
-			NumberSequenceKeypoint.new(0.40, 0.99),
+			NumberSequenceKeypoint.new(0, 0.958),
+			NumberSequenceKeypoint.new(0.28, 0.985),
+			NumberSequenceKeypoint.new(0.55, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, toneWash)
 
-	-- Right-side ambient backlight reflection (subtle on vibrant buttons/sliders, dynamic on active toggles)
-	local hasStaticRight = cfg._rightGlowColor ~= nil and cfg._rightGlowDynamic ~= true
-	local rightPeak = cfg._rightGlowPeak or 0.87
+	-- Right-side whisper monochrome catch-light (only softly wakes up when a Toggle is ON)
 	local rightWash = create("Frame", {
 		Name = "RightWash",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = C.pureWhite,
-		BackgroundTransparency = hasStaticRight and 0 or 1,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 0,
 	}, row)
 	Util.corner(rightWash, ROW_RADIUS)
 	local rightWashGrad = create("UIGradient", {
-		Rotation = 172,
+		Rotation = 174,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, rightCol),
-			ColorSequenceKeypoint.new(0.30, rightCol:Lerp(Color3.fromHex("#111216"), 0.56)),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0F1014")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#E6E6E6")),
+			ColorSequenceKeypoint.new(0.32, Color3.fromHex("#4A4A4A")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#090909")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, rightPeak),
-			NumberSequenceKeypoint.new(0.18, math.min(0.97, rightPeak + 0.09)),
-			NumberSequenceKeypoint.new(0.40, 0.992),
+			NumberSequenceKeypoint.new(0, 0.935),
+			NumberSequenceKeypoint.new(0.20, 0.975),
+			NumberSequenceKeypoint.new(0.40, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, rightWash)
 
-	-- Top hover luminance veil (fades cleanly without mutating row's #FFFFFF UIGradient base!)
+	-- Top hover luminance veil (pure neutral glass lift without mutating #FFFFFF row base)
 	local hoverVeil = create("Frame", {
 		Name = "HoverVeil",
 		Size = UDim2.fromScale(1, 1),
@@ -156,17 +154,17 @@ local function createRow(section, name, description, reserve, cfg)
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, C.pureWhite),
-			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#CFD4E6")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#15161B")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#CCCCCC")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0D0D")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.915),
-			NumberSequenceKeypoint.new(0.5, 0.965),
-			NumberSequenceKeypoint.new(1, 0.99),
+			NumberSequenceKeypoint.new(0, 0.935),
+			NumberSequenceKeypoint.new(0.5, 0.975),
+			NumberSequenceKeypoint.new(1, 0.992),
 		}),
 	}, hoverVeil)
 
-	-- Whisper 1px inset top specular glass lip (strictly inside rounded corners)
+	-- Crisp 1px inset top specular glass lip (strictly inside rounded corners, pure silver-white)
 	local topRim = create("Frame", {
 		Name = "TopRim",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -178,43 +176,37 @@ local function createRow(section, name, description, reserve, cfg)
 		ZIndex = 4,
 	}, row)
 	create("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, hasTone and fg:Lerp(C.pureWhite, 0.55) or C.pureWhite),
-			ColorSequenceKeypoint.new(0.32, C.pureWhite),
-			ColorSequenceKeypoint.new(0.75, C.pureWhite),
-			ColorSequenceKeypoint.new(1, hasStaticRight and rightCol:Lerp(C.pureWhite, 0.55) or C.pureWhite),
-		}),
+		Color = ColorSequence.new(C.pureWhite),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.16, 0.64),
-			NumberSequenceKeypoint.new(0.50, 0.58),
-			NumberSequenceKeypoint.new(0.84, 0.66),
+			NumberSequenceKeypoint.new(0.18, 0.78),
+			NumberSequenceKeypoint.new(0.50, 0.70),
+			NumberSequenceKeypoint.new(0.82, 0.78),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, topRim)
 
-	-- Sculpted directional gradient hairline bevel border (replaces flat uniform grey box outline)
-	local idleStrokeTrans = 0.28
-	local leftBevel = hasTone and Color3.fromHex("#464854"):Lerp(fg, 0.34) or Color3.fromHex("#42444F")
-	local rightBevel = hasStaticRight and Color3.fromHex("#2F313B"):Lerp(rightCol, 0.30) or Color3.fromHex("#292B34")
+	-- Pure neutral sculpted bevel border (bright top-left specular edge fading to deep black-grey)
+	local idleStrokeTrans = 0.14
+	local leftBevel = Color3.fromHex("#363636")
 	local rowStroke = Util.stroke(row, C.pureWhite, 1, idleStrokeTrans)
 	local rowStrokeGrad = create("UIGradient", {
-		Rotation = 14,
+		Rotation = 16,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, leftBevel),
-			ColorSequenceKeypoint.new(0.26, Color3.fromHex("#2E303A")),
-			ColorSequenceKeypoint.new(0.68, Color3.fromHex("#1C1D24")),
-			ColorSequenceKeypoint.new(1, rightBevel),
+			ColorSequenceKeypoint.new(0.28, Color3.fromHex("#252525")),
+			ColorSequenceKeypoint.new(0.68, Color3.fromHex("#161616")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#242424")),
 		}),
 	}, rowStroke)
 
-	-- Subtle animated left focus rail on hover
+	-- Subtle animated left focus rail on hover (clean monochrome silver)
 	local hoverRail = create("Frame", {
 		Name = "HoverRail",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, 0),
 		Size = UDim2.fromOffset(2, 4),
-		BackgroundColor3 = hasTone and fg or C.pureWhite,
+		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 4,
@@ -243,25 +235,24 @@ local function createRow(section, name, description, reserve, cfg)
 			ZIndex = 2,
 		}, row)
 		Util.corner(iconBox, 9)
-		local tileTop = hasTone and bg:Lerp(fg, 0.24) or Color3.fromHex("#282A33")
-		local tileBot = hasTone and bg:Lerp(Color3.fromHex("#0A0B0E"), 0.45) or Color3.fromHex("#16171D")
+		-- Pure black onyx glass icon tile (only the crisp icon glyph carries subtle tone color)
 		create("UIGradient", {
 			Rotation = 135,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, tileTop),
-				ColorSequenceKeypoint.new(1, tileBot),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#1A1A1A")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0D0D")),
 			}),
 		}, iconBox)
-		iconStroke = Util.stroke(iconBox, C.pureWhite, 1, hasTone and 0.44 or 0.58)
+		iconStroke = Util.stroke(iconBox, C.pureWhite, 1, 0.28)
 		create("UIGradient", {
 			Rotation = 135,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, hasTone and fg:Lerp(C.pureWhite, 0.35) or Color3.fromHex("#707384")),
-				ColorSequenceKeypoint.new(0.55, hasTone and br:Lerp(Color3.fromHex("#252630"), 0.55) or Color3.fromHex("#343640")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#1B1C22")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#3B3B3B")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#242424")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#161616")),
 			}),
 		}, iconStroke)
-		iconObj = Icons.create(iconBox, cfg.Icon, 14, fg, UDim2.fromScale(0.5, 0.5), 3)
+		iconObj = Icons.create(iconBox, cfg.Icon, 14, hasTone and fg:Lerp(C.pureWhite, 0.25) or Color3.fromHex("#E0E0E0"), UDim2.fromScale(0.5, 0.5), 3)
 	end
 
 	local info = create("Frame", {
@@ -281,7 +272,7 @@ local function createRow(section, name, description, reserve, cfg)
 		Text = name,
 		TextSize = 12,
 		Font = Enum.Font.GothamMedium,
-		TextColor3 = Color3.fromHex("#F5F6FA"),
+		TextColor3 = Color3.fromHex("#F5F5F5"),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, info)
 
@@ -295,7 +286,7 @@ local function createRow(section, name, description, reserve, cfg)
 			Text = description,
 			TextSize = 10,
 			Font = Enum.Font.Gotham,
-			TextColor3 = Color3.fromHex("#8B8E9B"),
+			TextColor3 = Color3.fromHex("#7D7D7D"),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		}, info)
@@ -319,27 +310,21 @@ local function createRow(section, name, description, reserve, cfg)
 		isActive = false,
 	}
 
-	function meta.setActiveGlow(active, activeColor, animate)
+	function meta.setActiveGlow(active, _, animate)
 		meta.isActive = active == true
-		local col = activeColor or rightCol
 		if active then
-			rightWashGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, col),
-				ColorSequenceKeypoint.new(0.36, col:Lerp(Color3.fromHex("#141519"), 0.52)),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#121317")),
-			})
 			rowStrokeGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, leftBevel),
-				ColorSequenceKeypoint.new(0.32, Color3.fromHex("#363844")),
-				ColorSequenceKeypoint.new(0.68, Color3.fromHex("#282932"):Lerp(col, 0.22)),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#464854"):Lerp(col, 0.56)),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#3D3D3D")),
+				ColorSequenceKeypoint.new(0.32, Color3.fromHex("#282828")),
+				ColorSequenceKeypoint.new(0.68, Color3.fromHex("#202020")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#464646")),
 			})
 		else
 			rowStrokeGrad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, leftBevel),
-				ColorSequenceKeypoint.new(0.28, Color3.fromHex("#353742")),
-				ColorSequenceKeypoint.new(0.66, Color3.fromHex("#212229")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#2F313B")),
+				ColorSequenceKeypoint.new(0.28, Color3.fromHex("#252525")),
+				ColorSequenceKeypoint.new(0.68, Color3.fromHex("#161616")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#242424")),
 			})
 		end
 		local tInfo = animate and T.Fast or nil
@@ -377,7 +362,7 @@ local function hoverRow(section, row, extra, meta)
 		end
 		if iconStroke then
 			tween(iconStroke, T.Fast, {
-				Transparency = hovered and (hasTone and 0.16 or 0.28) or (hasTone and 0.44 or 0.58),
+				Transparency = hovered and 0.06 or 0.28,
 			})
 		end
 		if extra then
@@ -1662,12 +1647,12 @@ function Elements.Dropdown(section, cfg)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 12),
 		Size = UDim2.fromOffset(184, 30),
-		BackgroundColor3 = Color3.fromHex("#0C0D12"),
+		BackgroundColor3 = Color3.fromHex("#070707"),
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
 	Util.corner(selectPill, 9)
-	local pillStroke = Util.stroke(selectPill, Color3.fromHex("#30323D"), 1, 0.12)
+	local pillStroke = Util.stroke(selectPill, Color3.fromHex("#262626"), 1, 0)
 
 	local valueLabel = label({
 		Name = "Value",
@@ -1752,7 +1737,7 @@ function Elements.Dropdown(section, cfg)
 		self.Opened = false
 		list.Visible = false
 		tween(arrow.holder, T.Spring or T.Slow, { Rotation = 0 })
-		tween(pillStroke, T.Fast, { Color = Color3.fromHex("#30323D"), Transparency = 0.12 })
+		tween(pillStroke, T.Fast, { Color = Color3.fromHex("#262626"), Transparency = 0 })
 		for _, item in items do
 			item.button.BackgroundTransparency = 1
 		end
@@ -1862,7 +1847,7 @@ function Elements.Dropdown(section, cfg)
 	refreshText()
 	hoverRow(section, row, function(hovered)
 		if not object.Opened then
-			tween(pillStroke, T.Fast, { Color = hovered and Color3.fromHex("#474A5A") or Color3.fromHex("#30323D") })
+			tween(pillStroke, T.Fast, { Color = hovered and Color3.fromHex("#3D3D3D") or Color3.fromHex("#262626") })
 		end
 	end, rowMeta)
 
@@ -1888,7 +1873,7 @@ function Elements.Input(section, cfg)
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
 		Size = UDim2.fromOffset(184, 30),
-		BackgroundColor3 = Color3.fromHex("#0C0D12"),
+		BackgroundColor3 = Color3.fromHex("#070707"),
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		Text = cfg.Default and tostring(cfg.Default) or "",
@@ -1903,7 +1888,7 @@ function Elements.Input(section, cfg)
 	}, row)
 	Util.corner(box, 9)
 	Util.padding(box, 0, 10, 0, 10)
-	local stroke = Util.stroke(box, Color3.fromHex("#30323D"), 1, 0.12)
+	local stroke = Util.stroke(box, Color3.fromHex("#262626"), 1, 0)
 
 	local object = { Instance = row, Type = "Input", Callback = cfg.Callback, Value = box.Text }
 
@@ -1917,13 +1902,13 @@ function Elements.Input(section, cfg)
 	end
 
 	box.Focused:Connect(function()
-		tween(stroke, T.Fast, { Color = C.accentLight, Transparency = 0 })
-		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#12131B") })
+		tween(stroke, T.Fast, { Color = Color3.fromHex("#4A4A4A"), Transparency = 0 })
+		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#0C0C0C") })
 	end)
 
 	box.FocusLost:Connect(function(enterPressed)
-		tween(stroke, T.Fast, { Color = Color3.fromHex("#30323D"), Transparency = 0.12 })
-		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#0C0D12") })
+		tween(stroke, T.Fast, { Color = Color3.fromHex("#262626"), Transparency = 0 })
+		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#070707") })
 		object.Value = box.Text
 		safeCall(object.Callback, box.Text, enterPressed)
 	end)
@@ -1954,14 +1939,14 @@ function Elements.Keybind(section, cfg)
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
 		Size = UDim2.fromOffset(50, 28),
-		BackgroundColor3 = Color3.fromHex("#0C0D12"),
+		BackgroundColor3 = Color3.fromHex("#070707"),
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
 	Util.corner(button, 8)
-	local stroke = Util.stroke(button, Color3.fromHex("#343745"), 1, 0.1)
+	local stroke = Util.stroke(button, Color3.fromHex("#2B2B2B"), 1, 0)
 
 	local text = label({
 		Size = UDim2.fromScale(1, 1),
@@ -2068,9 +2053,9 @@ function Elements.Paragraph(section, cfg)
 	create("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#18191F")),
-			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#111216")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0B0C0F")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#111111")),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#0B0B0B")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#070707")),
 		}),
 	}, row)
 	local pWash = create("Frame", {
@@ -2083,27 +2068,27 @@ function Elements.Paragraph(section, cfg)
 	}, row)
 	Util.corner(pWash, 13)
 	create("UIGradient", {
-		Rotation = 12,
+		Rotation = 135,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, washCol),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0F1014")),
+			ColorSequenceKeypoint.new(0, C.pureWhite),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#080808")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, cfg.Tone and 0.855 or 0.945),
-			NumberSequenceKeypoint.new(0.26, 0.955),
+			NumberSequenceKeypoint.new(0, 0.96),
+			NumberSequenceKeypoint.new(0.32, 0.988),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, pWash)
-	local pStroke = Util.stroke(row, C.pureWhite, 1, 0.28)
+	local pStroke = Util.stroke(row, C.pureWhite, 1, 0.14)
 	create("UIGradient", {
-		Rotation = 14,
+		Rotation = 16,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, cfg.Tone and Color3.fromHex("#4E515E"):Lerp(fg, 0.42) or Color3.fromHex("#4B4D59")),
-			ColorSequenceKeypoint.new(0.35, Color3.fromHex("#333540")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#22232B")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#363636")),
+			ColorSequenceKeypoint.new(0.35, Color3.fromHex("#232323")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#161616")),
 		}),
 	}, pStroke)
-	Util.topHighlight(row, 0.62, 4)
+	Util.topHighlight(row, 0.72, 4)
 
 	-- Crisp left accent bar inside callout
 	local rail = create("Frame", {
@@ -2247,7 +2232,7 @@ function Elements.Divider(section, text)
 			BorderSizePixel = 0,
 		}, frame)
 		create("UIGradient", {
-			Color = ColorSequence.new(Color3.fromHex("#2E303C")),
+			Color = ColorSequence.new(Color3.fromHex("#242424")),
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.15),
 				NumberSequenceKeypoint.new(0.72, 0.42),
@@ -2265,7 +2250,7 @@ function Elements.Divider(section, text)
 		BorderSizePixel = 0,
 	}, frame)
 	create("UIGradient", {
-		Color = ColorSequence.new(Color3.fromHex("#2E303C")),
+		Color = ColorSequence.new(Color3.fromHex("#242424")),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.14, 0.25),

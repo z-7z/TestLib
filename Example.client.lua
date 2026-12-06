@@ -492,7 +492,7 @@ local function buildInfoRows()
 		{ Title = "Global Runs", Values = { formatNumber(globalRuns), "+" .. formatNumber(todayRuns) .. " today" }, Status = "Public", Category = "Server", StatusTone = "violet" },
 
 		-- Updates tab
-		{ Title = SCRIPT_META.Version, Values = { "Obsidian-glass card surfaces", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
+		{ Title = SCRIPT_META.Version, Values = { "Pure black obsidian cards", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
 		{ Title = "v3.6.0", Values = { "Single Dashboard + Features", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
 		{ Title = "v3.5.1", Values = { "Pure concentric Toggle/Slider", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
 		{ Title = "v3.5.0", Values = { "Compact toasts + SFX engine", "Archive" }, Status = "Stable", Category = "Updates", StatusTone = "green" },
