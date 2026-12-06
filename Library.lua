@@ -26,7 +26,7 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.0.0"
+Library.Version = "3.1.0"
 
 local Window = {}
 Window.__index = Window
@@ -357,7 +357,7 @@ function Window.new(config)
 		Name = "UnreadDot",
 		Position = UDim2.new(1, -11, 0, 7),
 		Size = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = C.blue,
+		BackgroundColor3 = C.accent,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 14,
@@ -438,7 +438,7 @@ function Window.new(config)
 	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
 
 	searchBox.Focused:Connect(function()
-		tween(searchStroke, T.Fast, { Color = C.blue })
+		tween(searchStroke, T.Fast, { Color = C.accent })
 		if searchBox.Text ~= "" then
 			self:_showSearchResults(searchBox.Text)
 		end
@@ -616,7 +616,7 @@ function Window:_buildPopovers(container, displayName, userName)
 		Text = "Clear",
 		TextSize = 11,
 		Font = F.Medium,
-		TextColor3 = C.blue,
+		TextColor3 = C.accentLight,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 53,
 	}, nPop)
@@ -880,7 +880,7 @@ function Window:_showSearchResults(query)
 				ZIndex = 54,
 			}, self._searchList)
 			corner(row, 9)
-			Icons.create(row, h.icon or "dot", 14, C.blue, UDim2.new(0, 16, 0.5, 0), 55)
+			Icons.create(row, h.icon or "dot", 14, C.accentLight, UDim2.new(0, 16, 0.5, 0), 55)
 			label({
 				Position = UDim2.fromOffset(32, 6),
 				Size = UDim2.new(1, -40, 0, 14),
@@ -1074,7 +1074,7 @@ function Window:Notify(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
 	self.notifyCounter += 1
 	local duration = cfg.Duration or 4
-	local tone = C.blue
+	local tone = C.accent
 	if cfg.Type == "error" then
 		tone = C.red
 	elseif cfg.Type == "success" then
@@ -1530,6 +1530,42 @@ function Tab:Destroy()
 end
 
 -- General-purpose modern dashboard widgets on Tab
+function Tab:AddBentoRow(cfg)
+	return Widgets.BentoRow(self, cfg)
+end
+
+function Tab:AddHeroMetricCard(cfg)
+	return Widgets.HeroMetricCard(self, cfg)
+end
+
+function Tab:AddTabbedTable(cfg)
+	return Widgets.TabbedTable(self, cfg)
+end
+
+function Tab:AddCashflowCard(cfg)
+	return Widgets.CashflowCard(self, cfg)
+end
+
+function Tab:AddAreaChartCard(cfg)
+	return Widgets.AreaChartCard(self, cfg)
+end
+
+function Tab:AddSegmentedDonutCard(cfg)
+	return Widgets.SegmentedDonutCard(self, cfg)
+end
+
+function Tab:AddSpotlightCard(cfg)
+	return Widgets.SpotlightCard(self, cfg)
+end
+
+function Tab:AddTileDeckCard(cfg)
+	return Widgets.TileDeckCard(self, cfg)
+end
+
+function Tab:AddBannerCard(cfg)
+	return Widgets.BannerCard(self, cfg)
+end
+
 function Tab:AddStatRow(cards, height)
 	return Widgets.StatRow(self, cards, height)
 end
@@ -1563,9 +1599,18 @@ function Tab:AddSection(cfg)
 		LayoutOrder = self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-	}, R.Card)
-	padding(card, 12, 12, 12, 12)
-	Util.list(card, 4)
+		ClipsDescendants = true,
+	}, R.Card, C.border, cfg.Glow)
+
+	-- Keep content in its own ZIndex=2 AutomaticSize container so AmbientGlow stays flush edge-to-edge
+	local inner = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, card)
+	Util.list(inner, 0)
 
 	local section = setmetatable({
 		Window = self.Window,
@@ -1577,27 +1622,132 @@ function Tab:AddSection(cfg)
 	}, Section)
 
 	if cfg.Title then
+		local subText = cfg.Subtitle or cfg.Description
+		local hasSub = subText ~= nil and subText ~= ""
+		local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
+		local hdrH = hasSub and 54 or 46
+
+		local hdr = create("Frame", {
+			Name = "Header",
+			LayoutOrder = 0,
+			Size = UDim2.new(1, 0, 0, hdrH),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+		}, inner)
+		padding(hdr, 0, 18, 0, 18)
+
+		local textX = 0
+		if hasIcon then
+			local iconBox = create("Frame", {
+				Name = "IconTile",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+				Size = UDim2.fromOffset(26, 26),
+				BackgroundColor3 = C.cardGlass,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, hdr)
+			corner(iconBox, 7)
+			stroke(iconBox, C.borderFocus, 1, 0.45)
+			Icons.create(iconBox, cfg.Icon, 12, C.accentLight, UDim2.fromScale(0.5, 0.5), 5)
+			textX = 36
+		end
+
+		local badgeReserve = cfg.Badge and 98 or 0
 		local title = label({
 			Name = "Title",
-			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, 26),
+			Position = UDim2.new(0, textX, 0, hasSub and 10 or 0),
+			Size = UDim2.new(1, -(textX + badgeReserve), hasSub and 0 or 1, hasSub and 18 or 0),
 			Text = cfg.Title,
 			TextSize = 13,
 			Font = F.Bold,
 			TextColor3 = C.text,
-		}, card)
-		padding(title, 0, 0, 0, 8)
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 4,
+		}, hdr)
 		section.TitleLabel = title
+
+		if hasSub then
+			label({
+				Name = "Subtitle",
+				Position = UDim2.new(0, textX, 0, 29),
+				Size = UDim2.new(1, -(textX + badgeReserve), 0, 14),
+				Text = tostring(subText),
+				TextSize = 10,
+				Font = F.Regular,
+				TextColor3 = C.secondary,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 4,
+			}, hdr)
+		end
+
+		if cfg.Badge and cfg.Badge ~= "" then
+			local toneFg = C.accentLight
+			local toneBg = C.accentPillBg
+			if cfg.BadgeTone == "green" or cfg.BadgeTone == "success" then
+				toneFg, toneBg = C.green, C.greenPillBg
+			elseif cfg.BadgeTone == "yellow" or cfg.BadgeTone == "warning" then
+				toneFg, toneBg = C.yellow, C.yellowPillBg
+			elseif cfg.BadgeTone == "red" or cfg.BadgeTone == "error" then
+				toneFg, toneBg = C.red, C.redPillBg
+			elseif cfg.BadgeTone == "blue" then
+				toneFg, toneBg = C.blue, C.bluePillBg
+			end
+			local bStr = tostring(cfg.Badge)
+			local bw = math.clamp(#bStr * 6.4 + 28, 56, 94)
+			local pill = create("Frame", {
+				Name = "Badge",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, 0.5),
+				Size = UDim2.fromOffset(bw, 22),
+				BackgroundColor3 = toneBg,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, hdr)
+			corner(pill, 7)
+			stroke(pill, toneFg, 1, 0.72)
+			local dot = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 8, 0.5, 0),
+				Size = UDim2.fromOffset(4, 4),
+				BackgroundColor3 = toneFg,
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			}, pill)
+			corner(dot, R.Pill)
+			label({
+				Position = UDim2.fromOffset(16, 0),
+				Size = UDim2.new(1, -20, 1, 0),
+				Text = bStr,
+				TextSize = 9,
+				Font = F.Medium,
+				TextColor3 = toneFg,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 5,
+			}, pill)
+		end
+
+		create("Frame", {
+			Name = "HeaderDivider",
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = C.borderSubtle,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, inner)
+
 		self.Window:_registerSearch("Section", cfg.Title, self.Name, self)
 	end
 
 	section.Body = create("Frame", {
 		Name = "Body",
-		LayoutOrder = 1,
+		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
-	}, card)
+		ZIndex = 3,
+	}, inner)
+	padding(section.Body, 10, 10, 12, 10)
 	Util.list(section.Body, 2)
 
 	self.maid:Give(section)

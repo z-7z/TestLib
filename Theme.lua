@@ -1,33 +1,48 @@
 local Theme = {}
 
 Theme.Colors = {
-	-- Modern Lunor dark desktop palette
-	mainBackground = Color3.fromHex("#080808"),
-	window = Color3.fromHex("#0B0B0B"),
-	background = Color3.fromHex("#0B0B0B"),
-	sidebar = Color3.fromHex("#101010"),
-	sidebarSecondary = Color3.fromHex("#0E0E0E"),
-	panel = Color3.fromHex("#0B0B0B"),
-	card = Color3.fromHex("#151515"),
-	cardSecondary = Color3.fromHex("#191919"),
-	cardHover = Color3.fromHex("#1E1E1E"),
-	selected = Color3.fromHex("#282828"),
-	hover = Color3.fromHex("#1A1A1A"),
-	navActive = Color3.fromHex("#4C4C4C"),
-	navActiveBorder = Color3.fromHex("#646464"),
-	navInactive = Color3.fromHex("#161616"),
-	border = Color3.fromHex("#242424"),
-	borderSubtle = Color3.fromHex("#1D1D1D"),
-	borderFocus = Color3.fromHex("#3A3A3A"),
+	-- Modern dark obsidian + glass card palette
+	mainBackground = Color3.fromHex("#050507"),
+	window = Color3.fromHex("#09090C"),
+	background = Color3.fromHex("#09090C"),
+	sidebar = Color3.fromHex("#0E0E12"),
+	sidebarSecondary = Color3.fromHex("#0B0B0F"),
+	panel = Color3.fromHex("#09090C"),
+	card = Color3.fromHex("#101015"),
+	cardSecondary = Color3.fromHex("#16161D"),
+	cardHover = Color3.fromHex("#1D1D26"),
+	cardGlass = Color3.fromHex("#252530"),
+	selected = Color3.fromHex("#262630"),
+	hover = Color3.fromHex("#181820"),
+	navActive = Color3.fromHex("#2A2A36"),
+	navActiveBorder = Color3.fromHex("#464658"),
+	navInactive = Color3.fromHex("#15151C"),
+	border = Color3.fromHex("#21212B"),
+	borderSubtle = Color3.fromHex("#191922"),
+	borderFocus = Color3.fromHex("#3C3C4E"),
 
 	-- Typography
-	text = Color3.fromHex("#F2F2F2"),
-	textSoft = Color3.fromHex("#C8C8C8"),
-	secondary = Color3.fromHex("#858585"),
-	muted = Color3.fromHex("#555555"),
+	text = Color3.fromHex("#F5F5F7"),
+	textSoft = Color3.fromHex("#CFCFD8"),
+	secondary = Color3.fromHex("#8C8C9A"),
+	muted = Color3.fromHex("#585866"),
 
-	-- Accents & semantic tones
-	accent = Color3.fromHex("#3478F6"),
+	-- Signature Electric Violet & Aurora Glow accents
+	accent = Color3.fromHex("#8B5CF6"),
+	accentBright = Color3.fromHex("#A855F7"),
+	accentLight = Color3.fromHex("#C084FC"),
+	accentDeep = Color3.fromHex("#5B21B6"),
+	accentTrack = Color3.fromHex("#1F1636"),
+	accentPillBg = Color3.fromHex("#23153C"),
+	violet = Color3.fromHex("#8B5CF6"),
+	violetPillBg = Color3.fromHex("#23153C"),
+	magenta = Color3.fromHex("#D85AD1"),
+	pink = Color3.fromHex("#EC5CD8"),
+	pinkPillBg = Color3.fromHex("#311530"),
+	peach = Color3.fromHex("#F7B6A2"),
+	blush = Color3.fromHex("#FFE1D4"),
+
+	-- Semantic tones (backwards compatible)
 	blue = Color3.fromHex("#3478F6"),
 	blueTrack = Color3.fromHex("#1B2840"),
 	bluePillBg = Color3.fromHex("#13233E"),
@@ -37,15 +52,15 @@ Theme.Colors = {
 	red = Color3.fromHex("#F16D79"),
 	redPillBg = Color3.fromHex("#2E1519"),
 	yellow = Color3.fromHex("#EBCB48"),
-	yellowPillBg = Color3.fromHex("#2C2612"),
+	yellowPillBg = Color3.fromHex("#2A2411"),
 	amber = Color3.fromHex("#E59B3E"),
 
 	-- Legacy semantic aliases (used by Elements & Notify)
 	danger = Color3.fromHex("#F16D79"),
 	success = Color3.fromHex("#35D878"),
-	white = Color3.fromHex("#F2F2F2"),
+	white = Color3.fromHex("#F5F5F7"),
 	pureWhite = Color3.fromHex("#FFFFFF"),
-	black = Color3.fromHex("#0A0A0A"),
+	black = Color3.fromHex("#09090C"),
 }
 
 Theme.Fonts = {
@@ -58,10 +73,11 @@ Theme.Fonts = {
 Theme.Radius = {
 	Window = 22,
 	Sidebar = 30,
-	Card = 18,
-	SubCard = 12,
+	HeroCard = 22,
+	Card = 20,
+	SubCard = 13,
 	Row = 10,
-	Control = 8,
+	Control = 9,
 	Pill = 999,
 }
 

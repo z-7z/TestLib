@@ -109,7 +109,152 @@ function Util.label(props, parent)
 	return Util.create("TextLabel", base, parent)
 end
 
-function Util.card(parent, props, radius, borderColor)
+-- Adds pure-Instance UIGradient ambient corner glow inside a ClipsDescendants card.
+-- Presets: "aurora" (warm peach -> magenta -> electric violet), "violet", "subtle", "emerald", "blue".
+function Util.ambientGlow(card, preset)
+	if not preset or preset == false then
+		return nil
+	end
+	card.ClipsDescendants = true
+
+	local holder = Util.create("Frame", {
+		Name = "AmbientGlow",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+	}, card)
+
+	local function addLayer(props, colors, trans, rotation, radius)
+		local f = Util.create("Frame", {
+			Name = props.Name or "GlowLayer",
+			AnchorPoint = props.AnchorPoint or Vector2.zero,
+			Position = props.Position or UDim2.new(),
+			Size = props.Size or UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.pureWhite,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			ZIndex = 0,
+		}, holder)
+		if radius then
+			Util.corner(f, radius)
+		end
+		Util.create("UIGradient", {
+			Rotation = rotation or 135,
+			Color = ColorSequence.new(colors),
+			Transparency = NumberSequence.new(trans),
+		}, f)
+		return f
+	end
+
+	if preset == "aurora" then
+		-- Pure full-card seamless multi-angle linear washes (zero hard circle edges!)
+		-- 1. Wide warm-peach -> rose-magenta -> electric-violet diagonal bloom from top-right
+		addLayer({ Name = "DiagonalAurora" }, {
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFE8DC")),
+			ColorSequenceKeypoint.new(0.14, C.peach),
+			ColorSequenceKeypoint.new(0.30, C.pink),
+			ColorSequenceKeypoint.new(0.48, C.accent),
+			ColorSequenceKeypoint.new(0.72, Color3.fromHex("#1A0C2E")),
+			ColorSequenceKeypoint.new(1, C.card),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.16),
+			NumberSequenceKeypoint.new(0.14, 0.32),
+			NumberSequenceKeypoint.new(0.30, 0.62),
+			NumberSequenceKeypoint.new(0.46, 0.88),
+			NumberSequenceKeypoint.new(0.62, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 135)
+
+		-- 2. Right-edge vivid magenta-violet vertical-skew glow (keeps left side deep obsidian)
+		addLayer({ Name = "RightMagentaSweep" }, {
+			ColorSequenceKeypoint.new(0, C.pink),
+			ColorSequenceKeypoint.new(0.26, C.accentBright),
+			ColorSequenceKeypoint.new(0.55, C.accentDeep),
+			ColorSequenceKeypoint.new(1, C.card),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.24),
+			NumberSequenceKeypoint.new(0.16, 0.56),
+			NumberSequenceKeypoint.new(0.36, 0.90),
+			NumberSequenceKeypoint.new(0.50, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 172)
+
+		-- 3. Top-right warm peach/blush specular highlight
+		addLayer({ Name = "TopRightWarmth" }, {
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFF1E8")),
+			ColorSequenceKeypoint.new(0.24, C.peach),
+			ColorSequenceKeypoint.new(0.55, C.magenta),
+			ColorSequenceKeypoint.new(1, C.card),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.18),
+			NumberSequenceKeypoint.new(0.16, 0.54),
+			NumberSequenceKeypoint.new(0.34, 0.92),
+			NumberSequenceKeypoint.new(0.46, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 118)
+
+		-- 4. Soft dark bottom vignette so axis labels & bottom edge stay crisp obsidian
+		addLayer({ Name = "BottomVignette" }, {
+			ColorSequenceKeypoint.new(0, C.card),
+			ColorSequenceKeypoint.new(1, C.card),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.08),
+			NumberSequenceKeypoint.new(0.20, 0.55),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}, -90)
+	elseif preset == "violet" then
+		addLayer({ Name = "VioletWash" }, {
+			ColorSequenceKeypoint.new(0, C.accentLight),
+			ColorSequenceKeypoint.new(0.45, C.accent),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#180C2E")),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.32, 0.82),
+			NumberSequenceKeypoint.new(0.65, 0.96),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 135)
+	elseif preset == "emerald" then
+		addLayer({ Name = "EmeraldWash" }, {
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#7CF0A8")),
+			ColorSequenceKeypoint.new(0.45, C.green),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#092316")),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.62),
+			NumberSequenceKeypoint.new(0.36, 0.86),
+			NumberSequenceKeypoint.new(0.68, 0.97),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 135)
+	elseif preset == "blue" then
+		addLayer({ Name = "BlueWash" }, {
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#93C5FD")),
+			ColorSequenceKeypoint.new(0.45, C.blue),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#0B1B36")),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.62),
+			NumberSequenceKeypoint.new(0.36, 0.86),
+			NumberSequenceKeypoint.new(0.68, 0.97),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 135)
+	else
+		-- Subtle dark glass top-right sheen
+		addLayer({ Name = "SubtleSheen" }, {
+			ColorSequenceKeypoint.new(0, C.accentLight),
+			ColorSequenceKeypoint.new(0.4, C.accent),
+			ColorSequenceKeypoint.new(1, C.card),
+		}, {
+			NumberSequenceKeypoint.new(0, 0.86),
+			NumberSequenceKeypoint.new(0.30, 0.95),
+			NumberSequenceKeypoint.new(0.60, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}, 135)
+	end
+
+	return holder
+end
+
+function Util.card(parent, props, radius, borderColor, glowPreset)
 	local base = {
 		BackgroundColor3 = C.card,
 		BorderSizePixel = 0,
@@ -122,6 +267,9 @@ function Util.card(parent, props, radius, borderColor)
 	local frame = Util.create("Frame", base, parent)
 	Util.corner(frame, radius or Theme.Radius.Card)
 	Util.stroke(frame, borderColor or C.border, 1, 0)
+	if glowPreset then
+		Util.ambientGlow(frame, glowPreset)
+	end
 	return frame
 end
 

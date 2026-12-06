@@ -275,13 +275,13 @@ local Window = Library:CreateWindow({
 })
 
 -- ============================================================================
--- 1. Dashboard Nav (Default) — Modern dark KPI, Charts, QuickActions, Table & Strip
+-- 1. Dashboard Nav (Default) — Aurora Hero Card, Tabbed Table, Cashflow, Area, Donut & Banner
 -- ============================================================================
 local Dashboard = Window:AddNav({
 	Id = "dashboard",
 	Icon = "grid",
 	Title = "Dashboard",
-	Subtitle = "Overview & workspaces",
+	Subtitle = "Modern bento cards",
 	Default = true,
 })
 
@@ -290,33 +290,394 @@ local Overview = MainGroup:AddTab({
 	Id = "overview",
 	Name = "Overview",
 	Icon = "home",
-	Count = 4,
+	Count = 6,
 	Pinned = true,
 	HideHeader = true,
 	HideBreadcrumb = true,
 	Default = true,
 })
 
-local stats = Overview:AddStatRow({
-	{
-		Title = "Active Players",
-		Icon = "users",
-		Value = "1,284",
-		Subtitle = "+14.2% vs yesterday",
-		Chart = "blue",
-		Ratio = 0.74,
+-- Row 1: Aurora Hero Metric Card (left) + Tabbed Filterable Data Table (right)
+Overview:AddBentoRow({
+	Height = 294,
+	Gap = 12,
+	Columns = {
+		{
+			Weight = 0.44,
+			Build = function(slot)
+				return slot:AddHeroMetricCard({
+					Glow = "aurora",
+					Monogram = "S",
+					Caption = "Sales Expert",
+					Title = "Total Sales",
+					Prefix = "$",
+					Labels = { "SAT", "SUN", "MON", "TUE", "WED", "THU", "FRI" },
+					Ranges = {
+						{
+							Label = "Last Month",
+							Value = "16,765.34",
+							Breakdown = {
+								{ Label = "Gamepasses", Value = "$10,065.23", Delta = "87.2%", Up = true },
+								{ Label = "Dev Products", Value = "$5,721.63", Delta = "21.7%", Up = false },
+								{ Label = "UGC Store", Value = "$1,268.18", Delta = "1.9%", Up = false },
+							},
+							Series = { 16, 30, 22, 27, 32, 22, 18, 15, 29, 34, 46 },
+						},
+						{
+							Label = "This Quarter",
+							Value = "48,920.10",
+							Breakdown = {
+								{ Label = "Gamepasses", Value = "$29,410.00", Delta = "64.5%", Up = true },
+								{ Label = "Dev Products", Value = "$14,190.40", Delta = "12.4%", Up = true },
+								{ Label = "UGC Store", Value = "$5,319.70", Delta = "4.1%", Up = false },
+							},
+							Series = { 22, 26, 35, 31, 40, 38, 44, 49, 46, 54, 62 },
+						},
+						{
+							Label = "Year to Date",
+							Value = "142,380.95",
+							Breakdown = {
+								{ Label = "Gamepasses", Value = "$86,120.50", Delta = "92.8%", Up = true },
+								{ Label = "Dev Products", Value = "$41,080.15", Delta = "31.2%", Up = true },
+								{ Label = "UGC Store", Value = "$15,180.30", Delta = "8.6%", Up = true },
+							},
+							Series = { 12, 18, 24, 29, 27, 36, 42, 48, 52, 59, 68 },
+						},
+					},
+					OnRangeChange = function(sel)
+						Window:Notify({
+							Title = "Period Updated",
+							Content = "Showing metrics for " .. sel.Label .. ".",
+							Duration = 2,
+						})
+					end,
+					OnMenu = function()
+						Window:Notify({
+							Title = "Total Sales Card",
+							Content = "Click the range pill to cycle Last Month / Quarter / YTD.",
+							Duration = 2.5,
+						})
+					end,
+				})
+			end,
+		},
+		{
+			Weight = 0.56,
+			Build = function(slot)
+				return slot:AddTabbedTable({
+					Title = "Advances",
+					Icon = "filter",
+					Tabs = { "All", "Active", "Paid" },
+					DefaultTab = "All",
+					DefaultSelected = 2,
+					RowHeight = 34,
+					Columns = { "Advance Date", "Amount", "Channel", "Status" },
+					Rows = {
+						{ Title = "May 05, 2026", Values = { "$500.00", "DevEx Studio" }, Status = "Pending", Category = "Active", StatusTone = "yellow" },
+						{ Title = "Apr 27, 2026", Values = { "$2,500.00", "Creator Payout" }, Status = "Active", Category = "Active", StatusTone = "violet" },
+						{ Title = "Mar 31, 2026", Values = { "$1,900.00", "UGC Royalties" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+						{ Title = "Feb 28, 2026", Values = { "$2,500.00", "Storefront" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+						{ Title = "Dec 22, 2025", Values = { "$1,500.00", "Seasonal Pass" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+						{ Title = "Nov 03, 2025", Values = { "$5,000.00", "Creator Payout" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+					},
+					OnRowClick = function(row)
+						Window:Notify({
+							Title = row.Title,
+							Content = (row.Values[1] or "") .. " • " .. tostring(row.Status or ""),
+							Duration = 2,
+						})
+					end,
+				})
+			end,
+		},
 	},
-	{
-		Title = "Server Health",
-		Icon = "pulse",
-		Caption = "Global uptime SLA",
-		Value = "99.4",
-		Suffix = "%",
-		Chart = "green",
-		Ratio = 0.88,
-		Tiers = { "Low", "Good", "Peak" },
-		ActiveTier = 3,
+})
+
+-- Row 2: Diverging Cashflow Bars + Glowing Purple Area Chart + Gapped Segmented Donut
+Overview:AddBentoRow({
+	Height = 228,
+	Gap = 12,
+	Columns = {
+		{
+			Weight = 0.37,
+			Build = function(slot)
+				return slot:AddCashflowCard({
+					Title = "Cashflow",
+					Selected = 4,
+					SeriesLabels = { "Inflow", "Outflow" },
+					Data = {
+						{ Label = "May", Period = "May, 2026", Inflow = 620.40, Outflow = 310.20 },
+						{ Label = "Jun", Period = "June, 2026", Inflow = 470.15, Outflow = 195.80 },
+						{ Label = "Jul", Period = "July, 2026", Inflow = 540.90, Outflow = 415.00 },
+						{ Label = "Aug", Period = "August, 2026", Inflow = 765.23, Outflow = 289.58 },
+						{ Label = "Sep", Period = "September, 2026", Inflow = 510.60, Outflow = 340.12 },
+						{ Label = "Oct", Period = "October, 2026", Inflow = 640.00, Outflow = 245.50 },
+					},
+				})
+			end,
+		},
+		{
+			Weight = 0.40,
+			Build = function(slot)
+				return slot:AddAreaChartCard({
+					Title = "Pulse Index",
+					Subtitle = "LUNR",
+					DefaultRange = 3,
+					Ranges = {
+						{
+							Label = "1D",
+							Value = "$176.40",
+							Delta = "0.42%",
+							Up = true,
+							Values = { 44, 46, 43, 49, 52, 50, 54, 53, 58, 55, 61, 60, 64, 62, 66, 65, 68 },
+						},
+						{
+							Label = "3M",
+							Value = "$171.85",
+							Delta = "3.14%",
+							Up = true,
+							Values = { 26, 29, 25, 34, 38, 32, 41, 45, 42, 48, 52, 46, 55, 59, 54, 61, 58 },
+						},
+						{
+							Label = "6M",
+							Value = "$178.02",
+							Delta = "0.19%",
+							Up = true,
+							Values = { 20, 24, 18, 28, 22, 34, 30, 42, 39, 52, 58, 54, 66, 62, 74, 71, 80, 86, 68, 50, 56, 47, 52, 44, 48, 36, 44, 39, 49, 42 },
+						},
+						{
+							Label = "1Y",
+							Value = "$194.20",
+							Delta = "14.8%",
+							Up = true,
+							Values = { 14, 18, 22, 19, 27, 35, 32, 44, 49, 45, 58, 63, 60, 72, 69, 77, 84, 81, 88 },
+						},
+						{
+							Label = "5Y",
+							Value = "$162.10",
+							Delta = "1.24%",
+							Up = false,
+							Values = { 55, 62, 58, 70, 74, 66, 61, 69, 64, 58, 53, 60, 56, 49, 52, 46, 48 },
+						},
+					},
+					PrimaryAction = {
+						Name = "Buy",
+						Callback = function()
+							Window:Notify({ Title = "Primary Action", Content = "Executed Buy action callback.", Type = "success", Duration = 2 })
+						end,
+					},
+					SecondaryAction = {
+						Name = "Sell",
+						Callback = function()
+							Window:Notify({ Title = "Secondary Action", Content = "Executed Sell action callback.", Duration = 2 })
+						end,
+					},
+				})
+			end,
+		},
+		{
+			Weight = 0.23,
+			Build = function(slot)
+				return slot:AddSegmentedDonutCard({
+					DefaultPage = 3,
+					Diameter = 124,
+					Thickness = 10,
+					Pages = {
+						{ Caption = "Mar, 2026", Subtitle = "Expenses", Value = "$1,840.20" },
+						{ Caption = "Apr, 2026", Subtitle = "Expenses", Value = "$2,110.00" },
+						{
+							Caption = "May, 2026",
+							Subtitle = "Expenses",
+							Value = "$2,324.56",
+							Segments = {
+								{ ratio = 20, color = Color3.fromHex("#C084FC") },
+								{ ratio = 14, color = Color3.fromHex("#6D28D9") },
+								{ ratio = 22, color = Color3.fromHex("#A855F7") },
+								{ ratio = 16, color = Color3.fromHex("#8B5CF6") },
+								{ ratio = 15, color = Color3.fromHex("#4C1D95") },
+								{ ratio = 13, color = Color3.fromHex("#7C3AED") },
+							},
+						},
+						{ Caption = "Jun, 2026", Subtitle = "Expenses", Value = "$1,962.80" },
+						{ Caption = "Jul, 2026", Subtitle = "Expenses", Value = "$2,498.15" },
+					},
+				})
+			end,
+		},
 	},
+})
+
+-- Row 3: Sleek Bottom Banner Card (Image 1 Chartly / Revenue Rate style)
+local bannerPeriods = { "Jan 2026 - Dec 2026", "Jul 2025 - Jun 2026", "All Time (2024–2026)" }
+local bannerIdx = 1
+local bannerCard
+bannerCard = Overview:AddBannerCard({
+	Caption = "Chartly",
+	Title = "Revenue Rate",
+	Badges = {
+		{ Text = "+24.8% YoY", Tone = "green" },
+		{ Text = "Live Sync", Tone = "violet" },
+	},
+	ActionLabel = bannerPeriods[1],
+	OnAction = function()
+		bannerIdx = (bannerIdx % #bannerPeriods) + 1
+		bannerCard:SetActionLabel(bannerPeriods[bannerIdx])
+		Window:Notify({ Title = "Range Changed", Content = bannerPeriods[bannerIdx], Duration = 2 })
+	end,
+})
+
+-- ============================================================================
+-- Tab 2: Cards & Wallet (Spotlight Card Carousel + 2-Row Tile Deck + Billing)
+-- ============================================================================
+local WalletTab = MainGroup:AddTab({
+	Id = "cards_wallet",
+	Name = "Cards & Wallet",
+	Icon = "card",
+	Count = 3,
+	Pinned = true,
+	HideHeader = true,
+})
+
+local spotlightHandle
+WalletTab:AddBentoRow({
+	Height = 296,
+	Gap = 12,
+	Columns = {
+		{
+			Weight = 0.41,
+			Build = function(slot)
+				spotlightHandle = slot:AddSpotlightCard({
+					Title = "Featured cards",
+					DefaultIndex = 2,
+					Cards = {
+						{
+							Label = "Reserve",
+							Value = "$1,420",
+							CodeLabel = "Card number",
+							Code = "4912 3308 9765 5433",
+							MetaLeft = "Exp 09/27",
+							MetaRight = "CVV 768",
+							ColorStart = Color3.fromHex("#13284A"),
+							ColorMid = C.blue,
+							ColorEnd = Color3.fromHex("#93C5FD"),
+						},
+						{
+							Label = "Balance",
+							Value = "$2,877",
+							CodeLabel = "Card number",
+							Code = "5467 8755 1237 5686",
+							MetaLeft = "Exp 03/28",
+							MetaRight = "CVV 284",
+						},
+						{
+							Label = "Rewards",
+							Value = "$894",
+							CodeLabel = "Card number",
+							Code = "7568 2352 6241 4410",
+							MetaLeft = "Exp 11/28",
+							MetaRight = "CVV 519",
+							ColorStart = Color3.fromHex("#3A1038"),
+							ColorMid = C.pink,
+							ColorEnd = C.peach,
+						},
+					},
+					Actions = {
+						{
+							Name = "Hide",
+							Icon = "eyeoff",
+							Primary = true,
+							Callback = function()
+								local hidden = spotlightHandle:ToggleMasked()
+								Window:Notify({
+									Title = hidden and "Details Hidden" or "Details Visible",
+									Content = hidden and "Card numbers masked." or "Card numbers revealed.",
+									Duration = 2,
+								})
+							end,
+						},
+						{
+							Name = "Freeze",
+							Icon = "freeze",
+							Callback = function()
+								Window:Notify({ Title = "Card Frozen", Content = "Temporary lock toggled.", Type = "warning", Duration = 2 })
+							end,
+						},
+						{
+							Name = "Settings",
+							Icon = "settings",
+							Callback = function()
+								Window:SelectNav("settings")
+							end,
+						},
+					},
+				})
+				return spotlightHandle
+			end,
+		},
+		{
+			Weight = 0.59,
+			Build = function(slot)
+				return slot:AddTileDeckCard({
+					Title = "Home",
+					Caption = "Main Account ▾",
+					Value = "$8,458.25",
+					BadgeText = "Z",
+					SectionTitle = "Transactions",
+					ViewAllLabel = "View all",
+					OnViewAll = function()
+						Window:Notify({ Title = "Transactions", Content = "Showing all recent entries below.", Duration = 2 })
+					end,
+					Items = {
+						{ Title = "Storefront", Subtitle = "- $23.50", Monogram = "M", BadgeBg = Color3.fromHex("#1F4B2C"), BadgeFg = Color3.fromHex("#FCD34D") },
+						{ Title = "Cloud Host", Subtitle = "- $52.30", Icon = "bolt", BadgeBg = Color3.fromHex("#134B8A"), BadgeFg = Color3.fromHex("#FDE047") },
+						{ Title = "Asset Market", Subtitle = "- $67.99", Monogram = "a", BadgeBg = Color3.fromHex("#F5F5F7"), BadgeFg = Color3.fromHex("#111115") },
+						{ Title = "Audio Pack", Subtitle = "- $38.45", Icon = "star", BadgeBg = Color3.fromHex("#D97706"), BadgeFg = Color3.fromHex("#FEF08A") },
+						{ Title = "CDN Edge", Subtitle = "- $18.75", Monogram = "U", BadgeBg = Color3.fromHex("#1B1B22"), BadgeFg = Color3.fromHex("#F5F5F7") },
+						{ Title = "Dev Payout", Subtitle = "+ $245.00", Icon = "check", Positive = true, BadgeBg = Color3.fromHex("#105B35"), BadgeFg = Color3.fromHex("#86EFAC") },
+					},
+					Actions = {
+						{ Name = "Add", Icon = "plus", Primary = true, Callback = function() Window:Notify({ Title = "Add Entry", Content = "Opened quick entry callback.", Type = "success", Duration = 2 }) end },
+						{ Name = "Exchange", Icon = "exchange", Callback = function() Window:Notify({ Title = "Exchange", Content = "Triggered transfer callback.", Duration = 2 }) end },
+						{ Name = "Schedule", Icon = "calendar", Callback = function() Window:Notify({ Title = "Schedule", Content = "No scheduled payouts.", Duration = 2 }) end },
+						{ Name = "Insights", Icon = "pie", Callback = function() Window:SelectTab("overview") end },
+					},
+				})
+			end,
+		},
+	},
+})
+
+WalletTab:AddTabbedTable({
+	Title = "Billing & invoice",
+	Icon = "file",
+	Height = 290,
+	RowHeight = 42,
+	Tabs = { "All", "Paid", "Pending" },
+	DefaultSelected = 0,
+	Columns = { "Date", "Invoice", "Provider", "Status" },
+	Rows = {
+		{ Title = "12 May", Subtitle = "INV_036859", Values = { "$860.00", "TechVista Inc." }, Status = "Pending", Category = "Pending", StatusTone = "yellow" },
+		{ Title = "16 May", Subtitle = "INV_0745671", Values = { "$1,634.99", "GreenLeaf" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+		{ Title = "24 May", Subtitle = "INV_086963", Values = { "$435.00", "WildWave" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+		{ Title = "25 May", Subtitle = "INV_024568", Values = { "$1,233.00", "TechVista Inc." }, Status = "Paid", Category = "Paid", StatusTone = "green" },
+	},
+})
+
+-- ============================================================================
+-- Tab 3: Classic Widgets (backwards-compatible upgraded StatRow, ChartRow & CardStrip)
+-- ============================================================================
+local AnalyticsTab = MainGroup:AddTab({
+	Id = "analytics",
+	Name = "Classic Widgets",
+	Icon = "analytics",
+	Count = 3,
+	Pinned = true,
+	Description = "Backwards-compatible StatRow, ChartRow, and CardStrip upgraded to the new dark glass style.",
+})
+
+AnalyticsTab:AddStatRow({
+	{ Title = "Active Players", Icon = "users", Value = "1,284", Subtitle = "+14.2% vs yesterday", Chart = "violet", Ratio = 0.74 },
+	{ Title = "Server Health", Icon = "pulse", Caption = "Uptime SLA", Value = "99.4", Suffix = "%", Chart = "green", Ratio = 0.88, Tiers = { "Low", "Good", "Peak" }, ActiveTier = 3 },
 	{
 		Title = "Memory Usage",
 		Icon = "database",
@@ -335,182 +696,29 @@ local stats = Overview:AddStatRow({
 		Chart = "donut",
 		BannerTitle = "All regions optimal",
 		Segments = {
-			{ ratio = 52, color = C.green },
-			{ ratio = 32, color = C.blue },
-			{ ratio = 16, color = C.yellow },
+			{ ratio = 52, color = C.accentLight },
+			{ ratio = 32, color = C.accent },
+			{ ratio = 16, color = C.green },
 		},
 		Legend = {
-			{ Text = "Ranked • 52%", Tone = "green" },
-			{ Text = "Casual • 32%", Tone = "blue" },
-			{ Text = "Co-op • 16%", Tone = "yellow" },
+			{ Text = "Ranked • 52%", Tone = "violet" },
+			{ Text = "Casual • 32%", Color = C.accent },
+			{ Text = "Co-op • 16%", Tone = "green" },
 		},
 	},
 }, 172)
 
-local serverRows = {
-	{
-		Title = "US East — Virginia",
-		Subtitle = "node-us-01 • v3.0",
-		Badge = "US",
-		Tone = "green",
-		Values = { "482 / 600", "28 ms" },
-		Status = "Optimal",
-		StatusTone = "green",
-	},
-	{
-		Title = "EU Central — Frankfurt",
-		Subtitle = "node-eu-04 • v3.0",
-		Badge = "EU",
-		Tone = "blue",
-		Values = { "364 / 500", "41 ms" },
-		Status = "Healthy",
-		StatusTone = "blue",
-	},
-	{
-		Title = "Middle East — Jeddah",
-		Subtitle = "node-me-02 • v3.0",
-		Badge = "ME",
-		Tone = "yellow",
-		Values = { "296 / 350", "52 ms" },
-		Status = "Busy",
-		StatusTone = "yellow",
-	},
-	{
-		Title = "Asia Pacific — Tokyo",
-		Subtitle = "node-ap-07 • v2.9",
-		Badge = "AP",
-		Tone = "red",
-		Values = { "142 / 400", "89 ms" },
-		Status = "Updating",
-		StatusTone = "red",
-	},
-}
-
-local refreshTick = 0
-local grid
-grid = Overview:AddDashboardGrid({
-	Height = 268,
-	Charts = {
-		{
-			Title = "Frame Rate",
-			Icon = "pulse",
-			Value = "60 FPS",
-			Subtitle = "16.4 ms avg",
-			Kind = "wave",
-		},
-		{
-			Title = "Requests / min",
-			Icon = "analytics",
-			Value = "342",
-			Subtitle = "Last 12 checks",
-			Kind = "bars",
-			Values = { 5, 8, 11, 9, 13, 10, 7, 12, 14, 11, 9, 13 },
-		},
-	},
-	QuickActions = {
-		Title = "Quick Actions",
-		Actions = {
-			{
-				Name = "Refresh Metrics",
-				Icon = "refresh",
-				Callback = function()
-					refreshTick += 1
-					local players = 1240 + (refreshTick * 37) % 240
-					local formatted = string.format("%d,%03d", math.floor(players / 1000), players % 1000)
-					local ratio = math.clamp(players / 1600, 0.35, 0.96)
-					stats[1]:SetValue(formatted)
-					stats[1]:SetRatio(ratio, true)
-					stats[2]:SetRatio(0.84 + (refreshTick % 4) * 0.03, true)
-					grid.Charts[2]:SetValue(tostring(310 + (refreshTick * 29) % 140))
-					grid.Charts[2]:SetValues({
-						6 + refreshTick % 4,
-						9,
-						12 - refreshTick % 3,
-						10,
-						14,
-						11,
-						8 + refreshTick % 5,
-						13,
-						12,
-						10,
-						11,
-						14 - refreshTick % 4,
-					})
-					Window:Notify({
-						Title = "Metrics Refreshed",
-						Content = "Updated KPI cards and live chart series.",
-						Type = "success",
-						Duration = 2.5,
-					})
-				end,
-			},
-			{
-				Name = "Add Server Row",
-				Icon = "plus",
-				Callback = function()
-					local n = #serverRows + 1
-					local entry = {
-						Title = "Region Node #" .. n,
-						Subtitle = "auto-scaled • v3.0",
-						Badge = "N" .. n,
-						Tone = "blue",
-						Values = { "64 / 250", "34 ms" },
-						Status = "Healthy",
-						StatusTone = "blue",
-					}
-					table.insert(serverRows, entry)
-					grid.Table:SetRows(serverRows)
-					Window:Notify({
-						Title = "Row Added",
-						Content = entry.Title .. " appended to table.",
-						Type = "info",
-						Duration = 2.5,
-					})
-				end,
-			},
-			{
-				Name = "Toggle Sidebar",
-				Icon = "sidebar",
-				Callback = function()
-					Window:ToggleSidebar()
-				end,
-			},
-			{
-				Name = "Export Config",
-				Icon = "save",
-				Callback = function()
-					print(Window:SaveConfig())
-					Window:Notify({
-						Title = "Config Saved",
-						Content = "Exported JSON snapshot to output.",
-						Type = "success",
-						Duration = 2.5,
-					})
-				end,
-			},
-		},
-	},
-	Table = {
-		Title = "Active Servers",
-		Columns = { "Region", "Players", "Ping", "Status" },
-		Rows = serverRows,
-		OnRowClick = function(row)
-			Window:Notify({
-				Title = row.Title,
-				Content = "Status: " .. tostring(row.Status) .. " • " .. tostring(row.Subtitle or ""),
-				Duration = 2.5,
-			})
-		end,
-	},
-})
+AnalyticsTab:AddChartRow({
+	{ Title = "Frame Rate", Icon = "wave", Value = "60 FPS", Subtitle = "16.4 ms avg", Kind = "wave" },
+	{ Title = "Requests / min", Icon = "analytics", Value = "612", Subtitle = "Peak at 21:00 UTC", Kind = "bars", Values = { 4, 6, 5, 9, 12, 15, 13, 9, 11, 14, 16, 12 } },
+}, 136)
 
 local moduleItems = {
-	{ Title = "Matchmaking", Subtitle = "Enabled • 24 queues", Icon = "users", Tone = "blue", Active = true },
+	{ Title = "Matchmaking", Subtitle = "Enabled • 24 queues", Icon = "users", Tone = "violet", Active = true },
 	{ Title = "Live Telemetry", Subtitle = "Streaming metrics", Icon = "analytics", Tone = "green", Active = true },
 	{ Title = "Inventory Sync", Subtitle = "DataStore v2 ready", Icon = "database", Tone = "yellow", Active = true },
-	{ Title = "Seasonal Event", Subtitle = "Standby mode", Icon = "star", Tone = "red", Active = false },
+	{ Title = "Seasonal Event", Subtitle = "Standby mode", Icon = "star", Tone = "pink", Active = false },
 }
-
 local strip
 local function renderStrip()
 	for _, item in moduleItems do
@@ -518,80 +726,22 @@ local function renderStrip()
 			item.Active = not item.Active
 			item.Subtitle = item.Active and "Enabled • active" or "Paused • standby"
 			renderStrip()
-			Window:Notify({
-				Title = item.Title,
-				Content = item.Active and "Module enabled." or "Module paused.",
-				Type = item.Active and "success" or "warning",
-				Duration = 2,
-			})
 		end
 	end
 	strip:SetItems(moduleItems)
 end
-
-strip = Overview:AddCardStrip({
+strip = AnalyticsTab:AddCardStrip({
 	Title = "Feature Modules",
 	ActionLabel = "Add Module",
-	Footer = { "Pure Luau Instances", "Collapsible TabsBar + Widgets", "TestLib v" .. Library.Version },
+	Footer = { "Pure Luau Instances", "Collapsible TabsBar + Bento Cards", "TestLib v" .. Library.Version },
 	Items = moduleItems,
 	OnAction = function()
 		local idx = #moduleItems + 1
-		table.insert(moduleItems, {
-			Title = "Module #" .. idx,
-			Subtitle = "Enabled • custom",
-			Icon = "layers",
-			Tone = "blue",
-			Active = true,
-		})
+		table.insert(moduleItems, { Title = "Module #" .. idx, Subtitle = "Enabled • custom", Icon = "layers", Tone = "violet", Active = true })
 		renderStrip()
-		Window:Notify({ Title = "Module Added", Content = "Added Module #" .. idx .. " to strip.", Type = "success" })
 	end,
 })
 renderStrip()
-
--- Secondary tab under Dashboard > Main
-local AnalyticsTab = MainGroup:AddTab({
-	Id = "analytics",
-	Name = "Analytics",
-	Icon = "analytics",
-	Count = 3,
-	Pinned = true,
-	Description = "Standalone KPI cards, dual charts, and event table widgets.",
-})
-
-AnalyticsTab:AddStatRow({
-	{ Title = "Daily Sessions", Icon = "users", Value = "18.4K", Subtitle = "+8.6% this week", Chart = "blue", Ratio = 0.81 },
-	{ Title = "Retention (D7)", Icon = "heart", Value = "46.2", Suffix = "%", Chart = "green", Ratio = 0.64 },
-	{ Title = "Avg. Ping", Icon = "pulse", Value = "38", Suffix = "ms", Subtitle = "Across 4 regions" },
-}, 148)
-
-AnalyticsTab:AddChartRow({
-	{
-		Title = "Bandwidth Trend",
-		Icon = "wave",
-		Value = "142 KB/s",
-		Subtitle = "Downstream waveform",
-		Kind = "wave",
-	},
-	{
-		Title = "Hourly Signups",
-		Icon = "analytics",
-		Value = "612",
-		Subtitle = "Peak at 21:00 UTC",
-		Kind = "bars",
-		Values = { 3, 5, 4, 8, 12, 15, 13, 9, 11, 14, 16, 12 },
-	},
-}, 138)
-
-AnalyticsTab:AddTable({
-	Title = "Recent Events",
-	Columns = { "Event", "Source", "Latency", "Result" },
-	Rows = {
-		{ Title = "Profile Save", Subtitle = "DataService", Badge = "DB", Tone = "green", Values = { "Server #2", "18 ms" }, Status = "OK", StatusTone = "green" },
-		{ Title = "Purchase Receipt", Subtitle = "Marketplace", Badge = "MK", Tone = "blue", Values = { "Server #1", "44 ms" }, Status = "Verified", StatusTone = "blue" },
-		{ Title = "Queue Rebalance", Subtitle = "Matchmaker", Badge = "MM", Tone = "yellow", Values = { "Global", "92 ms" }, Status = "Queued", StatusTone = "yellow" },
-	},
-})
 
 -- Editable & Reorderable group showcasing the user's custom TabsBar actions
 local Workspaces = Dashboard:AddGroup({
@@ -609,10 +759,16 @@ local Workspaces = Dashboard:AddGroup({
 			Count = 0,
 			Description = "Dynamically created editable tab. Hover its row in the sidebar to reorder or remove.",
 		})
-		local sec = newTab:AddSection("Workspace Settings")
+		local sec = newTab:AddSection({
+			Title = "Workspace Settings",
+			Subtitle = "Editable TabsBar item",
+			Icon = "folder",
+			Badge = "New",
+			Glow = "subtle",
+		})
 		sec:AddParagraph({
-			Title = "Editable TabsBar Demo",
-			Content = "This tab was added from the sidebar footer button. Hover the row to move it up/down or delete it.",
+			Title = "Dynamic Tab",
+			Content = "Hover this row in the sidebar to move it up/down or remove it.",
 		})
 		sec:AddToggle({ Name = "Pinned to quick list", Default = false })
 		sec:AddButton({
@@ -626,22 +782,11 @@ local Workspaces = Dashboard:AddGroup({
 })
 
 local function makeWorkspaceTab(id, name, icon, count, note)
-	local t = Workspaces:AddTab({
-		Id = id,
-		Name = name,
-		Icon = icon,
-		Count = count,
-		Description = note,
-	})
-	local s = t:AddSection("Details")
-	s:AddParagraph({ Title = name, Content = note })
+	local t = Workspaces:AddTab({ Id = id, Name = name, Icon = icon, Count = count, Description = note })
+	local s = t:AddSection({ Title = name, Subtitle = "Custom workspace card", Icon = icon, Badge = "Synced", BadgeTone = "green", Glow = "subtle" })
+	s:AddParagraph({ Title = "Overview", Content = note })
 	s:AddToggle({ Name = "Auto-sync layout", Default = true })
-	s:AddButton({
-		Name = "Bump badge count",
-		Callback = function()
-			t:SetCount((t.Count or 0) + 1)
-		end,
-	})
+	s:AddButton({ Name = "Bump badge count", Callback = function() t:SetCount((t.Count or 0) + 1) end })
 	return t
 end
 
@@ -650,7 +795,7 @@ makeWorkspaceTab("shop_ui", "Item Shop", "star", 12, "Catalog interface cards, p
 makeWorkspaceTab("notes_ui", "Release Notes", "file", 3, "Changelog checklists and rollout switches for upcoming builds.")
 
 -- ============================================================================
--- 2. Components Nav — Full Elements.lua showcase
+-- 2. Components Nav — Upgraded Glass Section Content Cards + Elements.lua
 -- ============================================================================
 local Components = Window:AddNav({
 	Id = "components",
@@ -667,10 +812,17 @@ local BasicControls = InputsGroup:AddTab({
 	Icon = "edit",
 	Count = 8,
 	Pinned = true,
-	Description = "Every standard form control included in Elements.lua with Flag-based JSON config export.",
+	Description = "Upgraded glass-bordered section cards with optional header icon, badge, divider, and ambient glow.",
 })
 
-local FormSec = BasicControls:AddSection("General Inputs")
+local FormSec = BasicControls:AddSection({
+	Title = "General Inputs",
+	Subtitle = "Flag-backed form controls with JSON config support",
+	Icon = "filter",
+	Badge = "8 Active",
+	BadgeTone = "violet",
+	Glow = "subtle",
+})
 FormSec:AddParagraph({
 	Title = "Open-Source Component Kit",
 	Content = "All controls support live callbacks, Flag identifiers for Window:SaveConfig() / LoadConfig(), and instant search from the header bar.",
@@ -699,8 +851,8 @@ FormSec:AddDropdown({
 })
 FormSec:AddDropdown({
 	Name = "Visible Columns",
-	Options = { "Region", "Players", "Ping", "Status" },
-	Default = { "Region", "Players", "Status" },
+	Options = { "Date", "Amount", "Channel", "Status" },
+	Default = { "Date", "Amount", "Status" },
 	Multi = true,
 	Flag = "VisibleColumns",
 })
@@ -729,10 +881,17 @@ local NotifTab = InputsGroup:AddTab({
 	Description = "Trigger styled toast alerts and inspect history inside the top-right bell menu.",
 })
 
-local ToastSec = NotifTab:AddSection("Toast Variants")
+local ToastSec = NotifTab:AddSection({
+	Title = "Toast Variants",
+	Subtitle = "Click any row to push a notification",
+	Icon = "bell",
+	Badge = "Live",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
 ToastSec:AddButton({
 	Name = "Info Toast",
-	Description = "Default blue accent indicator bar.",
+	Description = "Default electric-violet accent indicator bar.",
 	Callback = function()
 		Window:Notify({ Title = "Information", Content = "Background sync completed normally.", Type = "info" })
 	end,
@@ -760,7 +919,7 @@ ToastSec:AddButton({
 })
 
 -- ============================================================================
--- 3. Directory Nav — Team & Moderation views
+-- 3. Directory Nav — Filterable Team Table
 -- ============================================================================
 local Directory = Window:AddNav({
 	Id = "directory",
@@ -784,17 +943,22 @@ local MembersTab = TeamGroup:AddTab({
 	Icon = "shield",
 	Count = 4,
 	Pinned = true,
-	Description = "Sample directory table with initials badges and status pills.",
+	Description = "Filterable tabbed directory card with selected-row highlight and dot status pills.",
 })
 
-MembersTab:AddTable({
+MembersTab:AddTabbedTable({
 	Title = "Project Contributors",
+	Icon = "users",
+	Height = 310,
+	RowHeight = 44,
+	Tabs = { "All", "Online", "Away" },
+	DefaultSelected = 1,
 	Columns = { "Member", "Role", "Last Active", "Status" },
 	Rows = {
-		{ Title = "Sami Al-Harbi", Subtitle = "@sami_dev", Badge = "SA", Tone = "blue", Values = { "Lead UI", "Just now" }, Status = "Online", StatusTone = "green" },
-		{ Title = "Nadia Mansour", Subtitle = "@nadia_lua", Badge = "NM", Tone = "green", Values = { "Systems", "12m ago" }, Status = "Online", StatusTone = "green" },
-		{ Title = "Omar Khalid", Subtitle = "@omark", Badge = "OK", Tone = "yellow", Values = { "QA Tester", "2h ago" }, Status = "Away", StatusTone = "yellow" },
-		{ Title = "Lina Tarek", Subtitle = "@linat", Badge = "LT", Tone = "red", Values = { "Audio", "1d ago" }, Status = "Offline", StatusTone = "red" },
+		{ Title = "Sami Al-Harbi", Subtitle = "@sami_dev", Values = { "Lead UI", "Just now" }, Status = "Online", Category = "Online", StatusTone = "green" },
+		{ Title = "Nadia Mansour", Subtitle = "@nadia_lua", Values = { "Systems", "12m ago" }, Status = "Online", Category = "Online", StatusTone = "green" },
+		{ Title = "Omar Khalid", Subtitle = "@omark", Values = { "QA Tester", "2h ago" }, Status = "Away", Category = "Away", StatusTone = "yellow" },
+		{ Title = "Lina Tarek", Subtitle = "@linat", Values = { "Audio", "1d ago" }, Status = "Offline", Category = "Away", StatusTone = "red" },
 	},
 })
 
@@ -818,7 +982,12 @@ local AppearanceTab = PrefGroup:AddTab({
 	Description = "Window layout controls and JSON configuration snapshots.",
 })
 
-local LayoutSec = AppearanceTab:AddSection("Window & Config")
+local LayoutSec = AppearanceTab:AddSection({
+	Title = "Window & Config",
+	Subtitle = "Layout toggle & Flag snapshot helpers",
+	Icon = "settings",
+	Glow = "subtle",
+})
 LayoutSec:AddToggle({
 	Name = "Show Tabs Sidebar",
 	Description = "Collapse the secondary sidebar for a wide full-canvas view.",
@@ -857,13 +1026,19 @@ local AboutTab = PrefGroup:AddTab({
 	Name = "About",
 	Icon = "books",
 	Pinned = true,
-	Description = "Architecture and standalone TabsBar usage.",
+	Description = "Architecture, card catalog, and standalone TabsBar usage.",
 })
 
-local AboutSec = AboutTab:AddSection("TestLib v" .. Library.Version)
+local AboutSec = AboutTab:AddSection({
+	Title = "TestLib v" .. Library.Version,
+	Subtitle = "Open-source Roblox UI Library",
+	Icon = "books",
+	Badge = "v" .. Library.Version,
+	Glow = "aurora",
+})
 AboutSec:AddParagraph({
-	Title = "Modular & Standalone",
-	Content = "8 clean pure-Instance Luau modules (Theme, Util, Icons, Charts, TabsBar, Elements, Widgets, Library) bundled deterministically into Bundle.lua via build_bundle.py.",
+	Title = "Card Components",
+	Content = "AddBentoRow, AddHeroMetricCard, AddTabbedTable, AddCashflowCard, AddAreaChartCard, AddSegmentedDonutCard, AddSpotlightCard, AddTileDeckCard, AddBannerCard — plus StatRow, ChartRow, QuickActions, Table, DashboardGrid, and CardStrip.",
 })
 AboutSec:AddParagraph({
 	Title = "Standalone TabsBar",
@@ -879,7 +1054,7 @@ Window.TabChanged:Connect(function(id)
 end)
 
 Window:Notify({
-	Title = "Lunor UI Ready",
+	Title = "Lunor UI v" .. Library.Version,
 	Content = "Press RightShift to toggle the window.",
 	Type = "success",
 	Duration = 3.5,

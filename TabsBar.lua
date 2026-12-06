@@ -39,10 +39,20 @@ function TabsBar.mountShell(parent, config)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 10),
 		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = config.LogoBackground or C.blue,
+		BackgroundColor3 = config.LogoBackground or C.pureWhite,
 		BorderSizePixel = 0,
 	}, navBar)
 	Util.corner(logo, R.Pill)
+	if not config.LogoBackground then
+		create("UIGradient", {
+			Rotation = 135,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, C.accentLight),
+				ColorSequenceKeypoint.new(0.5, C.accent),
+				ColorSequenceKeypoint.new(1, C.accentDeep),
+			}),
+		}, logo)
+	end
 	local logoIcon = Icons.create(logo, config.Logo or "lunor", 24, config.LogoColor or C.pureWhite)
 
 	local navList = create("Frame", {
@@ -150,7 +160,7 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -2, 0, 4),
 		Size = UDim2.fromOffset(17, 17),
-		BackgroundColor3 = cfg.BadgeColor or C.blue,
+		BackgroundColor3 = cfg.BadgeColor or C.accent,
 		BorderSizePixel = 0,
 		Visible = cfg.Badge ~= nil,
 		ZIndex = 4,
@@ -420,7 +430,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 
 		maid:Give(hover:Register(addFrame, scroller, function(hovered)
 			tween(addFrame, T.Fast, { BackgroundTransparency = hovered and 0 or 1 })
-			icon.setColor(hovered and C.blue or C.muted, T.Fast)
+			icon.setColor(hovered and C.accent or C.muted, T.Fast)
 			tween(name, T.Fast, { TextColor3 = hovered and C.textSoft or C.muted })
 		end, function()
 			return false
@@ -462,7 +472,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, 0),
 		Size = UDim2.fromOffset(3, 16),
-		BackgroundColor3 = C.blue,
+		BackgroundColor3 = C.accent,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 3,
@@ -563,7 +573,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		tween(stroke, info, { Transparency = isActive and 0 or 1 })
 		tween(accentBar, info, { BackgroundTransparency = isActive and 0 or 1 })
 		local tone = isActive and C.text or (rowObj.hovered and C.textSoft or C.secondary)
-		icon.setColor(isActive and C.blue or tone, info)
+		icon.setColor(isActive and C.accentLight or tone, info)
 		tween(name, info, { TextColor3 = tone })
 		if actions then
 			actions.Visible = showActions
