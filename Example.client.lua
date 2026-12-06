@@ -1493,22 +1493,35 @@ local NotifTab = InputsGroup:AddTab({
 	Id = "notifications",
 	Name = "Notifications",
 	Icon = "bell",
-	Count = 4,
+	Count = 6,
 	Pinned = true,
-	Description = "Trigger styled spring toast alerts and watch the header bell icon wiggle.",
+	Description = "Trigger styled obsidian-glass toasts, test corner anchoring, and inspect the bell popover.",
 })
 
 local ToastSec = NotifTab:AddSection({
 	Title = "Toast Variants",
-	Subtitle = "Click any row to push a notification",
+	Subtitle = "Obsidian glass toasts with tinted wash, icon tile, tag pill & inset progress",
 	Icon = "bell",
 	Badge = "Live",
 	BadgeTone = "green",
 	Glow = "subtle",
 })
+ToastSec:AddDropdown({
+	Name = "Stack Corner",
+	Description = "Choose which corner floating notifications appear in.",
+	Icon = "compass",
+	Options = { "BottomRight", "TopRight", "BottomLeft", "TopLeft" },
+	Default = "BottomRight",
+	Flag = "NotifyPosition",
+	Callback = function(pos)
+		Window:SetNotifyPosition(pos)
+		Window:Notify({ Title = "Position Updated", Content = "Toasts now anchor to " .. tostring(pos) .. ".", Type = "info", Duration = 2.5 })
+	end,
+})
+ToastSec:AddDivider("Variants")
 ToastSec:AddButton({
 	Name = "Info Toast",
-	Description = "Default electric-violet accent indicator bar.",
+	Description = "Soft electric-violet top wash, sparkle icon tile & tag pill.",
 	Icon = "sparkle",
 	IconTone = "violet",
 	ActionText = "Send",
@@ -1519,7 +1532,7 @@ ToastSec:AddButton({
 })
 ToastSec:AddButton({
 	Name = "Success Toast",
-	Description = "Green accent confirmation bar.",
+	Description = "Emerald glass wash with check-circle icon tile.",
 	Icon = "checkcircle",
 	IconTone = "green",
 	ActionText = "Send",
@@ -1530,7 +1543,7 @@ ToastSec:AddButton({
 })
 ToastSec:AddButton({
 	Name = "Warning Toast",
-	Description = "Yellow accent alert bar.",
+	Description = "Warm amber glass wash with alert icon tile.",
 	Icon = "alert",
 	IconTone = "yellow",
 	ActionText = "Send",
@@ -1540,12 +1553,71 @@ ToastSec:AddButton({
 })
 ToastSec:AddButton({
 	Name = "Error Toast",
-	Description = "Red accent failure bar.",
+	Description = "Soft crimson glass wash with inline Retry action pill.",
 	Icon = "close",
 	IconTone = "red",
 	ActionText = "Send",
 	Callback = function()
-		Window:Notify({ Title = "Connection Lost", Content = "Retrying endpoint in 5 seconds.", Type = "error" })
+		Window:Notify({
+			Title = "Connection Lost",
+			Content = "Could not reach sync endpoint.",
+			Type = "error",
+			ActionText = "Retry",
+			OnAction = function()
+				Window:Notify({ Title = "Reconnected", Content = "Session restored in 120 ms.", Type = "success", Duration = 2.5 })
+			end,
+		})
+	end,
+})
+ToastSec:AddButton({
+	Name = "Aurora Spotlight Toast",
+	Description = "Matches the Total Sales aurora gradient with action button.",
+	Icon = "crown",
+	IconTone = "violet",
+	ActionText = "Preview",
+	ActionTone = "primary",
+	Callback = function()
+		Window:Notify({
+			Title = "Season Pass Live",
+			Content = "12 catalog cards & flash-sale pricing are active.",
+			Type = "aurora",
+			Icon = "crown",
+			ActionText = "Open Shop",
+			Duration = 5,
+			OnAction = function()
+				Window:SelectTab("shop_ui")
+			end,
+		})
+	end,
+})
+ToastSec:AddButton({
+	Name = "Test All (Burst)",
+	Description = "Stagger a stack of 4 live toasts to inspect spacing and cap.",
+	Icon = "rocket",
+	IconTone = "green",
+	ActionText = "Launch",
+	ActionTone = "primary",
+	Callback = function()
+		Window:Notify({ Title = "Synced", Content = "Workspace profile up to date.", Type = "success", Duration = 4 })
+		task.delay(0.22, function()
+			Window:Notify({ Title = "Build Ready", Content = "Bundle compiled with zero warnings.", Type = "info", Duration = 4.2 })
+		end)
+		task.delay(0.44, function()
+			Window:Notify({ Title = "Rate Limit", Content = "Approaching 85% request quota.", Type = "warning", Duration = 4.4 })
+		end)
+		task.delay(0.66, function()
+			Window:Notify({
+				Title = "Season Pass Live",
+				Content = "Flash-sale rewards unlocked.",
+				Type = "aurora",
+				Icon = "crown",
+				ActionText = "Open Shop",
+				Duration = 4.8,
+				OnAction = function()
+					Window:SelectTab("shop_ui")
+				end,
+			})
+		end)
 	end,
 })
 
