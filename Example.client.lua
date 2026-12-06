@@ -492,10 +492,10 @@ local function buildInfoRows()
 		{ Title = "Global Runs", Values = { formatNumber(globalRuns), "+" .. formatNumber(todayRuns) .. " today" }, Status = "Public", Category = "Server", StatusTone = "violet" },
 
 		-- Updates tab
-		{ Title = SCRIPT_META.Version, Values = { "Single Dashboard + Features", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
+		{ Title = SCRIPT_META.Version, Values = { "Obsidian-glass card surfaces", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
+		{ Title = "v3.6.0", Values = { "Single Dashboard + Features", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
 		{ Title = "v3.5.1", Values = { "Pure concentric Toggle/Slider", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
-		{ Title = "v3.5.0", Values = { "Compact toasts + SFX engine", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
-		{ Title = "v3.4.0", Values = { "Obsidian-glass notifications", "Archive" }, Status = "Stable", Category = "Updates", StatusTone = "green" },
+		{ Title = "v3.5.0", Values = { "Compact toasts + SFX engine", "Archive" }, Status = "Stable", Category = "Updates", StatusTone = "green" },
 	}
 end
 
@@ -1536,12 +1536,12 @@ local GalleryBtnSec = GalleryTab:AddSection({
 	Glow = "subtle",
 })
 for _, entry in ipairs({
-	{ name = "Ice Azure Mesh", tone = "ice", ic = "blue", desc = "Electric sky-blue to icy white & champagne." },
-	{ name = "Mint Orchid Mesh", tone = "mint", ic = "green", desc = "Luminous aqua-mint to pastel orchid." },
+	{ name = "Ice Azure Mesh", tone = "ice", ic = "ice", desc = "Electric sky-blue to icy white & champagne." },
+	{ name = "Mint Orchid Mesh", tone = "mint", ic = "mint", desc = "Luminous aqua-mint to pastel orchid." },
 	{ name = "Cyber Aurora Mesh", tone = "cyber", ic = "violet", desc = "Teal, electric violet & obsidian." },
-	{ name = "Aurora Pearl Mesh", tone = "aurora", ic = "violet", desc = "Soft pearlescent pastel mesh (primary)." },
+	{ name = "Aurora Pearl Mesh", tone = "aurora", ic = "aurora", desc = "Soft pearlescent pastel mesh (primary)." },
 	{ name = "Rose Prism Outline", tone = "rose_prism", ic = "red", desc = "Dark capsule with mint-butter-rose border." },
-	{ name = "Smoky Copper Glass", tone = "smoky", ic = "yellow", desc = "Frosted obsidian with warm copper bloom." },
+	{ name = "Smoky Copper Glass", tone = "smoky", ic = "smoky", desc = "Frosted obsidian with warm copper bloom." },
 	{ name = "Prism Dark Outline", tone = "prism", ic = "blue", desc = "Dark capsule with lavender-azure border." },
 	{ name = "Emerald Outline", tone = "green", ic = "green", desc = "Dark emerald glass with mint border." },
 }) do
