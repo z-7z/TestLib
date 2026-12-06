@@ -681,6 +681,8 @@ AnalyticsTab:AddStatRow({
 	{
 		Title = "Memory Usage",
 		Icon = "database",
+		Value = "674",
+		Suffix = "MB",
 		Chart = "segments",
 		Metrics = {
 			{ Label = "Assets", Value = "412", Unit = "MB" },
@@ -820,7 +822,6 @@ local FormSec = BasicControls:AddSection({
 	Subtitle = "Flag-backed form controls with JSON config support",
 	Icon = "filter",
 	Badge = "8 Active",
-	BadgeTone = "violet",
 	Glow = "subtle",
 })
 FormSec:AddParagraph({
@@ -892,6 +893,7 @@ local ToastSec = NotifTab:AddSection({
 ToastSec:AddButton({
 	Name = "Info Toast",
 	Description = "Default electric-violet accent indicator bar.",
+	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "Information", Content = "Background sync completed normally.", Type = "info" })
 	end,
@@ -899,6 +901,7 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Success Toast",
 	Description = "Green accent confirmation bar.",
+	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "Saved", Content = "All changes were persisted cleanly.", Type = "success" })
 	end,
@@ -906,6 +909,7 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Warning Toast",
 	Description = "Yellow accent alert bar.",
+	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "High Load", Content = "Region queue reached 85% capacity.", Type = "warning" })
 	end,
@@ -913,6 +917,7 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Error Toast",
 	Description = "Red accent failure bar.",
+	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "Connection Lost", Content = "Retrying endpoint in 5 seconds.", Type = "error" })
 	end,
@@ -1002,6 +1007,7 @@ local savedSnapshot = nil
 LayoutSec:AddButton({
 	Name = "Save Config Snapshot",
 	Description = "Store current Flag values using Window:SaveConfig().",
+	ActionText = "Save",
 	Callback = function()
 		savedSnapshot = Window:SaveConfig()
 		print("[TestLib Config]", savedSnapshot)
@@ -1011,6 +1017,7 @@ LayoutSec:AddButton({
 LayoutSec:AddButton({
 	Name = "Restore Config Snapshot",
 	Description = "Re-apply the last saved JSON snapshot via Window:LoadConfig().",
+	ActionText = "Restore",
 	Callback = function()
 		if not savedSnapshot then
 			Window:Notify({ Title = "No Snapshot", Content = "Save a snapshot first.", Type = "warning" })
@@ -1034,7 +1041,7 @@ local AboutSec = AboutTab:AddSection({
 	Subtitle = "Open-source Roblox UI Library",
 	Icon = "books",
 	Badge = "v" .. Library.Version,
-	Glow = "aurora",
+	Glow = "subtle",
 })
 AboutSec:AddParagraph({
 	Title = "Card Components",

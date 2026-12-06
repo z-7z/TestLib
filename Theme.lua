@@ -1,66 +1,66 @@
 local Theme = {}
 
 Theme.Colors = {
-	-- Modern dark obsidian + glass card palette
-	mainBackground = Color3.fromHex("#050507"),
-	window = Color3.fromHex("#09090C"),
-	background = Color3.fromHex("#09090C"),
-	sidebar = Color3.fromHex("#0E0E12"),
-	sidebarSecondary = Color3.fromHex("#0B0B0F"),
-	panel = Color3.fromHex("#09090C"),
-	card = Color3.fromHex("#101015"),
-	cardSecondary = Color3.fromHex("#16161D"),
-	cardHover = Color3.fromHex("#1D1D26"),
-	cardGlass = Color3.fromHex("#252530"),
-	selected = Color3.fromHex("#262630"),
-	hover = Color3.fromHex("#181820"),
-	navActive = Color3.fromHex("#2A2A36"),
-	navActiveBorder = Color3.fromHex("#464658"),
-	navInactive = Color3.fromHex("#15151C"),
-	border = Color3.fromHex("#21212B"),
-	borderSubtle = Color3.fromHex("#191922"),
-	borderFocus = Color3.fromHex("#3C3C4E"),
+	-- Pure neutral OLED carbon & monochrome glass palette (zero navy/purple surface cast)
+	mainBackground = Color3.fromHex("#040404"),
+	window = Color3.fromHex("#080808"),
+	background = Color3.fromHex("#080808"),
+	sidebar = Color3.fromHex("#0C0C0C"),
+	sidebarSecondary = Color3.fromHex("#0A0A0A"),
+	panel = Color3.fromHex("#080808"),
+	card = Color3.fromHex("#111111"),
+	cardSecondary = Color3.fromHex("#161616"),
+	cardHover = Color3.fromHex("#1C1C1C"),
+	cardGlass = Color3.fromHex("#202020"),
+	selected = Color3.fromHex("#242424"),
+	hover = Color3.fromHex("#171717"),
+	navActive = Color3.fromHex("#202020"),
+	navActiveBorder = Color3.fromHex("#3A3A3A"),
+	navInactive = Color3.fromHex("#121212"),
+	border = Color3.fromHex("#222222"),
+	borderSubtle = Color3.fromHex("#191919"),
+	borderFocus = Color3.fromHex("#3A3A3A"),
 
-	-- Typography
-	text = Color3.fromHex("#F5F5F7"),
-	textSoft = Color3.fromHex("#CFCFD8"),
-	secondary = Color3.fromHex("#8C8C9A"),
-	muted = Color3.fromHex("#585866"),
+	-- Typography (true crisp neutral greys)
+	text = Color3.fromHex("#F5F5F5"),
+	textSoft = Color3.fromHex("#D0D0D0"),
+	secondary = Color3.fromHex("#8A8A8A"),
+	muted = Color3.fromHex("#565656"),
 
-	-- Signature Electric Violet & Aurora Glow accents
+	-- Signature Electric Violet & Aurora Glow accents (used for highlights & photo bento charts)
 	accent = Color3.fromHex("#8B5CF6"),
 	accentBright = Color3.fromHex("#A855F7"),
 	accentLight = Color3.fromHex("#C084FC"),
 	accentDeep = Color3.fromHex("#5B21B6"),
-	accentTrack = Color3.fromHex("#1F1636"),
-	accentPillBg = Color3.fromHex("#23153C"),
+	accentTrack = Color3.fromHex("#1E1E1E"),
+	accentPillBg = Color3.fromHex("#1D1629"),
 	violet = Color3.fromHex("#8B5CF6"),
-	violetPillBg = Color3.fromHex("#23153C"),
+	violetPillBg = Color3.fromHex("#1D1629"),
 	magenta = Color3.fromHex("#D85AD1"),
 	pink = Color3.fromHex("#EC5CD8"),
-	pinkPillBg = Color3.fromHex("#311530"),
+	pinkPillBg = Color3.fromHex("#2B162A"),
 	peach = Color3.fromHex("#F7B6A2"),
 	blush = Color3.fromHex("#FFE1D4"),
 
 	-- Semantic tones (backwards compatible)
 	blue = Color3.fromHex("#3478F6"),
-	blueTrack = Color3.fromHex("#1B2840"),
-	bluePillBg = Color3.fromHex("#13233E"),
+	blueTrack = Color3.fromHex("#1B2433"),
+	bluePillBg = Color3.fromHex("#131F32"),
 	green = Color3.fromHex("#35D878"),
-	greenTrack = Color3.fromHex("#112419"),
-	greenPillBg = Color3.fromHex("#10291B"),
+	greenTrack = Color3.fromHex("#132118"),
+	greenPillBg = Color3.fromHex("#102418"),
 	red = Color3.fromHex("#F16D79"),
-	redPillBg = Color3.fromHex("#2E1519"),
+	redPillBg = Color3.fromHex("#291518"),
 	yellow = Color3.fromHex("#EBCB48"),
-	yellowPillBg = Color3.fromHex("#2A2411"),
+	yellowPillBg = Color3.fromHex("#262111"),
 	amber = Color3.fromHex("#E59B3E"),
 
 	-- Legacy semantic aliases (used by Elements & Notify)
 	danger = Color3.fromHex("#F16D79"),
 	success = Color3.fromHex("#35D878"),
-	white = Color3.fromHex("#F5F5F7"),
+	white = Color3.fromHex("#F5F5F5"),
 	pureWhite = Color3.fromHex("#FFFFFF"),
-	black = Color3.fromHex("#09090C"),
+	black = Color3.fromHex("#080808"),
 }
 
 Theme.Fonts = {
@@ -72,12 +72,12 @@ Theme.Fonts = {
 
 Theme.Radius = {
 	Window = 22,
-	Sidebar = 30,
+	Sidebar = 20,
 	HeroCard = 22,
-	Card = 20,
-	SubCard = 13,
+	Card = 18,
+	SubCard = 12,
 	Row = 10,
-	Control = 9,
+	Control = 8,
 	Pill = 999,
 }
 
@@ -88,13 +88,13 @@ Theme.Tween = {
 }
 
 Theme.Sizes = {
-	Nav = 64,
-	Sidebar = 236,
-	OuterPad = 14,
-	Gap = 12,
-	Topbar = 52,
-	Row = 38,
-	StandaloneWidth = 336,
+	Nav = 58,
+	Sidebar = 216,
+	OuterPad = 12,
+	Gap = 10,
+	Topbar = 50,
+	Row = 36,
+	StandaloneWidth = 310,
 	StandaloneHeight = 640,
 }
 
