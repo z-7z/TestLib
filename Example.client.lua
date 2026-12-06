@@ -1528,6 +1528,165 @@ local GalleryTab = KitGroup:AddTab({
 	Description = "Live preview of every built-in Toggle, Slider, and Aurora Pill Button tone.",
 })
 
+local GalleryNewSec = GalleryTab:AddSection({
+	Title = "v3.8 New Controls & APIs",
+	Subtitle = "ColorPicker, Segmented pills, Progress bars, MultiButton, Searchable Dropdown & Dialog",
+	Icon = "sparkle",
+	Badge = "NEW",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+local accentPicker = GalleryNewSec:AddColorPicker({
+	Name = "Highlight Accent",
+	Description = "Pure-Instance HSV bars, 12 presets & live #RRGGBB hex input.",
+	Icon = "sparkle",
+	IconTone = "violet",
+	Default = "#A855F7",
+	Flag = "AccentColor",
+	Callback = function(col)
+		notify({
+			Title = "Color Updated",
+			Content = string.format("#%02X%02X%02X", math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5)),
+			Type = "info",
+			Duration = 1.6,
+		})
+	end,
+})
+local speedMode = GalleryNewSec:AddSegmented({
+	Name = "Execution Profile",
+	Description = "Compact sliding obsidian pill selector (2–5 modes).",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Options = { "Stealth", "Balanced", "Turbo" },
+	Default = "Balanced",
+	Flag = "ExecProfile",
+})
+speedMode:OnChanged(function(mode)
+	notify({ Title = "Profile Mode", Content = "Switched to " .. tostring(mode), Type = "success", Duration = 1.6 })
+end)
+local demoProgress = GalleryNewSec:AddProgress({
+	Name = "Sync Progress",
+	Description = "Live progress bar with ratio, custom status text & tone switching.",
+	Icon = "rocket",
+	IconTone = "green",
+	Value = 62,
+	Max = 100,
+	Tone = "aurora",
+	Status = "Ready",
+	Flag = "DemoProgress",
+})
+GalleryNewSec:AddMultiButton({
+	Name = "Progress Controls",
+	Description = "Side-by-side Aurora action pills inside one compact card.",
+	Icon = "settings",
+	IconTone = "blue",
+	Buttons = {
+		{
+			Text = "-20%",
+			Tone = "smoky",
+			Callback = function()
+				local nxt = math.max(0, demoProgress:GetValue() - 20)
+				demoProgress:SetValue(nxt, 100, nxt == 0 and "Idle" or "Rewinding")
+			end,
+		},
+		{
+			Text = "+20%",
+			Tone = "mint",
+			Callback = function()
+				local nxt = math.min(100, demoProgress:GetValue() + 20)
+				demoProgress:SetValue(nxt, 100, nxt == 100 and "Complete" or "Syncing...")
+			end,
+		},
+		{
+			Text = "Reset",
+			Tone = "rose_prism",
+			Callback = function()
+				demoProgress:SetValue(62, 100, "Ready")
+				accentPicker:Reset(true)
+			end,
+		},
+	},
+})
+GalleryNewSec:AddDropdown({
+	Name = "Searchable Region",
+	Description = "Auto-enabled search box for long option lists (supports :Refresh() & :Clear()).",
+	Icon = "compass",
+	IconTone = "blue",
+	Searchable = true,
+	SearchPlaceholder = "Filter regions...",
+	Options = {
+		"Europe West",
+		"Europe North",
+		"Middle East (Jeddah)",
+		"Middle East (Dubai)",
+		"US East (Virginia)",
+		"US West (Oregon)",
+		"Asia (Tokyo)",
+		"Asia (Singapore)",
+		"South America",
+		"Oceania (Sydney)",
+	},
+	Default = "Middle East (Jeddah)",
+	Flag = "PreferredRegion",
+})
+GalleryNewSec:AddMultiButton({
+	Name = "Modal Dialogs",
+	Description = "Centered OLED confirmation & input prompt popups (Esc to dismiss).",
+	Icon = "alert",
+	IconTone = "violet",
+	Buttons = {
+		{
+			Text = "Confirm Modal",
+			Tone = "cyber",
+			Callback = function()
+				Window:Dialog({
+					Title = "Reset All Flags?",
+					Content = "This restores every Toggle, Slider, Dropdown, Segmented pill, and ColorPicker to its default value.",
+					Icon = "refresh",
+					Tone = "yellow",
+					Buttons = {
+						{ Text = "Cancel", Style = "cancel" },
+						{
+							Text = "Reset Now",
+							Style = "danger",
+							Callback = function()
+								Window:ResetConfig(false)
+								notify({ Title = "Flags Reset", Content = "Defaults restored cleanly.", Type = "success", Duration = 2.2, Force = true })
+							end,
+						},
+					},
+				})
+			end,
+		},
+		{
+			Text = "Input Prompt",
+			Tone = "aurora",
+			Callback = function()
+				Window:Dialog({
+					Title = "Rename Watermark",
+					Content = "Enter custom text for the floating corner status pill.",
+					Icon = "edit",
+					Input = { Placeholder = "e.g. Lunor Hub • VIP", Default = SCRIPT_META.Name .. " • " .. SCRIPT_META.Version },
+					Buttons = {
+						{ Text = "Cancel", Style = "cancel" },
+						{
+							Text = "Apply",
+							Style = "primary",
+							Callback = function(text)
+								if Window.Watermark and text and text ~= "" then
+									Window.Watermark:SetText(text)
+									Window.Watermark:SetVisible(true)
+								end
+								notify({ Title = "Watermark Updated", Content = tostring(text or ""), Type = "success", Duration = 2, Force = true })
+							end,
+						},
+					},
+				})
+			end,
+		},
+	},
+})
+
 local GalleryBtnSec = GalleryTab:AddSection({
 	Title = "Aurora Pill Buttons",
 	Subtitle = "Use ActionTone = 'ice' | 'mint' | 'cyber' | 'aurora' | 'rose_prism' | 'smoky' | 'prism' | 'green'",
@@ -1729,6 +1888,93 @@ LayoutSec:AddKeybind({
 	Callback = function()
 		autoFarmToggle:SetValue(not autoFarmToggle:GetValue())
 	end,
+})
+
+local watermark = Window:CreateWatermark({
+	Text = SCRIPT_META.Name .. " • " .. SCRIPT_META.Version,
+	Visible = false,
+})
+local configMgr = Window:CreateConfigManager("LunorHub")
+local wmLoopToggle = LayoutSec:AddToggle({
+	Name = "Floating Watermark HUD",
+	Description = "Show compact corner status pill updated via Window:BindToggleLoop().",
+	Icon = "sparkle",
+	IconTone = "green",
+	Tone = "green",
+	Default = false,
+	Flag = "ShowWatermark",
+	Callback = function(on)
+		watermark:SetVisible(on)
+	end,
+})
+Window:BindToggleLoop(wmLoopToggle, 1.5, function()
+	local up = formatDuration((os.clock and os.clock() or 0) - sessionStart)
+	watermark:SetText(SCRIPT_META.Name .. " • " .. SCRIPT_META.Version .. " • " .. tostring(currentPing) .. "ms • " .. up)
+end)
+LayoutSec:AddSegmented({
+	Name = "Floating Open Button",
+	Description = "Draggable mobile/PC pill to reopen the UI after tapping minimize (−).",
+	Icon = "compass",
+	IconTone = "blue",
+	Options = { "WhenHidden", "Always", "Off" },
+	Default = "WhenHidden",
+	Flag = "FloatingButtonMode",
+	Callback = function(mode)
+		Window:SetFloatingButton(mode == "Off" and false or mode)
+	end,
+})
+
+local profileNameInput = LayoutSec:AddInput({
+	Name = "Profile Name",
+	Description = configMgr.UsingFileSystem and ("Saved under " .. configMgr.Folder .. "/*.json") or "In-memory session profile (Studio fallback).",
+	Icon = "folder",
+	Placeholder = "default",
+	Default = "default",
+	Flag = "ActiveProfileName",
+})
+LayoutSec:AddMultiButton({
+	Name = "Config Profile Manager",
+	Description = "Save, load, auto-load or reset named flag profiles.",
+	Icon = "save",
+	IconTone = "green",
+	Buttons = {
+		{
+			Text = "Save",
+			Tone = "mint",
+			Callback = function()
+				local ok, key = configMgr:Save(profileNameInput:GetValue())
+				notify({ Title = ok and "Profile Saved" or "Save Failed", Content = "Profile: " .. tostring(key), Type = ok and "success" or "error", Duration = 2.2, Force = true })
+			end,
+		},
+		{
+			Text = "Load",
+			Tone = "cyber",
+			Callback = function()
+				local ok, key = configMgr:Load(profileNameInput:GetValue())
+				if ok then
+					refreshDashboardStats()
+				end
+				notify({ Title = ok and "Profile Loaded" or "Not Found", Content = tostring(key), Type = ok and "success" or "warning", Duration = 2.2, Force = true })
+			end,
+		},
+		{
+			Text = "AutoLoad",
+			Tone = "prism",
+			Callback = function()
+				local key = configMgr:SetAutoLoad(profileNameInput:GetValue())
+				notify({ Title = "AutoLoad Set", Content = tostring(key) .. " loads next run.", Type = "info", Duration = 2.2, Force = true })
+			end,
+		},
+		{
+			Text = "Reset",
+			Tone = "rose_prism",
+			Callback = function()
+				Window:ResetConfig(false)
+				refreshDashboardStats()
+				notify({ Title = "Defaults Restored", Content = "All flags reset.", Type = "success", Duration = 2.2, Force = true })
+			end,
+		},
+	},
 })
 
 local savedSnapshot = nil

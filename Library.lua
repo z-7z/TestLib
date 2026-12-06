@@ -27,7 +27,47 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.7.1"
+Library.Version = "3.8.0"
+Library.ActiveWindows = {}
+
+local function getGlobalRegistry()
+	local env = nil
+	pcall(function()
+		if type(getgenv) == "function" then
+			env = getgenv()
+		end
+	end)
+	if type(env) ~= "table" then
+		pcall(function()
+			if type(shared) == "table" then
+				env = shared
+			end
+		end)
+	end
+	if type(env) ~= "table" then
+		return Library.ActiveWindows
+	end
+	if type(env.__TestLibActiveWindows) ~= "table" then
+		env.__TestLibActiveWindows = {}
+	end
+	return env.__TestLibActiveWindows
+end
+
+function Library:DestroyAll()
+	local reg = getGlobalRegistry()
+	for k, win in pairs(reg) do
+		reg[k] = nil
+		if type(win) == "table" and type(win.Destroy) == "function" then
+			pcall(win.Destroy, win)
+		end
+	end
+	for k, win in pairs(Library.ActiveWindows) do
+		Library.ActiveWindows[k] = nil
+		if type(win) == "table" and type(win.Destroy) == "function" then
+			pcall(win.Destroy, win)
+		end
+	end
+end
 
 local Window = {}
 Window.__index = Window
@@ -121,6 +161,10 @@ function Window.new(config)
 	self.TabChanged = Util.Signal.new()
 	self.NavChanged = Util.Signal.new()
 	self.Flags = {}
+	self._flagListeners = {}
+	self._loops = {}
+	self._destroyed = false
+	self._floatingMode = config.FloatingButton == nil and "WhenHidden" or config.FloatingButton
 	self.navs = {}
 	self.navsById = {}
 	self.tabsById = {}
@@ -131,6 +175,19 @@ function Window.new(config)
 	self.notifyCounter = 0
 	self.activeNav = nil
 	self.activePopover = nil
+
+	-- Re-execute singleton guard (cleanly unloads previous mounted window + loops)
+	local uniqueId = tostring(config.UniqueId or config.Name or self.Title or "LunorUILibrary")
+	self._uniqueId = uniqueId
+	local reg = getGlobalRegistry()
+	if config.ReplaceExisting ~= false then
+		local prev = reg[uniqueId] or Library.ActiveWindows[uniqueId]
+		if prev and prev ~= self and type(prev.Destroy) == "function" then
+			pcall(prev.Destroy, prev)
+		end
+	end
+	reg[uniqueId] = self
+	Library.ActiveWindows[uniqueId] = self
 
 	local parent = config.Parent or lp:WaitForChild("PlayerGui")
 	local name = config.Name or "LunorUILibrary"
@@ -340,7 +397,7 @@ function Window.new(config)
 		Name = "HeaderControls",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(356, 38),
+		Size = UDim2.fromOffset(404, 38),
 		BackgroundTransparency = 1,
 		ZIndex = 12,
 	}, header)
@@ -535,6 +592,57 @@ function Window.new(config)
 		self:_togglePopover("profile")
 	end)
 
+	-- 1-tap Minimize circle button (pairs with draggable Floating Open Button on mobile & PC)
+	if config.MinimizeButton ~= false then
+		local minBtn = create("TextButton", {
+			Name = "MinimizeButton",
+			LayoutOrder = 2,
+			Size = UDim2.fromOffset(36, 36),
+			BackgroundColor3 = C.card,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 12,
+		}, rightCluster)
+		corner(minBtn, R.Pill)
+		local minStroke = stroke(minBtn, C.border, 1)
+		local minScale = create("UIScale", { Scale = 1 }, minBtn)
+		local minBar = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(11, 2),
+			BackgroundColor3 = C.textSoft,
+			BorderSizePixel = 0,
+			ZIndex = 13,
+		}, minBtn)
+		corner(minBar, 99)
+		bellBtn.LayoutOrder = 3
+		avatarBtn.LayoutOrder = 4
+
+		minBtn.MouseEnter:Connect(function()
+			Util.playSound("hover")
+			tween(minBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+			tween(minStroke, T.Fast, { Color = C.borderFocus })
+			tween(minBar, T.Fast, { BackgroundColor3 = C.pureWhite })
+		end)
+		minBtn.MouseLeave:Connect(function()
+			tween(minBtn, T.Fast, { BackgroundColor3 = C.card })
+			tween(minStroke, T.Fast, { Color = C.border })
+			tween(minScale, T.Fast, { Scale = 1 })
+			tween(minBar, T.Fast, { BackgroundColor3 = C.textSoft })
+		end)
+		minBtn.MouseButton1Down:Connect(function()
+			tween(minScale, T.Press, { Scale = 0.88 })
+		end)
+		minBtn.MouseButton1Up:Connect(function()
+			tween(minScale, T.Spring or T.Fast, { Scale = 1 })
+		end)
+		minBtn.MouseButton1Click:Connect(function()
+			Util.playSound("close")
+			self:SetVisible(false)
+		end)
+	end
+
 	-- Window dragging (header + sidebar top title strip)
 	if config.Draggable ~= false then
 		local function bindDrag(target)
@@ -608,6 +716,122 @@ function Window.new(config)
 			end
 		end))
 	end
+
+	-- Draggable pure-OLED-black Floating Open/Close button (essential for mobile & quick access)
+	local floatLabel = config.FloatingText or self.Title
+	local compactFloat = config.FloatingCompact == true
+	local floatW = compactFloat and 44 or math.clamp(#tostring(floatLabel) * 8.2 + 70, 118, 210)
+	local floatBtn = create("TextButton", {
+		Name = "FloatingToggle",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = config.FloatingPosition or UDim2.new(0, 16, 0.5, -21),
+		Size = UDim2.fromOffset(floatW, 42),
+		BackgroundColor3 = C.pureWhite,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		Visible = self._floatingMode == "Always" or self._floatingMode == true,
+		ZIndex = 48,
+	}, self.Gui)
+	corner(floatBtn, compactFloat and 14 or 99)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#161616")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#080808")),
+		}),
+	}, floatBtn)
+	local floatStroke = stroke(floatBtn, C.pureWhite, 1.1, 0.14)
+	create("UIGradient", {
+		Rotation = 18,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#4A4A4A")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#262626")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#3A3A3A")),
+		}),
+	}, floatStroke)
+	local floatScale = create("UIScale", { Scale = 1 }, floatBtn)
+	Icons.create(
+		floatBtn,
+		config.FloatingIcon or "lunor",
+		16,
+		C.pureWhite,
+		compactFloat and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 21, 0.5, 0),
+		49
+	)
+	local floatDot = create("Frame", {
+		Name = "StatusDot",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = compactFloat and UDim2.new(1, -6, 0, 8) or UDim2.new(1, -13, 0.5, 0),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = C.green,
+		BorderSizePixel = 0,
+		ZIndex = 50,
+	}, floatBtn)
+	corner(floatDot, 99)
+	Util.pulseDot(floatDot, self.maid, 2.4)
+	if not compactFloat then
+		label({
+			Name = "Label",
+			Position = UDim2.fromOffset(36, 0),
+			Size = UDim2.new(1, -58, 1, 0),
+			Text = tostring(floatLabel),
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = C.pureWhite,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 49,
+		}, floatBtn)
+	end
+
+	-- Smart touch/mouse drag with 6px tap threshold + viewport bounds clamping
+	local fDragging, fMoved = false, false
+	local fStartPt, fStartPos = Vector2.zero, floatBtn.Position
+	floatBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			fDragging = true
+			fMoved = false
+			fStartPt = Vector2.new(inp.Position.X, inp.Position.Y)
+			fStartPos = floatBtn.Position
+			tween(floatScale, T.Press, { Scale = 0.94 })
+		end
+	end)
+	self.maid:Give(UserInputService.InputChanged:Connect(function(inp)
+		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local delta = Vector2.new(inp.Position.X, inp.Position.Y) - fStartPt
+			if delta.Magnitude >= 6 then
+				fMoved = true
+			end
+			if fMoved then
+				local cam = Workspace.CurrentCamera
+				local vw = cam and cam.ViewportSize.X or 1280
+				local vh = cam and cam.ViewportSize.Y or 720
+				local nx = fStartPos.X.Scale * vw + fStartPos.X.Offset + delta.X
+				local ny = fStartPos.Y.Scale * vh + fStartPos.Y.Offset + delta.Y
+				floatBtn.Position = UDim2.fromOffset(
+					math.clamp(nx, 8, math.max(8, vw - floatW - 8)),
+					math.clamp(ny, 8, math.max(8, vh - 50))
+				)
+			end
+		end
+	end))
+	self.maid:Give(UserInputService.InputEnded:Connect(function(inp)
+		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			fDragging = false
+			tween(floatScale, T.Spring or T.Fast, { Scale = 1 })
+			if not fMoved then
+				Util.playSound("open")
+				self:Toggle()
+			end
+		end
+	end))
+	floatBtn.MouseEnter:Connect(function()
+		tween(floatStroke, T.Fast, { Transparency = 0 })
+	end)
+	floatBtn.MouseLeave:Connect(function()
+		tween(floatStroke, T.Fast, { Transparency = 0.14 })
+	end)
+	self.FloatingButton = floatBtn
 
 	self:_updateBreadcrumb()
 	return self
@@ -1752,23 +1976,95 @@ function Window:Notify(cfg)
 	return toast
 end
 
+function Window:_emitFlag(flag, value)
+	local list = self._flagListeners and self._flagListeners[flag]
+	if not list then
+		return
+	end
+	for _, entry in ipairs(list) do
+		if entry.active then
+			task.spawn(function()
+				local ok, err = pcall(entry.fn, value, flag)
+				if not ok then
+					warn(err)
+				end
+			end)
+		end
+	end
+end
+
+function Window:GetFlag(flag)
+	local obj = self.Flags[flag]
+	if obj and type(obj.GetValue) == "function" then
+		return obj:GetValue()
+	end
+	return nil
+end
+
+function Window:SetFlag(flag, value, silent)
+	local obj = self.Flags[flag]
+	if obj and type(obj.SetValue) == "function" then
+		obj:SetValue(value, silent)
+		return true
+	end
+	return false
+end
+
+function Window:OnFlagChanged(flag, callback)
+	if type(callback) ~= "function" then
+		return { Disconnect = function() end }
+	end
+	if not self._flagListeners[flag] then
+		self._flagListeners[flag] = {}
+	end
+	local entry = { fn = callback, active = true }
+	function entry:Disconnect()
+		self.active = false
+	end
+	table.insert(self._flagListeners[flag], entry)
+	self.maid:Give(entry)
+	return entry
+end
+
 function Window:GetConfig()
 	local data = {}
 	for flag, object in self.Flags do
-		local value = object:GetValue()
-		if typeof(value) == "EnumItem" then
-			value = value.Name
+		if type(object) == "table" and type(object.GetValue) == "function" then
+			local ok, value = pcall(object.GetValue, object)
+			if ok and value ~= nil then
+				if typeof(value) == "EnumItem" then
+					value = value.Name
+				elseif typeof(value) == "Color3" or (type(value) == "table" and value._t == "Color3") then
+					value = string.format(
+						"#%02X%02X%02X",
+						math.clamp(math.floor((value.R or 0) * 255 + 0.5), 0, 255),
+						math.clamp(math.floor((value.G or 0) * 255 + 0.5), 0, 255),
+						math.clamp(math.floor((value.B or 0) * 255 + 0.5), 0, 255)
+					)
+				end
+				data[flag] = value
+			end
 		end
-		data[flag] = value
 	end
 	return data
 end
 
-function Window:SetConfig(data)
+function Window:SetConfig(data, silent)
+	if type(data) ~= "table" then
+		return
+	end
 	for flag, value in data do
 		local object = self.Flags[flag]
-		if object then
-			pcall(object.SetValue, object, value, false)
+		if object and type(object.SetValue) == "function" then
+			pcall(object.SetValue, object, value, silent == true)
+		end
+	end
+end
+
+function Window:ResetConfig(silent)
+	for _, object in self.Flags do
+		if type(object) == "table" and type(object.Reset) == "function" then
+			pcall(object.Reset, object, silent == true)
 		end
 	end
 end
@@ -1777,20 +2073,636 @@ function Window:SaveConfig()
 	return HttpService:JSONEncode(self:GetConfig())
 end
 
-function Window:LoadConfig(json)
+function Window:LoadConfig(json, silent)
 	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
 	if ok and type(data) == "table" then
-		self:SetConfig(data)
+		self:SetConfig(data, silent)
 		return true
 	end
 	return false
 end
 
+-- Built-in safe file-backed Config Profile Manager (auto-falls back to memory when file APIs are unavailable)
+function Window:CreateConfigManager(folderName)
+	local folder = tostring(folderName or "LunorConfigs"):gsub("[^%w_%-/]", "_")
+	local hasFS = type(isfolder) == "function"
+		and type(makefolder) == "function"
+		and type(isfile) == "function"
+		and type(readfile) == "function"
+		and type(writefile) == "function"
+	local memStore = {}
+	local memAuto = nil
+
+	local function ensureDir()
+		if hasFS then
+			pcall(function()
+				if not isfolder(folder) then
+					makefolder(folder)
+				end
+			end)
+		end
+	end
+
+	local function cleanName(name)
+		local s = tostring(name or "default"):gsub("[^%w_%- ]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+		return s ~= "" and s or "default"
+	end
+
+	local function profilePath(name)
+		return folder .. "/" .. cleanName(name) .. ".json"
+	end
+
+	local autoPath = folder .. "/_autoload.txt"
+	local win = self
+	local mgr = { Folder = folder, UsingFileSystem = hasFS }
+
+	function mgr:Save(name)
+		local key = cleanName(name)
+		local json = win:SaveConfig()
+		memStore[key] = json
+		if hasFS then
+			ensureDir()
+			local ok = pcall(writefile, profilePath(key), json)
+			return ok, key
+		end
+		return true, key
+	end
+
+	function mgr:Load(name, silent)
+		local key = cleanName(name)
+		local json = memStore[key]
+		if hasFS then
+			local ok, raw = pcall(function()
+				local fp = profilePath(key)
+				return isfile(fp) and readfile(fp) or nil
+			end)
+			if ok and type(raw) == "string" and raw ~= "" then
+				json = raw
+				memStore[key] = raw
+			end
+		end
+		if type(json) ~= "string" then
+			return false, "Profile not found"
+		end
+		return win:LoadConfig(json, silent), key
+	end
+
+	function mgr:Delete(name)
+		local key = cleanName(name)
+		memStore[key] = nil
+		if memAuto == key then
+			memAuto = nil
+		end
+		if hasFS and type(delfile) == "function" then
+			pcall(function()
+				local fp = profilePath(key)
+				if isfile(fp) then
+					delfile(fp)
+				end
+			end)
+		end
+		return true
+	end
+
+	function mgr:List()
+		local seen = {}
+		local out = {}
+		for k in pairs(memStore) do
+			if not seen[k] then
+				seen[k] = true
+				table.insert(out, k)
+			end
+		end
+		if hasFS and type(listfiles) == "function" then
+			ensureDir()
+			local ok, files = pcall(listfiles, folder)
+			if ok and type(files) == "table" then
+				for _, fp in ipairs(files) do
+					local base = tostring(fp):match("([^/\]+)%.json$")
+					if base and not seen[base] then
+						seen[base] = true
+						table.insert(out, base)
+					end
+				end
+			end
+		end
+		table.sort(out)
+		return out
+	end
+
+	function mgr:SetAutoLoad(name)
+		local key = name and cleanName(name) or nil
+		memAuto = key
+		if hasFS then
+			ensureDir()
+			pcall(function()
+				if key then
+					writefile(autoPath, key)
+				elseif type(delfile) == "function" and isfile(autoPath) then
+					delfile(autoPath)
+				end
+			end)
+		end
+		return key
+	end
+
+	function mgr:GetAutoLoad()
+		if hasFS then
+			local ok, raw = pcall(function()
+				return isfile(autoPath) and readfile(autoPath) or nil
+			end)
+			if ok and type(raw) == "string" and raw ~= "" then
+				memAuto = cleanName(raw)
+			end
+		end
+		return memAuto
+	end
+
+	function mgr:LoadAuto(silent)
+		local key = self:GetAutoLoad()
+		if key then
+			return self:Load(key, silent)
+		end
+		return false
+	end
+
+	function mgr:Export(name)
+		if name then
+			local key = cleanName(name)
+			if memStore[key] then
+				return memStore[key]
+			end
+			if hasFS then
+				local ok, raw = pcall(function()
+					local fp = profilePath(key)
+					return isfile(fp) and readfile(fp) or nil
+				end)
+				if ok and type(raw) == "string" then
+					return raw
+				end
+			end
+		end
+		return win:SaveConfig()
+	end
+
+	function mgr:Import(name, json)
+		local key = cleanName(name)
+		local ok = win:LoadConfig(json)
+		if ok then
+			memStore[key] = json
+			if hasFS then
+				ensureDir()
+				pcall(writefile, profilePath(key), json)
+			end
+		end
+		return ok, key
+	end
+
+	self.Configs = mgr
+	return mgr
+end
+
+-- Managed safe loop scheduler (auto-stops on Window:Destroy(), safe recursive task.delay + pcall)
+function Window:AddLoop(name, interval, callback)
+	if type(interval) == "function" then
+		callback = interval
+		interval = 0.25
+	end
+	local key = tostring(name or ("loop_" .. tostring(os.clock())))
+	if self._loops[key] then
+		self._loops[key]:Destroy()
+	end
+
+	local win = self
+	local running = false
+	local destroyed = false
+	local step = math.max(0.016, tonumber(interval) or 0.25)
+	local token = 0
+	local lastErrTime = 0
+
+	local loop = { Name = key }
+
+	local function schedule(myToken)
+		if destroyed or win._destroyed or not running or myToken ~= token then
+			return
+		end
+		local ok, err = pcall(callback, loop)
+		if not ok then
+			local now = os.clock()
+			if now - lastErrTime >= 2 then
+				lastErrTime = now
+				warn("[Loop:" .. key .. "] " .. tostring(err))
+			end
+		end
+		if not destroyed and not win._destroyed and running and myToken == token then
+			task.delay(step, function()
+				schedule(myToken)
+			end)
+		end
+	end
+
+	function loop:Start()
+		if destroyed or win._destroyed or running then
+			return
+		end
+		running = true
+		token += 1
+		local t = token
+		task.defer(function()
+			schedule(t)
+		end)
+	end
+
+	function loop:Stop()
+		running = false
+		token += 1
+	end
+
+	function loop:SetEnabled(enabled)
+		if enabled then
+			self:Start()
+		else
+			self:Stop()
+		end
+	end
+
+	function loop:SetInterval(sec)
+		step = math.max(0.016, tonumber(sec) or step)
+	end
+
+	function loop:IsRunning()
+		return running and not destroyed and not win._destroyed
+	end
+
+	function loop:Destroy()
+		destroyed = true
+		running = false
+		token += 1
+		if win._loops[key] == self then
+			win._loops[key] = nil
+		end
+	end
+
+	self._loops[key] = loop
+	self.maid:Give(loop)
+	return loop
+end
+
+function Window:BindToggleLoop(toggleOrFlag, interval, callback)
+	local flagName = type(toggleOrFlag) == "string" and toggleOrFlag or (type(toggleOrFlag) == "table" and toggleOrFlag._flag)
+	local loopName = flagName or ("toggle_loop_" .. tostring(os.clock()))
+	local loop = self:AddLoop(loopName, interval, callback)
+
+	if type(toggleOrFlag) == "table" and type(toggleOrFlag.OnChanged) == "function" then
+		toggleOrFlag:OnChanged(function(val)
+			loop:SetEnabled(val == true)
+		end)
+		if type(toggleOrFlag.GetValue) == "function" and toggleOrFlag:GetValue() == true then
+			loop:Start()
+		end
+	elseif type(flagName) == "string" then
+		self:OnFlagChanged(flagName, function(val)
+			loop:SetEnabled(val == true)
+		end)
+		if self:GetFlag(flagName) == true then
+			loop:Start()
+		end
+	end
+	return loop
+end
+
+function Window:AddConnection(conn)
+	return self.maid:Give(conn)
+end
+
+-- Sleek pure-OLED-black Modal Confirmation / Prompt Dialog API
+function Window:Dialog(cfg)
+	cfg = type(cfg) == "string" and { Title = "Confirm", Content = cfg } or cfg or {}
+	Util.playSound("open")
+
+	if self._activeDialog and self._activeDialog.Close then
+		self._activeDialog:Close(true)
+	end
+
+	local overlay = create("TextButton", {
+		Name = "ModalOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#000000"),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 60,
+	}, self.Gui)
+	tween(overlay, T.Fast, { BackgroundTransparency = 0.42 })
+
+	local modal = create("Frame", {
+		Name = "ModalCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(math.clamp(cfg.Width or 348, 260, 440), 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 61,
+	}, overlay)
+	corner(modal, 18)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#131313")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#0B0B0B")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#060606")),
+		}),
+	}, modal)
+	local mStroke = stroke(modal, C.pureWhite, 1.1, 0.14)
+	create("UIGradient", {
+		Rotation = 20,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#464646")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#222222")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#323232")),
+		}),
+	}, mStroke)
+	Util.topHighlight(modal, 0.65, 63)
+
+	local mScale = create("UIScale", { Scale = 0.90 }, modal)
+	tween(mScale, T.Spring or T.Fast, { Scale = 1 })
+
+	local body = create("Frame", {
+		Name = "Body",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 62,
+	}, modal)
+	padding(body, 18, 18, 16, 18)
+	Util.list(body, 12)
+
+	-- Header row
+	local hdr = create("Frame", {
+		Name = "Header",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		ZIndex = 62,
+	}, body)
+	local iconTile = create("Frame", {
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundColor3 = Color3.fromHex("#151515"),
+		BorderSizePixel = 0,
+		ZIndex = 62,
+	}, hdr)
+	corner(iconTile, 9)
+	stroke(iconTile, Color3.fromHex("#2F2F2F"), 1)
+	local iconTone = cfg.Tone == "red" and C.red or (cfg.Tone == "green" and C.green or (cfg.Tone == "yellow" and C.yellow or C.pureWhite))
+	Icons.create(iconTile, cfg.Icon or "alert", 15, iconTone, UDim2.fromScale(0.5, 0.5), 63)
+	label({
+		Position = UDim2.fromOffset(42, 0),
+		Size = UDim2.new(1, -42, 1, 0),
+		Text = tostring(cfg.Title or "Confirm Action"),
+		TextSize = 14,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 62,
+	}, hdr)
+
+	if cfg.Content and cfg.Content ~= "" then
+		label({
+			Name = "Message",
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = tostring(cfg.Content),
+			TextSize = 11,
+			Font = F.Regular,
+			TextColor3 = Color3.fromHex("#9A9A9A"),
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 62,
+		}, body)
+	end
+
+	local promptBox
+	if cfg.Input then
+		local icfg = type(cfg.Input) == "table" and cfg.Input or {}
+		promptBox = create("TextBox", {
+			Name = "PromptInput",
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 34),
+			BackgroundColor3 = Color3.fromHex("#070707"),
+			BorderSizePixel = 0,
+			ClearTextOnFocus = false,
+			Text = tostring(icfg.Default or ""),
+			PlaceholderText = tostring(icfg.Placeholder or "Type here..."),
+			PlaceholderColor3 = C.muted,
+			TextColor3 = C.pureWhite,
+			TextSize = 11,
+			Font = F.Medium,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 62,
+		}, body)
+		corner(promptBox, 9)
+		padding(promptBox, 0, 12, 0, 12)
+		stroke(promptBox, Color3.fromHex("#2B2B2B"), 1)
+	end
+
+	local btnDefs = type(cfg.Buttons) == "table" and #cfg.Buttons > 0 and cfg.Buttons or {
+		{ Text = cfg.CancelText or "Cancel", Style = "cancel", Callback = cfg.OnCancel },
+		{ Text = cfg.ConfirmText or "Confirm", Style = "primary", Callback = cfg.OnConfirm },
+	}
+
+	local btnRow = create("Frame", {
+		Name = "Buttons",
+		LayoutOrder = 4,
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		ZIndex = 62,
+	}, body)
+
+	local closed = false
+	local escConn
+	local dialog = { Instance = overlay, _win = self }
+	function dialog:Close(instant)
+		if closed then
+			return
+		end
+		closed = true
+		if escConn then
+			escConn:Disconnect()
+		end
+		if self._win and self._win._activeDialog == self then
+			self._win._activeDialog = nil
+		end
+		if instant then
+			if overlay.Parent then
+				overlay:Destroy()
+			end
+			return
+		end
+		tween(mScale, T.Fast, { Scale = 0.92 })
+		local t = tween(overlay, T.Fast, { BackgroundTransparency = 1 })
+		if t and t.PlaybackState ~= Enum.PlaybackState.Completed then
+			t.Completed:Once(function()
+				if overlay.Parent then
+					overlay:Destroy()
+				end
+			end)
+		elseif overlay.Parent then
+			overlay:Destroy()
+		end
+	end
+	function dialog:Destroy()
+		self:Close(true)
+	end
+	self._activeDialog = dialog
+
+	local n = #btnDefs
+	local gap = 8
+	for i, bDef in ipairs(btnDefs) do
+		local leftOff = i == 1 and 0 or (gap * 0.5)
+		local rightOff = i == n and 0 or (gap * 0.5)
+		local isDanger = bDef.Style == "danger" or bDef.Tone == "red" or bDef.Tone == "rose_prism"
+		local isPrimary = bDef.Style == "primary" or bDef.Tone == "mint" or bDef.Tone == "ice" or bDef.Tone == "aurora"
+		local b = create("TextButton", {
+			Name = "DialogBtn_" .. i,
+			Position = UDim2.new((i - 1) / n, leftOff, 0, 0),
+			Size = UDim2.new(1 / n, -(leftOff + rightOff), 1, 0),
+			BackgroundColor3 = isPrimary and C.pureWhite or (isDanger and Color3.fromHex("#1F1013") or Color3.fromHex("#141414")),
+			AutoButtonColor = false,
+			Text = tostring(bDef.Text or bDef.Name or "OK"),
+			TextSize = 11,
+			Font = F.Bold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = isPrimary and Color3.fromHex("#080808") or (isDanger and C.red or C.textSoft),
+			BorderSizePixel = 0,
+			ZIndex = 63,
+		}, btnRow)
+		corner(b, 99)
+		stroke(b, isPrimary and C.pureWhite or (isDanger and C.red or Color3.fromHex("#2C2C2C")), 1, isDanger and 0.45 or 0.15)
+		b.MouseButton1Click:Connect(function()
+			Util.playSound("click")
+			local val = promptBox and promptBox.Text or nil
+			if bDef.CloseOnClick ~= false then
+				dialog:Close()
+			end
+			if type(bDef.Callback) == "function" then
+				task.spawn(bDef.Callback, val, dialog)
+			end
+		end)
+	end
+
+	if cfg.DismissOnBackdrop ~= false then
+		overlay.MouseButton1Click:Connect(function()
+			Util.playSound("close")
+			dialog:Close()
+		end)
+	end
+	escConn = UserInputService.InputBegan:Connect(function(inp)
+		if inp.KeyCode == Enum.KeyCode.Escape then
+			dialog:Close()
+		end
+	end)
+	self.maid:Give(dialog)
+	return dialog
+end
+
+-- Optional compact draggable pure-OLED-black Watermark HUD pill
+function Window:CreateWatermark(cfg)
+	cfg = type(cfg) == "string" and { Text = cfg } or cfg or {}
+	local pill = create("Frame", {
+		Name = "Watermark",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = cfg.Position or UDim2.fromOffset(14, 14),
+		Size = UDim2.new(0, 0, 0, 28),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		Visible = cfg.Visible ~= false,
+		ZIndex = 46,
+	}, self.Gui)
+	corner(pill, 99)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#131313")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#070707")),
+		}),
+	}, pill)
+	stroke(pill, Color3.fromHex("#2C2C2C"), 1, 0.1)
+	padding(pill, 0, 12, 0, 10)
+	Util.hlist(pill, 7, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
+
+	local dot = create("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = cfg.DotColor or C.green,
+		BorderSizePixel = 0,
+		ZIndex = 47,
+	}, pill)
+	corner(dot, 99)
+	Util.pulseDot(dot, self.maid, 2.2)
+
+	local txt = label({
+		LayoutOrder = 2,
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Text = tostring(cfg.Text or (self.Title .. " • v" .. Library.Version)),
+		TextSize = 10,
+		Font = F.Medium,
+		TextColor3 = C.textSoft,
+		ZIndex = 47,
+	}, pill)
+
+	local wm = { Instance = pill, Label = txt, Dot = dot }
+	function wm:SetText(s)
+		txt.Text = tostring(s or "")
+	end
+	function wm:SetVisible(v)
+		pill.Visible = v == true
+	end
+	function wm:SetPosition(udim2)
+		pill.Position = udim2
+	end
+	function wm:Destroy()
+		pill:Destroy()
+	end
+	self.maid:Give(wm)
+	self.Watermark = wm
+	return wm
+end
+
+function Window:_syncFloatingButton()
+	if not self.FloatingButton then
+		return
+	end
+	if self._floatingMode == false or self._floatingMode == "Never" then
+		self.FloatingButton.Visible = false
+	elseif self._floatingMode == true or self._floatingMode == "Always" then
+		self.FloatingButton.Visible = true
+	else
+		-- Default "WhenHidden": show floating button whenever main window is minimized
+		self.FloatingButton.Visible = not self._visible
+	end
+end
+
+function Window:SetFloatingButton(mode)
+	self._floatingMode = mode
+	self:_syncFloatingButton()
+end
+
+function Window:IsVisible()
+	return self._visible == true
+end
+
 function Window:SetVisible(visible, instant)
 	visible = visible == true
 	self._visible = visible
+	self.Gui.Enabled = true
 	if visible then
-		self.Gui.Enabled = true
+		self.Container.Visible = true
 		local target = self._baseScale or 1
 		if instant then
 			self.UIScale.Scale = target
@@ -1798,23 +2710,25 @@ function Window:SetVisible(visible, instant)
 			self.UIScale.Scale = target * 0.93
 			tween(self.UIScale, T.Spring or T.Smooth, { Scale = target })
 		end
+		self:_syncFloatingButton()
 		task.defer(function()
 			self.Hover:Refresh()
 		end)
 	else
 		self:_closePopovers()
+		self:_syncFloatingButton()
 		if instant then
-			self.Gui.Enabled = false
+			self.Container.Visible = false
 		else
 			local t = tween(self.UIScale, T.Fast, { Scale = (self._baseScale or 1) * 0.93 })
-			if t then
-				t.Completed:Once(function(state)
-					if state == Enum.PlaybackState.Completed and not self._visible and self.Gui.Parent then
-						self.Gui.Enabled = false
+			if t and t.PlaybackState ~= Enum.PlaybackState.Completed then
+				t.Completed:Once(function()
+					if not self._visible and self.Container and self.Container.Parent then
+						self.Container.Visible = false
 					end
 				end)
 			else
-				self.Gui.Enabled = false
+				self.Container.Visible = false
 			end
 		end
 	end
@@ -1824,7 +2738,27 @@ function Window:Toggle()
 	self:SetVisible(not self._visible)
 end
 
+function Window:Unload()
+	self:Destroy()
+end
+
 function Window:Destroy()
+	if self._destroyed then
+		return
+	end
+	self._destroyed = true
+	local reg = getGlobalRegistry()
+	if self._uniqueId and reg[self._uniqueId] == self then
+		reg[self._uniqueId] = nil
+	end
+	if self._uniqueId and Library.ActiveWindows[self._uniqueId] == self then
+		Library.ActiveWindows[self._uniqueId] = nil
+	end
+	for _, loop in pairs(self._loops) do
+		pcall(loop.Destroy, loop)
+	end
+	table.clear(self._loops)
+	table.clear(self._flagListeners)
 	self.maid:Destroy()
 	self.TabChanged:Destroy()
 	self.NavChanged:Destroy()
@@ -2588,6 +3522,34 @@ function Section:AddKeybind(cfg)
 		self.Window:_registerSearch("Keybind", cfg.Name, self.Tab.Name, self.Tab)
 	end
 	return Elements.Keybind(self, cfg)
+end
+
+function Section:AddColorPicker(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Color", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.ColorPicker(self, cfg)
+end
+
+function Section:AddSegmented(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Mode", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.Segmented(self, cfg)
+end
+
+function Section:AddProgress(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Progress", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.Progress(self, cfg)
+end
+
+function Section:AddMultiButton(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Actions", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.MultiButton(self, cfg)
 end
 
 function Section:SetTitle(text)
