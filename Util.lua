@@ -205,53 +205,83 @@ function Util.ambientGlow(card, preset)
 			NumberSequenceKeypoint.new(1, 1),
 		}, -90)
 	elseif preset == "violet" then
+		-- Tight crisp top-right violet edge bloom without tinting the whole card navy
 		addLayer({ Name = "VioletWash" }, {
 			ColorSequenceKeypoint.new(0, C.accentLight),
-			ColorSequenceKeypoint.new(0.45, C.accent),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#180C2E")),
+			ColorSequenceKeypoint.new(0.32, C.accent),
+			ColorSequenceKeypoint.new(0.65, C.card),
+			ColorSequenceKeypoint.new(1, C.card),
 		}, {
-			NumberSequenceKeypoint.new(0, 0.55),
-			NumberSequenceKeypoint.new(0.32, 0.82),
-			NumberSequenceKeypoint.new(0.65, 0.96),
+			NumberSequenceKeypoint.new(0, 0.68),
+			NumberSequenceKeypoint.new(0.22, 0.88),
+			NumberSequenceKeypoint.new(0.46, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 	elseif preset == "emerald" then
 		addLayer({ Name = "EmeraldWash" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#7CF0A8")),
-			ColorSequenceKeypoint.new(0.45, C.green),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#092316")),
+			ColorSequenceKeypoint.new(0.38, C.green),
+			ColorSequenceKeypoint.new(1, C.card),
 		}, {
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.36, 0.86),
-			NumberSequenceKeypoint.new(0.68, 0.97),
+			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(0.28, 0.90),
+			NumberSequenceKeypoint.new(0.54, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 	elseif preset == "blue" then
 		addLayer({ Name = "BlueWash" }, {
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#93C5FD")),
-			ColorSequenceKeypoint.new(0.45, C.blue),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#0B1B36")),
+			ColorSequenceKeypoint.new(0.38, C.blue),
+			ColorSequenceKeypoint.new(1, C.card),
 		}, {
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.36, 0.86),
-			NumberSequenceKeypoint.new(0.68, 0.97),
+			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(0.28, 0.90),
+			NumberSequenceKeypoint.new(0.54, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}, 135)
 	else
-		-- Subtle dark glass top-right sheen
-		addLayer({ Name = "SubtleSheen" }, {
-			ColorSequenceKeypoint.new(0, C.accentLight),
-			ColorSequenceKeypoint.new(0.4, C.accent),
+		-- Pure neutral silver-glass vertical top sheen + specular top hairline (zero purple/navy cast)
+		addLayer({ Name = "SilverSheen" }, {
+			ColorSequenceKeypoint.new(0, C.pureWhite),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#CFCFCF")),
 			ColorSequenceKeypoint.new(1, C.card),
 		}, {
-			NumberSequenceKeypoint.new(0, 0.86),
-			NumberSequenceKeypoint.new(0.30, 0.95),
-			NumberSequenceKeypoint.new(0.60, 1),
+			NumberSequenceKeypoint.new(0, 0.945),
+			NumberSequenceKeypoint.new(0.28, 0.982),
+			NumberSequenceKeypoint.new(0.55, 1),
 			NumberSequenceKeypoint.new(1, 1),
-		}, 135)
+		}, 90)
+		Util.topHighlight(holder, 0.78, 1)
 	end
 
 	return holder
+end
+
+-- Adds a delicate 1px horizontal fading specular highlight along the top edge of a dark glass container.
+function Util.topHighlight(parent, peakTransparency, zIndex)
+	local line = Util.create("Frame", {
+		Name = "TopHighlight",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.new(1, -24, 0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = zIndex or 4,
+	}, parent)
+	local peak = peakTransparency or 0.8
+	Util.create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.22, math.min(1, peak + 0.1)),
+			NumberSequenceKeypoint.new(0.5, peak),
+			NumberSequenceKeypoint.new(0.78, math.min(1, peak + 0.1)),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, line)
+	return line
 end
 
 function Util.card(parent, props, radius, borderColor, glowPreset)

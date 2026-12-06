@@ -21,7 +21,8 @@ function Charts.BlueBar(parent, size, position)
 		BackgroundColor3 = C.accentTrack,
 		BorderSizePixel = 0,
 	}, root)
-	corner(track, 6)
+	corner(track, 7)
+	stroke(track, Color3.fromHex("#2A2A2A"), 1)
 
 	local fill = create("Frame", {
 		Name = "Fill",
@@ -30,7 +31,7 @@ function Charts.BlueBar(parent, size, position)
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, root)
-	corner(fill, 6)
+	corner(fill, 7)
 	create("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, C.accentDeep),
@@ -363,30 +364,37 @@ function Charts.SteppedBars(parent, size, position)
 			end
 		end
 		for i, v in values do
-			local ratio = math.clamp(v / maxVal, 0.18, 1)
+			local ratio = math.clamp(v / maxVal, 0.16, 1)
+			local isPeak = v >= maxVal * 0.96
 			local col = create("Frame", {
 				Name = "Col_" .. i,
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.fromScale((i - 1) / count, 1),
-				Size = UDim2.new(1 / count, 1, ratio, 0),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale((i - 0.5) / count, 1),
+				Size = UDim2.new(1 / count, -4, ratio, 0),
 				BackgroundColor3 = C.pureWhite,
 				BorderSizePixel = 0,
 			}, root)
-			create("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, C.accentBright),
-					ColorSequenceKeypoint.new(0.35, C.accentDeep),
-					ColorSequenceKeypoint.new(1, Color3.fromHex("#190E2E")),
-				}),
-			}, col)
-			create("Frame", {
-				Name = "Cap",
-				Size = UDim2.new(1, 0, 0, 2),
-				BackgroundColor3 = C.accentLight,
-				BorderSizePixel = 0,
-				ZIndex = 2,
-			}, col)
+			corner(col, 4)
+			if isPeak then
+				create("UIGradient", {
+					Rotation = 90,
+					Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, C.accentLight),
+						ColorSequenceKeypoint.new(0.5, C.accent),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("#251642")),
+					}),
+				}, col)
+				stroke(col, C.accentLight, 1, 0.55)
+			else
+				create("UIGradient", {
+					Rotation = 90,
+					Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromHex("#303030")),
+						ColorSequenceKeypoint.new(0.65, Color3.fromHex("#1E1E1E")),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("#141414")),
+					}),
+				}, col)
+			end
 		end
 	end
 	return api
@@ -634,8 +642,8 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				create("UIGradient", {
 					Rotation = 90,
 					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromHex("#2E2E39")),
-						ColorSequenceKeypoint.new(1, Color3.fromHex("#1B1B23")),
+						ColorSequenceKeypoint.new(0, Color3.fromHex("#282828")),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("#161616")),
 					}),
 				}, upBar)
 			end
@@ -656,15 +664,15 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 					Rotation = 90,
 					Color = ColorSequence.new({
 						ColorSequenceKeypoint.new(0, Color3.fromHex("#4C1D95")),
-						ColorSequenceKeypoint.new(1, Color3.fromHex("#1E1038")),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("#1B0F30")),
 					}),
 				}, dnBar)
 			else
 				create("UIGradient", {
 					Rotation = 90,
 					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromHex("#1B1B22")),
-						ColorSequenceKeypoint.new(1, Color3.fromHex("#111116")),
+						ColorSequenceKeypoint.new(0, Color3.fromHex("#1B1B1B")),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("#101010")),
 					}),
 				}, dnBar)
 			end
@@ -702,8 +710,8 @@ function Charts.DivergingBars(parent, size, position, onSelect)
 				AnchorPoint = Vector2.new(anchorX, 0),
 				Position = UDim2.new(math.clamp(tipX, 0.02, 0.98), 0, 0, 4),
 				Size = UDim2.fromOffset(118, 52),
-				BackgroundColor3 = Color3.fromHex("#13131A"),
-				BackgroundTransparency = 0.08,
+				BackgroundColor3 = Color3.fromHex("#121212"),
+				BackgroundTransparency = 0.06,
 				BorderSizePixel = 0,
 				ZIndex = 12,
 			}, plot)

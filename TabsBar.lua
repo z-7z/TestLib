@@ -30,39 +30,67 @@ function TabsBar.mountShell(parent, config)
 		Size = UDim2.new(0, navWidth, 1, -(pad * 2)),
 		BackgroundColor3 = C.sidebar,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 	}, parent)
 	Util.corner(navBar, R.Sidebar)
 	Util.stroke(navBar, C.borderSubtle, 1)
+	Util.topHighlight(navBar, 0.78, 1)
 
+	-- Refined brushed-graphite glass squircle brand mark
 	local logo = create("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(44, 44),
+		Size = UDim2.fromOffset(38, 38),
 		BackgroundColor3 = config.LogoBackground or C.pureWhite,
 		BorderSizePixel = 0,
+		ZIndex = 2,
 	}, navBar)
-	Util.corner(logo, R.Pill)
+	Util.corner(logo, 11)
 	if not config.LogoBackground then
 		create("UIGradient", {
 			Rotation = 135,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, C.accentLight),
-				ColorSequenceKeypoint.new(0.5, C.accent),
-				ColorSequenceKeypoint.new(1, C.accentDeep),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#2B2B2B")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#181818")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#111111")),
 			}),
 		}, logo)
+		Util.stroke(logo, Color3.fromHex("#3A3A3A"), 1, 0.15)
 	end
-	local logoIcon = Icons.create(logo, config.Logo or "lunor", 24, config.LogoColor or C.pureWhite)
+	local logoIcon = Icons.create(logo, config.Logo or "lunor", 20, config.LogoColor or C.pureWhite, UDim2.fromScale(0.5, 0.5), 3)
+
+	-- Hairline divider below logo
+	create("Frame", {
+		Name = "LogoDivider",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 58),
+		Size = UDim2.fromOffset(24, 1),
+		BackgroundColor3 = C.border,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, navBar)
 
 	local navList = create("Frame", {
 		Name = "NavList",
-		Position = UDim2.new(0, 0, 0, 74),
-		Size = UDim2.new(1, 0, 1, -184),
+		Position = UDim2.new(0, 0, 0, 68),
+		Size = UDim2.new(1, 0, 1, -138),
 		BackgroundTransparency = 1,
+		ZIndex = 2,
 	}, navBar)
-	local navLayout = Util.list(navList, 8)
+	local navLayout = Util.list(navList, 6)
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	-- Hairline divider above bottom utility nav buttons
+	create("Frame", {
+		Name = "BottomDivider",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -58),
+		Size = UDim2.fromOffset(24, 1),
+		BackgroundColor3 = C.border,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, navBar)
 
 	local bottomNavList = create("Frame", {
 		Name = "BottomNavList",
@@ -71,8 +99,9 @@ function TabsBar.mountShell(parent, config)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		ZIndex = 2,
 	}, navBar)
-	local bottomLayout = Util.list(bottomNavList, 8)
+	local bottomLayout = Util.list(bottomNavList, 6)
 	bottomLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	bottomLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 
@@ -87,6 +116,7 @@ function TabsBar.mountShell(parent, config)
 	}, parent)
 	Util.corner(sidebarHolder, R.Card)
 	Util.stroke(sidebarHolder, C.border, 1)
+	Util.topHighlight(sidebarHolder, 0.78, 5)
 
 	-- Optional tooltip pill rendered in parent above everything
 	local tooltip = create("Frame", {
@@ -128,59 +158,87 @@ function TabsBar.mountShell(parent, config)
 	}
 end
 
--- Creates a circular 42x42 NavigationBar icon button with hover tooltip, press scale & badge.
+-- Creates a sleek 38x38 ghost/squircle NavigationBar icon button with left edge active notch,
+-- hover tooltip, press scale & inverted monochrome micro-badge.
 function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onClick, shell)
 	local id = cfg.Id or ("nav_" .. order)
 	local wrapper = create("Frame", {
 		Name = id,
 		LayoutOrder = order,
-		Size = UDim2.fromOffset(42, 42),
+		Size = UDim2.new(1, 0, 0, 40),
 		BackgroundTransparency = 1,
 	}, host)
 
+	-- Flush inner-left active indicator notch
+	local indicator = create("Frame", {
+		Name = "ActiveNotch",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(3, 16),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, wrapper)
+	Util.corner(indicator, R.Pill)
+
 	local button = create("TextButton", {
 		Name = "Button",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(38, 38),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = C.navInactive,
-		BackgroundTransparency = 0,
+		BackgroundColor3 = C.navActive,
+		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
+		ZIndex = 2,
 	}, wrapper)
-	Util.corner(button, R.Pill)
-	local btnStroke = Util.stroke(button, C.borderSubtle, 1, 0.35)
+	Util.corner(button, 11)
+	local btnStroke = Util.stroke(button, C.navActiveBorder, 1, 1)
 	local press = create("UIScale", { Scale = 1 }, button)
 
-	local icon = Icons.create(button, cfg.Icon or "dot", 19, C.secondary)
+	local activeSheen = create("Frame", {
+		Name = "Sheen",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 1),
+		Size = UDim2.new(1, -12, 0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, button)
 
+	local icon = Icons.create(button, cfg.Icon or "dot", 18, C.secondary, UDim2.fromScale(0.5, 0.5), 3)
+
+	local hasCustomBadge = cfg.BadgeColor ~= nil
 	local badgeFrame = create("Frame", {
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -2, 0, 4),
-		Size = UDim2.fromOffset(17, 17),
-		BackgroundColor3 = cfg.BadgeColor or C.accent,
+		Position = UDim2.new(0.5, 14, 0.5, -13),
+		Size = UDim2.fromOffset(16, 15),
+		BackgroundColor3 = cfg.BadgeColor or Color3.fromHex("#EAEAEA"),
 		BorderSizePixel = 0,
 		Visible = cfg.Badge ~= nil,
-		ZIndex = 4,
+		ZIndex = 5,
 	}, wrapper)
 	Util.corner(badgeFrame, R.Pill)
 	Util.stroke(badgeFrame, C.sidebar, 1.5, 0)
 	local badgeLabel = label({
 		Size = UDim2.fromScale(1, 1),
 		Text = cfg.Badge ~= nil and tostring(cfg.Badge) or "",
-		TextSize = 9,
+		TextSize = 8,
 		Font = Theme.Fonts.Bold,
-		TextColor3 = C.pureWhite,
+		TextColor3 = hasCustomBadge and C.pureWhite or Color3.fromHex("#090909"),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		ZIndex = 5,
+		ZIndex = 6,
 	}, badgeFrame)
 
 	local state = {
 		Wrapper = wrapper,
 		Button = button,
 		ButtonStroke = btnStroke,
+		Indicator = indicator,
 		Icon = icon,
 		BadgeFrame = badgeFrame,
 		BadgeLabel = badgeLabel,
@@ -191,14 +249,21 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		local info = not instant and T.Fast or nil
 		local isActive = isActiveFn()
 		tween(button, info, {
-			BackgroundColor3 = isActive and C.navActive or (state.hovered and C.cardHover or C.navInactive),
-			BackgroundTransparency = 0,
+			BackgroundColor3 = isActive and C.navActive or C.hover,
+			BackgroundTransparency = isActive and 0 or (state.hovered and 0 or 1),
 		})
 		tween(btnStroke, info, {
-			Color = isActive and C.navActiveBorder or (state.hovered and C.borderFocus or C.borderSubtle),
-			Transparency = isActive and 0.1 or (state.hovered and 0.15 or 0.4),
+			Color = isActive and C.navActiveBorder or C.border,
+			Transparency = isActive and 0.15 or (state.hovered and 0.35 or 1),
 		})
-		icon.setColor(isActive and C.pureWhite or (state.hovered and C.text or C.secondary), info)
+		tween(indicator, info, {
+			BackgroundTransparency = isActive and 0 or 1,
+			Size = isActive and UDim2.fromOffset(3, 16) or UDim2.fromOffset(2, 6),
+		})
+		tween(activeSheen, info, {
+			BackgroundTransparency = isActive and 0.72 or 1,
+		})
+		icon.setColor(isActive and C.pureWhite or (state.hovered and C.textSoft or Color3.fromHex("#707070")), info)
 	end
 
 	maid:Give(hover:Register(wrapper, host, function(hovered)
@@ -237,45 +302,58 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	return state
 end
 
--- Creates a sidebar header title, subtle divider, and clipped TabsScroller.
+-- Creates a refined sidebar header band, hairline divider, and clipped TabsScroller.
 function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText)
+	local hasSub = subtitleText ~= nil and subtitleText ~= ""
+	local topOffset = hasSub and 58 or 48
+
+	local hdrBand = create("Frame", {
+		Name = "HeaderBand",
+		Size = UDim2.new(1, 0, 0, topOffset),
+		BackgroundColor3 = Color3.fromHex("#101010"),
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, parent)
+
 	local title = label({
 		Name = "Title",
-		Position = UDim2.fromOffset(18, 18),
-		Size = UDim2.new(1, -36, 0, 22),
+		Position = UDim2.fromOffset(16, hasSub and 13 or 13),
+		Size = UDim2.new(1, -32, 0, 20),
 		Text = titleText or "",
-		TextSize = 15,
+		TextSize = 14,
 		Font = Theme.Fonts.Bold,
 		TextColor3 = C.text,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, parent)
+		ZIndex = 3,
+	}, hdrBand)
 
-	if subtitleText and subtitleText ~= "" then
+	if hasSub then
 		label({
 			Name = "Subtitle",
-			Position = UDim2.fromOffset(18, 39),
-			Size = UDim2.new(1, -36, 0, 14),
+			Position = UDim2.fromOffset(16, 33),
+			Size = UDim2.new(1, -32, 0, 14),
 			Text = subtitleText,
 			TextSize = 10,
 			Font = Theme.Fonts.Regular,
-			TextColor3 = C.muted,
+			TextColor3 = Color3.fromHex("#6E6E6E"),
 			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, parent)
+			ZIndex = 3,
+		}, hdrBand)
 	end
 
-	local topOffset = (subtitleText and subtitleText ~= "") and 60 or 54
 	create("Frame", {
 		Name = "HeaderLine",
-		Position = UDim2.new(0, 14, 0, topOffset - 4),
-		Size = UDim2.new(1, -28, 0, 1),
+		Position = UDim2.new(0, 0, 0, topOffset),
+		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = C.borderSubtle,
 		BorderSizePixel = 0,
+		ZIndex = 3,
 	}, parent)
 
 	local scroller = create("ScrollingFrame", {
 		Name = "TabsScroller",
-		Position = UDim2.fromOffset(0, topOffset + 4),
-		Size = UDim2.new(1, 0, 1, -(topOffset + 4)),
+		Position = UDim2.fromOffset(0, topOffset + 1),
+		Size = UDim2.new(1, 0, 1, -(topOffset + 1)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 2,
@@ -286,8 +364,8 @@ function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ClipsDescendants = true,
 	}, parent)
-	Util.padding(scroller, 2, 10, 14, 10)
-	Util.list(scroller, 3)
+	Util.padding(scroller, 10, 10, 14, 10)
+	Util.list(scroller, 10)
 
 	maid:Give(scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		hover:Refresh()
@@ -352,7 +430,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		local header = create("Frame", {
 			Name = "Header",
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 24),
 			BackgroundTransparency = 1,
 		}, holder)
 
@@ -364,22 +442,22 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Text = "",
 		}, header)
 
-		arrow = Icons.create(header, "chevdown", 11, C.muted, UDim2.new(0, 14, 0.5, 0))
-		arrow.holder.Rotation = collapsed and -90 or 0
-
 		headerTitle = label({
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 28, 0.5, 0),
-			Size = UDim2.new(1, -36, 1, 0),
-			Text = cfg.Title,
-			TextSize = 11,
-			Font = Theme.Fonts.Medium,
-			TextColor3 = C.muted,
+			Position = UDim2.new(0, 10, 0.5, 0),
+			Size = UDim2.new(1, -34, 1, 0),
+			Text = string.upper(tostring(cfg.Title)),
+			TextSize = 9,
+			Font = Theme.Fonts.Bold,
+			TextColor3 = Color3.fromHex("#5C5C5C"),
 		}, header)
 
+		arrow = Icons.create(header, "chevdown", 10, Color3.fromHex("#525252"), UDim2.new(1, -12, 0.5, 0))
+		arrow.holder.Rotation = collapsed and -90 or 0
+
 		maid:Give(hover:Register(header, scroller, function(hovered)
-			tween(headerTitle, T.Fast, { TextColor3 = hovered and C.secondary or C.muted })
-			arrow.setColor(hovered and C.secondary or C.muted, T.Fast)
+			tween(headerTitle, T.Fast, { TextColor3 = hovered and C.secondary or Color3.fromHex("#5C5C5C") })
+			arrow.setColor(hovered and C.secondary or Color3.fromHex("#525252"), T.Fast)
 		end, function()
 			return false
 		end))
@@ -402,12 +480,13 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		addFrame = create("Frame", {
 			Name = "Add_" .. (cfg.Id or cfg.Title or tostring(order)),
 			LayoutOrder = 100000,
-			Size = UDim2.new(1, 0, 0, 34),
-			BackgroundColor3 = C.hover,
-			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 32),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 		}, items)
-		Util.corner(addFrame, R.Row)
+		Util.corner(addFrame, 9)
+		local addStroke = Util.stroke(addFrame, C.borderSubtle, 1)
 
 		local hit = create("TextButton", {
 			Name = "Hit",
@@ -417,21 +496,32 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Text = "",
 		}, addFrame)
 
-		local icon = Icons.create(addFrame, "plus", 14, C.muted, UDim2.new(0, 20, 0.5, 0))
+		local plusBadge = create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = C.cardSecondary,
+			BorderSizePixel = 0,
+		}, addFrame)
+		Util.corner(plusBadge, 5)
+		local icon = Icons.create(plusBadge, "plus", 10, C.secondary)
+
 		local name = label({
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 38, 0.5, 0),
-			Size = UDim2.new(1, -48, 1, 0),
+			Position = UDim2.new(0, 33, 0.5, 0),
+			Size = UDim2.new(1, -42, 1, 0),
 			Text = cfg.AddLabel or "Add",
-			TextSize = 12,
+			TextSize = 11,
 			Font = Theme.Fonts.Medium,
-			TextColor3 = C.muted,
+			TextColor3 = Color3.fromHex("#7A7A7A"),
 		}, addFrame)
 
 		maid:Give(hover:Register(addFrame, scroller, function(hovered)
-			tween(addFrame, T.Fast, { BackgroundTransparency = hovered and 0 or 1 })
-			icon.setColor(hovered and C.accent or C.muted, T.Fast)
-			tween(name, T.Fast, { TextColor3 = hovered and C.textSoft or C.muted })
+			tween(addFrame, T.Fast, { BackgroundColor3 = hovered and C.cardHover or Color3.fromHex("#111111") })
+			tween(addStroke, T.Fast, { Color = hovered and C.borderFocus or C.borderSubtle })
+			tween(plusBadge, T.Fast, { BackgroundColor3 = hovered and C.selected or C.cardSecondary })
+			icon.setColor(hovered and C.pureWhite or C.secondary, T.Fast)
+			tween(name, T.Fast, { TextColor3 = hovered and C.text or Color3.fromHex("#7A7A7A") })
 		end, function()
 			return false
 		end))
@@ -452,7 +542,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	}
 end
 
--- Creates a single 38px tab row with active blue accent bar, icon, name, count & hover actions.
+-- Creates a single 36px obsidian-glass tab row with crisp active highlight pill, indicator, icon, name & counter pill.
 function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover, maid, callbacks)
 	local pinned = cfg.Pinned == true or cfg.Locked == true
 
@@ -465,14 +555,25 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		BorderSizePixel = 0,
 	}, itemsParent)
 	Util.corner(row, R.Row)
-	local stroke = Util.stroke(row, C.border, 1, 1)
+	local stroke = Util.stroke(row, Color3.fromHex("#2E2E2E"), 1, 1)
+
+	local topGlint = create("Frame", {
+		Name = "Glint",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 1),
+		Size = UDim2.new(1, -18, 0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
 
 	local accentBar = create("Frame", {
 		Name = "Accent",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, 0),
-		Size = UDim2.fromOffset(3, 16),
-		BackgroundColor3 = C.accent,
+		Size = UDim2.fromOffset(2, 14),
+		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 3,
@@ -488,31 +589,43 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		ZIndex = 1,
 	}, row)
 
-	local icon = Icons.create(row, cfg.Icon or "dot", 16, C.secondary, UDim2.new(0, 22, 0.5, 0))
+	local icon = Icons.create(row, cfg.Icon or "dot", 15, Color3.fromHex("#737373"), UDim2.new(0, 20, 0.5, 0), 2)
 
 	local name = label({
 		Name = "Name",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 39, 0.5, 0),
-		Size = UDim2.new(1, -92, 1, 0),
+		Position = UDim2.new(0, 36, 0.5, 0),
+		Size = UDim2.new(1, -76, 1, 0),
 		Text = cfg.Name or cfg.Id,
 		TextSize = 12,
 		Font = Theme.Fonts.Medium,
-		TextColor3 = C.secondary,
+		TextColor3 = Color3.fromHex("#9A9A9A"),
 		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 2,
 	}, row)
+
+	local countPill = create("Frame", {
+		Name = "CountPill",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(24, 18),
+		BackgroundColor3 = Color3.fromHex("#252525"),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, row)
+	Util.corner(countPill, 6)
 
 	local count = label({
 		Name = "Count",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(36, 20),
+		Size = UDim2.fromScale(1, 1),
 		Text = cfg.Count ~= nil and tostring(cfg.Count) or "",
-		TextSize = 11,
+		TextSize = 10,
 		Font = Theme.Fonts.Mono,
 		TextColor3 = C.muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, row)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 3,
+	}, countPill)
 
 	local actions
 	if editable and not pinned then
@@ -567,18 +680,25 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		local lit = isActive or rowObj.hovered
 		local showActions = actions ~= nil and rowObj.hovered
 		tween(row, info, {
-			BackgroundColor3 = isActive and C.cardSecondary or C.hover,
+			BackgroundColor3 = isActive and Color3.fromHex("#1A1A1A") or Color3.fromHex("#141414"),
 			BackgroundTransparency = lit and 0 or 1,
 		})
-		tween(stroke, info, { Transparency = isActive and 0 or 1 })
+		tween(stroke, info, { Transparency = isActive and 0.15 or 1 })
+		tween(topGlint, info, { BackgroundTransparency = isActive and 0.80 or 1 })
 		tween(accentBar, info, { BackgroundTransparency = isActive and 0 or 1 })
-		local tone = isActive and C.text or (rowObj.hovered and C.textSoft or C.secondary)
-		icon.setColor(isActive and C.accentLight or tone, info)
+		local tone = isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#9A9A9A"))
+		icon.setColor(isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#707070")), info)
 		tween(name, info, { TextColor3 = tone })
+		local hasCount = count.Text ~= ""
+		local pillW = math.clamp(#count.Text * 7 + 12, 22, 36)
+		countPill.Size = UDim2.fromOffset(pillW, 18)
+		countPill.Visible = hasCount and not showActions
+		tween(countPill, info, { BackgroundTransparency = (isActive and hasCount) and 0 or 1 })
+		tween(count, info, { TextColor3 = isActive and C.textSoft or C.muted })
 		if actions then
 			actions.Visible = showActions
 		end
-		count.Visible = count.Text ~= "" and not showActions
+		count.Visible = hasCount and not showActions
 	end
 
 	hit.MouseButton1Click:Connect(function()

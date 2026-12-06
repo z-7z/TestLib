@@ -375,11 +375,11 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 	local function formatHero(val, prefix, suffix)
 		local out = ""
 		if prefix and prefix ~= "" then
-			out ..= string.format('<font color="#A2A2B2" size="18">%s</font>', Util.escape(prefix))
+			out ..= string.format('<font color="#A0A0A0" size="18">%s</font>', Util.escape(prefix))
 		end
 		out ..= Util.escape(val or "0")
 		if suffix and suffix ~= "" then
-			out ..= string.format('<font color="#A2A2B2" size="16">%s</font>', Util.escape(suffix))
+			out ..= string.format('<font color="#A0A0A0" size="16">%s</font>', Util.escape(suffix))
 		end
 		return out
 	end
@@ -434,7 +434,7 @@ function Widgets.HeroMetricCard(tab, cfg, parentOverride, propsOverride)
 				Text = tostring(item.Value or ""),
 				TextSize = 11,
 				Font = F.Regular,
-				TextColor3 = Color3.fromHex("#C2C2CE"),
+				TextColor3 = Color3.fromHex("#C6C6C6"),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
@@ -790,7 +790,7 @@ function Widgets.TabbedTable(tab, cfg, parentOverride, propsOverride)
 				ZIndex = 5,
 			}, rBtn)
 
-			local primaryColor = isSelected and C.pureWhite or Color3.fromHex("#A8A8B6")
+			local primaryColor = isSelected and C.pureWhite or Color3.fromHex("#A4A4A4")
 			local valueColor = isSelected and C.pureWhite or C.secondary
 
 			label({
@@ -1335,7 +1335,7 @@ function Widgets.SpotlightCard(tab, cfg, parentOverride, propsOverride)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = pos,
 			Size = size,
-			BackgroundColor3 = isCenter and C.pureWhite or Color3.fromHex("#181820"),
+			BackgroundColor3 = isCenter and C.pureWhite or Color3.fromHex("#141414"),
 			BackgroundTransparency = isCenter and 0 or 0.12,
 			AutoButtonColor = false,
 			Text = "",
@@ -1799,7 +1799,7 @@ function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.fromOffset(38, 38),
-		BackgroundColor3 = Color3.fromHex("#28252D"),
+		BackgroundColor3 = Color3.fromHex("#1D1D1D"),
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, card)
@@ -2045,7 +2045,7 @@ function Widgets.StatRow(tab, cards, height)
 	end
 
 	for i, cfg in cards do
-		local cell
+		local cell, cellOuter
 		local isDonut = cfg.Chart == "donut"
 		if hasUnified and not isDonut then
 			local share = 1 / leftCount
@@ -2056,6 +2056,7 @@ function Widgets.StatRow(tab, cards, height)
 				BackgroundTransparency = 1,
 				ZIndex = 2,
 			}, leftContainer)
+			cellOuter = cell
 			if i > 1 then
 				create("Frame", {
 					Name = "Sep",
@@ -2067,18 +2068,30 @@ function Widgets.StatRow(tab, cards, height)
 				}, cell)
 			end
 		elseif hasUnified and isDonut then
-			cell = Util.card(row, {
+			cellOuter = Util.card(row, {
 				Name = "Stat_" .. i,
 				Position = UDim2.new(0.71, 6, 0, 0),
 				Size = UDim2.new(0.29, -6, 1, 0),
-			}, R.Card, C.border, cfg.Glow)
+			}, R.Card, C.border, cfg.Glow or "subtle")
+			cell = create("Frame", {
+				Name = "Inner",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 2,
+			}, cellOuter)
 		else
 			local share = 1 / count
-			cell = Util.card(row, {
+			cellOuter = Util.card(row, {
 				Name = "Stat_" .. i,
 				Position = UDim2.new((i - 1) * share, i > 1 and (gap * 0.5) or 0, 0, 0),
 				Size = UDim2.new(share, -(gap * (count - 1) / count), 1, 0),
-			}, R.Card, C.border, cfg.Glow)
+			}, R.Card, C.border, cfg.Glow or "subtle")
+			cell = create("Frame", {
+				Name = "Inner",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 2,
+			}, cellOuter)
 		end
 
 		padding(cell, 16, 16, 16, 16)
@@ -2100,7 +2113,7 @@ function Widgets.StatRow(tab, cards, height)
 			ZIndex = 3,
 		}, hdr)
 
-		local handle = { Instance = cell, TitleLabel = titleLbl }
+		local handle = { Instance = cellOuter, TitleLabel = titleLbl }
 
 		if isDonut then
 			local donut = Charts.Donut(cell, 74, 10, UDim2.fromOffset(0, 31))
@@ -2187,9 +2200,24 @@ function Widgets.StatRow(tab, cards, height)
 				donut:SetData(tostring(val or ""), segs)
 			end
 		elseif cfg.Chart == "segments" then
+			if cfg.Value then
+				label({
+					Position = UDim2.fromOffset(0, 36),
+					Size = UDim2.new(1, 0, 0, 26),
+					RichText = true,
+					Text = cfg.Suffix
+							and string.format('%s<font color="#7A7A7A" size="12"> %s</font>', Util.escape(cfg.Value), Util.escape(cfg.Suffix))
+						or Util.escape(cfg.Value),
+					TextSize = 20,
+					Font = F.Bold,
+					TextColor3 = C.text,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, cell)
+			end
 			local metrics = cfg.Metrics or {}
 			local mRow = create("Frame", {
-				Position = UDim2.new(0, 0, 1, -68),
+				Position = UDim2.new(0, 0, 1, -66),
 				Size = UDim2.new(1, 0, 0, 38),
 				BackgroundTransparency = 1,
 				ZIndex = 3,
@@ -2214,7 +2242,7 @@ function Widgets.StatRow(tab, cards, height)
 					Position = UDim2.fromOffset(0, 14),
 					Size = UDim2.new(1, -6, 0, 20),
 					RichText = true,
-					Text = m.Unit and string.format('%s<font color="#8C8C9A" size="8"> %s</font>', Util.escape(m.Value), Util.escape(m.Unit))
+					Text = m.Unit and string.format('%s<font color="#8A8A8A" size="8"> %s</font>', Util.escape(m.Value), Util.escape(m.Unit))
 						or Util.escape(m.Value or ""),
 					TextSize = 11,
 					Font = F.Bold,
@@ -2234,7 +2262,7 @@ function Widgets.StatRow(tab, cards, height)
 			function handle:SetMetric(index, value, unit)
 				local lbl = mLabels[index]
 				if lbl then
-					lbl.Text = unit and string.format('%s<font color="#8C8C9A" size="8"> %s</font>', Util.escape(value), Util.escape(unit))
+					lbl.Text = unit and string.format('%s<font color="#8A8A8A" size="8"> %s</font>', Util.escape(value), Util.escape(unit))
 						or Util.escape(value)
 				end
 			end
@@ -2257,7 +2285,7 @@ function Widgets.StatRow(tab, cards, height)
 
 			local function formatVal(v, suf)
 				if suf and suf ~= "" then
-					return string.format('%s<font color="#6E6E7C" size="14">%s</font>', Util.escape(v), Util.escape(suf))
+					return string.format('%s<font color="#6E6E6E" size="14">%s</font>', Util.escape(v), Util.escape(suf))
 				end
 				return Util.escape(v or "")
 			end
@@ -2342,68 +2370,84 @@ end
 
 -- 2. Mini chart card & row
 function Widgets.buildMiniChartCard(parent, cfg, props)
-	local card = Util.card(parent, props or {}, R.Card, C.border, cfg.Glow)
-	padding(card, 14, 16, 12, 16)
+	local card = Util.card(parent, props or {}, R.Card, C.border, cfg.Glow or "subtle")
+	local body = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, card)
+	padding(body, 14, 16, 12, 16)
 
 	label({
-		Size = UDim2.new(1, -30, 0, 16),
+		Size = UDim2.new(1, -34, 0, 16),
 		Text = cfg.Title or "Activity",
 		TextSize = 11,
 		Font = F.Medium,
-		TextColor3 = C.textSoft,
+		TextColor3 = C.secondary,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 3,
-	}, card)
+	}, body)
 
 	if cfg.Icon then
 		local badge = create("Frame", {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(22, 22),
-			BackgroundColor3 = C.cardSecondary,
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = Color3.fromHex("#1A1A1A"),
 			BorderSizePixel = 0,
 			ZIndex = 3,
-		}, card)
-		corner(badge, 7)
-		stroke(badge, C.borderSubtle, 1)
-		Icons.create(badge, cfg.Icon, 11, C.secondary)
+		}, body)
+		corner(badge, 8)
+		stroke(badge, Color3.fromHex("#2B2B2B"), 1)
+		Icons.create(badge, cfg.Icon, 12, C.textSoft)
 	end
 
 	local valLbl = label({
 		Position = UDim2.fromOffset(0, 20),
-		Size = UDim2.new(1, -26, 0, 20),
+		Size = UDim2.new(1, -34, 0, 22),
 		Text = tostring(cfg.Value or ""),
-		TextSize = 14,
+		TextSize = 18,
 		Font = F.Bold,
 		TextColor3 = C.text,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 3,
-	}, card)
+	}, body)
 
 	local subLbl = label({
-		Position = UDim2.fromOffset(0, 39),
+		Position = UDim2.fromOffset(0, 42),
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = tostring(cfg.Subtitle or ""),
 		TextSize = 9,
 		Font = F.Regular,
-		TextColor3 = C.muted,
+		TextColor3 = Color3.fromHex("#6E6E6E"),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 3,
-	}, card)
+	}, body)
+
+	-- Faint reference hairline behind mini plot
+	create("Frame", {
+		Name = "GuideLine",
+		Position = UDim2.new(0, 0, 1, -24),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#1A1A1A"),
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, body)
 
 	local chart
 	if cfg.Kind == "bars" then
-		chart = Charts.SteppedBars(card, UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 1, -44))
+		chart = Charts.SteppedBars(body, UDim2.new(1, 0, 0, 48), UDim2.new(0, 0, 1, -48))
 		chart:SetValues(cfg.Values or { 4, 7, 11, 10, 8, 6, 9, 10, 7, 5, 8, 6 })
 	elseif cfg.Kind == "area" then
-		chart = Charts.AreaLine(card, UDim2.new(1, 0, 0, 48), UDim2.new(0, 0, 1, -48))
+		chart = Charts.AreaLine(body, UDim2.new(1, 0, 0, 50), UDim2.new(0, 0, 1, -50))
 		chart:SetValues(cfg.Values or { 12, 18, 15, 24, 32, 28, 40, 36, 48, 42, 34, 44 })
 	else
-		chart = Charts.WaveLines(card, UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 1, -44))
+		chart = Charts.WaveLines(body, UDim2.new(1, 0, 0, 48), UDim2.new(0, 0, 1, -48))
 		chart:SetSeries(cfg.Series or {
-			{ freq = 2.0, phase = 0.2, amp = 0.72, color = C.accentLight, thickness = 1.6, transparency = 0.06 },
-			{ freq = 2.0, phase = 0.55, amp = 0.68, color = C.pink, thickness = 1.4, transparency = 0.22 },
-			{ freq = 1.7, phase = 2.1, amp = 0.56, color = C.muted, thickness = 1.2, transparency = 0.45 },
+			{ freq = 2.0, phase = 0.2, amp = 0.72, color = C.pureWhite, thickness = 1.6, transparency = 0.10 },
+			{ freq = 2.0, phase = 0.55, amp = 0.68, color = C.accentLight, thickness = 1.4, transparency = 0.18 },
+			{ freq = 1.7, phase = 2.1, amp = 0.56, color = Color3.fromHex("#4A4A4A"), thickness = 1.2, transparency = 0.35 },
 		})
 	end
 
@@ -2816,11 +2860,17 @@ function Widgets.CardStrip(tab, cfg)
 	cfg = cfg or {}
 	tab.sectionCounter += 1
 
-	local panel = Util.card(tab.Scroller, {
+	local outerPanel = Util.card(tab.Scroller, {
 		Name = "CardStrip",
 		LayoutOrder = tab.sectionCounter,
 		Size = UDim2.new(1, 0, 0, cfg.Footer and 172 or 150),
-	}, R.Card, C.border, cfg.Glow)
+	}, R.Card, C.border, cfg.Glow or "subtle")
+	local panel = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, outerPanel)
 	padding(panel, 16, 18, 12, 18)
 
 	local top = create("Frame", {
@@ -2900,28 +2950,27 @@ function Widgets.CardStrip(tab, cfg)
 	if cfg.ActionLabel then
 		local aBtn = create("TextButton", {
 			LayoutOrder = 3,
-			Size = UDim2.fromOffset(math.max(92, #cfg.ActionLabel * 7 + 34), 28),
-			BackgroundColor3 = C.cardGlass,
+			Size = UDim2.fromOffset(math.max(96, #cfg.ActionLabel * 6.8 + 34), 28),
+			BackgroundColor3 = Color3.fromHex("#EFEFEF"),
 			AutoButtonColor = false,
 			Text = "",
 			BorderSizePixel = 0,
 		}, rightBar)
 		corner(aBtn, R.Pill)
-		stroke(aBtn, C.borderFocus, 1, 0.35)
 		label({
 			Position = UDim2.fromOffset(12, 0),
 			Size = UDim2.new(1, -28, 1, 0),
 			Text = cfg.ActionLabel,
-			TextSize = 11,
-			Font = F.Medium,
-			TextColor3 = C.text,
+			TextSize = 10,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#090909"),
 		}, aBtn)
-		Icons.create(aBtn, "plus", 10, C.textSoft, UDim2.new(1, -14, 0.5, 0))
+		Icons.create(aBtn, "plus", 10, Color3.fromHex("#090909"), UDim2.new(1, -14, 0.5, 0))
 		aBtn.MouseEnter:Connect(function()
-			tween(aBtn, T.Fast, { BackgroundColor3 = C.selected })
+			tween(aBtn, T.Fast, { BackgroundColor3 = C.pureWhite })
 		end)
 		aBtn.MouseLeave:Connect(function()
-			tween(aBtn, T.Fast, { BackgroundColor3 = C.cardGlass })
+			tween(aBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#EFEFEF") })
 		end)
 		aBtn.MouseButton1Click:Connect(function()
 			if type(cfg.OnAction) == "function" then
@@ -2953,7 +3002,7 @@ function Widgets.CardStrip(tab, cfg)
 		end
 	end
 
-	local api = { Instance = panel, Scroller = scroller }
+	local api = { Instance = outerPanel, Scroller = scroller }
 
 	function api:SetItems(items)
 		Util.clearChildren(scroller, true)

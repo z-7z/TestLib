@@ -26,7 +26,7 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.1.0"
+Library.Version = "3.2.0"
 
 local Window = {}
 Window.__index = Window
@@ -380,7 +380,7 @@ function Window.new(config)
 		Name = "AvatarButton",
 		LayoutOrder = 3,
 		Size = UDim2.fromOffset(38, 38),
-		BackgroundColor3 = Color3.fromHex("#1F2937"),
+		BackgroundColor3 = Color3.fromHex("#1A1A1A"),
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
@@ -388,7 +388,7 @@ function Window.new(config)
 		ZIndex = 12,
 	}, rightCluster)
 	corner(avatarBtn, R.Pill)
-	stroke(avatarBtn, C.textSoft, 1.4, 0.15)
+	stroke(avatarBtn, Color3.fromHex("#363636"), 1.2, 0.1)
 
 	local avatarInitial = label({
 		Size = UDim2.fromScale(1, 1),
@@ -1601,6 +1601,9 @@ function Tab:AddSection(cfg)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ClipsDescendants = true,
 	}, R.Card, C.border, cfg.Glow)
+	if not cfg.Glow then
+		Util.topHighlight(card, 0.80, 6)
+	end
 
 	-- Keep content in its own ZIndex=2 AutomaticSize container so AmbientGlow stays flush edge-to-edge
 	local inner = create("Frame", {
@@ -1625,13 +1628,15 @@ function Tab:AddSection(cfg)
 		local subText = cfg.Subtitle or cfg.Description
 		local hasSub = subText ~= nil and subText ~= ""
 		local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
-		local hdrH = hasSub and 54 or 46
+		local hdrH = hasSub and 56 or 46
 
 		local hdr = create("Frame", {
 			Name = "Header",
 			LayoutOrder = 0,
 			Size = UDim2.new(1, 0, 0, hdrH),
-			BackgroundTransparency = 1,
+			BackgroundColor3 = Color3.fromHex("#141414"),
+			BackgroundTransparency = (cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue") and 0.45 or 0,
+			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
 		padding(hdr, 0, 18, 0, 18)
@@ -1642,21 +1647,21 @@ function Tab:AddSection(cfg)
 				Name = "IconTile",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.fromScale(0, 0.5),
-				Size = UDim2.fromOffset(26, 26),
-				BackgroundColor3 = C.cardGlass,
+				Size = UDim2.fromOffset(28, 28),
+				BackgroundColor3 = Color3.fromHex("#1D1D1D"),
 				BorderSizePixel = 0,
 				ZIndex = 4,
 			}, hdr)
-			corner(iconBox, 7)
-			stroke(iconBox, C.borderFocus, 1, 0.45)
-			Icons.create(iconBox, cfg.Icon, 12, C.accentLight, UDim2.fromScale(0.5, 0.5), 5)
-			textX = 36
+			corner(iconBox, 8)
+			stroke(iconBox, Color3.fromHex("#2F2F2F"), 1, 0.15)
+			Icons.create(iconBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
+			textX = 38
 		end
 
-		local badgeReserve = cfg.Badge and 98 or 0
+		local badgeReserve = cfg.Badge and 104 or 0
 		local title = label({
 			Name = "Title",
-			Position = UDim2.new(0, textX, 0, hasSub and 10 or 0),
+			Position = UDim2.new(0, textX, 0, hasSub and 11 or 0),
 			Size = UDim2.new(1, -(textX + badgeReserve), hasSub and 0 or 1, hasSub and 18 or 0),
 			Text = cfg.Title,
 			TextSize = 13,
@@ -1670,31 +1675,36 @@ function Tab:AddSection(cfg)
 		if hasSub then
 			label({
 				Name = "Subtitle",
-				Position = UDim2.new(0, textX, 0, 29),
+				Position = UDim2.new(0, textX, 0, 30),
 				Size = UDim2.new(1, -(textX + badgeReserve), 0, 14),
 				Text = tostring(subText),
 				TextSize = 10,
 				Font = F.Regular,
-				TextColor3 = C.secondary,
+				TextColor3 = Color3.fromHex("#7A7A7A"),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 4,
 			}, hdr)
 		end
 
 		if cfg.Badge and cfg.Badge ~= "" then
-			local toneFg = C.accentLight
-			local toneBg = C.accentPillBg
+			local toneFg = C.textSoft
+			local toneBg = Color3.fromHex("#1B1B1B")
+			local toneStroke = Color3.fromHex("#303030")
+			local dotColor = C.accentLight
+			local strokeTrans = 0.15
 			if cfg.BadgeTone == "green" or cfg.BadgeTone == "success" then
-				toneFg, toneBg = C.green, C.greenPillBg
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.green, C.greenPillBg, C.green, C.green, 0.68
 			elseif cfg.BadgeTone == "yellow" or cfg.BadgeTone == "warning" then
-				toneFg, toneBg = C.yellow, C.yellowPillBg
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.yellow, C.yellowPillBg, C.yellow, C.yellow, 0.68
 			elseif cfg.BadgeTone == "red" or cfg.BadgeTone == "error" then
-				toneFg, toneBg = C.red, C.redPillBg
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.red, C.redPillBg, C.red, C.red, 0.68
+			elseif cfg.BadgeTone == "violet" or cfg.BadgeTone == "accent" then
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.accentLight, C.accentPillBg, C.accentLight, C.accentLight, 0.68
 			elseif cfg.BadgeTone == "blue" then
-				toneFg, toneBg = C.blue, C.bluePillBg
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.blue, C.bluePillBg, C.blue, C.blue, 0.68
 			end
 			local bStr = tostring(cfg.Badge)
-			local bw = math.clamp(#bStr * 6.4 + 28, 56, 94)
+			local bw = math.clamp(#bStr * 6.4 + 28, 56, 98)
 			local pill = create("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(1, 0.5),
@@ -1704,20 +1714,20 @@ function Tab:AddSection(cfg)
 				BorderSizePixel = 0,
 				ZIndex = 4,
 			}, hdr)
-			corner(pill, 7)
-			stroke(pill, toneFg, 1, 0.72)
+			corner(pill, R.Pill)
+			stroke(pill, toneStroke, 1, strokeTrans)
 			local dot = create("Frame", {
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 8, 0.5, 0),
+				Position = UDim2.new(0, 9, 0.5, 0),
 				Size = UDim2.fromOffset(4, 4),
-				BackgroundColor3 = toneFg,
+				BackgroundColor3 = dotColor,
 				BorderSizePixel = 0,
 				ZIndex = 5,
 			}, pill)
 			corner(dot, R.Pill)
 			label({
 				Position = UDim2.fromOffset(16, 0),
-				Size = UDim2.new(1, -20, 1, 0),
+				Size = UDim2.new(1, -22, 1, 0),
 				Text = bStr,
 				TextSize = 9,
 				Font = F.Medium,
@@ -1731,7 +1741,7 @@ function Tab:AddSection(cfg)
 			Name = "HeaderDivider",
 			LayoutOrder = 1,
 			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = C.borderSubtle,
+			BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
@@ -1747,8 +1757,8 @@ function Tab:AddSection(cfg)
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	}, inner)
-	padding(section.Body, 10, 10, 12, 10)
-	Util.list(section.Body, 2)
+	padding(section.Body, 10, 12, 12, 12)
+	Util.list(section.Body, 4)
 
 	self.maid:Give(section)
 	return section
