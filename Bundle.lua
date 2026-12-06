@@ -20,14 +20,14 @@
 		└── Widgets (Widgets.lua)
 
 	Topological module order:
-		1. Theme (Theme.lua) [sha256:325230a32269] — deps: none
-		2. Util (Util.lua) [sha256:f5294c965f70] — deps: Theme
-		3. Icons (Icons.lua) [sha256:7fc5cad83d4d] — deps: Util
-		4. TabsBar (TabsBar.lua) [sha256:8a48b18a32be] — deps: Theme, Util, Icons
-		5. Elements (Elements.lua) [sha256:36b3cd7e4a90] — deps: Util, Theme, Icons
+		1. Theme (Theme.lua) [sha256:357540d016ce] — deps: none
+		2. Util (Util.lua) [sha256:8915c0aca9a3] — deps: Theme
+		3. Icons (Icons.lua) [sha256:a085f8aa8219] — deps: Util
+		4. TabsBar (TabsBar.lua) [sha256:73e8f610d9ce] — deps: Theme, Util, Icons
+		5. Elements (Elements.lua) [sha256:5007924c4fa6] — deps: Util, Theme, Icons
 		6. Charts (Charts.lua) [sha256:a7d4148eff68] — deps: Theme, Util
-		7. Widgets (Widgets.lua) [sha256:3e44d3191de4] — deps: Theme, Util, Icons, Charts
-		8. Library (Library.lua) [sha256:c17f90babf3e] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
+		7. Widgets (Widgets.lua) [sha256:1fc0cb514ed7] — deps: Theme, Util, Icons, Charts
+		8. Library (Library.lua) [sha256:773ca82cb4f7] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
 ]]
 
 local __nativeRequire = require
@@ -250,9 +250,12 @@ Theme.Radius = {
 }
 
 Theme.Tween = {
-	Fast = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	Slow = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	Press = TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+	Fast = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+	Slow = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+	Smooth = TweenInfo.new(0.38, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+	Spring = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	Bounce = TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	Press = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 }
 
 Theme.Sizes = {
@@ -793,6 +796,190 @@ function Util.newHover()
 	return hover
 end
 
+-- Soft circular expanding ink ripple inside a ClipsDescendants container.
+function Util.ripple(parent, color, startAlpha, duration)
+	if not parent or not parent.Parent then
+		return
+	end
+	local size = parent.AbsoluteSize
+	local maxDim = math.max(size.X > 0 and size.X or 160, size.Y > 0 and size.Y or 40) * 1.45
+	local ring = Util.create("Frame", {
+		Name = "Ripple",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(10, 10),
+		BackgroundColor3 = color or C.pureWhite,
+		BackgroundTransparency = startAlpha or 0.84,
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, parent)
+	Util.corner(ring, 999)
+	local info = TweenInfo.new(duration or 0.42, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+	local t = TweenService:Create(ring, info, {
+		Size = UDim2.fromOffset(maxDim, maxDim),
+		BackgroundTransparency = 1,
+	})
+	t.Completed:Once(function()
+		if ring.Parent then
+			ring:Destroy()
+		end
+	end)
+	t:Play()
+end
+
+-- Elastic UIScale bump (reuses PopScale child so repeated triggers never stack).
+function Util.pop(instance, peakScale, baseScale)
+	if not instance or not instance.Parent then
+		return
+	end
+	local scaleObj = instance:FindFirstChild("PopScale") or instance:FindFirstChildOfClass("UIScale")
+	if not scaleObj then
+		scaleObj = Util.create("UIScale", { Name = "PopScale", Scale = baseScale or 1 }, instance)
+	end
+	local rest = baseScale or 1
+	local up = Util.tween(scaleObj, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Scale = peakScale or 1.14,
+	})
+	if up then
+		up.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and scaleObj.Parent then
+				Util.tween(scaleObj, Theme.Tween.Spring or Theme.Tween.Fast, { Scale = rest })
+			end
+		end)
+	end
+end
+
+-- Playful damped wiggle for notification bell or alert icons.
+function Util.wiggle(instance, angle)
+	if not instance or not instance.Parent then
+		return
+	end
+	local a = angle or 14
+	local steps = { -a, a * 0.78, -a * 0.45, a * 0.2, 0 }
+	local stepInfo = TweenInfo.new(0.075, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local idx = 1
+	local function runNext()
+		if not instance.Parent or idx > #steps then
+			return
+		end
+		local target = steps[idx]
+		idx += 1
+		local t = Util.tween(instance, stepInfo, { Rotation = target })
+		if t then
+			t.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed then
+					runNext()
+				end
+			end)
+		end
+	end
+	runNext()
+end
+
+-- Gentle looping breathing pulse for live/synced status dots.
+function Util.pulseDot(dot, maid, period)
+	if not dot then
+		return
+	end
+	local alive = true
+	local ring = Util.create("Frame", {
+		Name = "PulseRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = dot.BackgroundColor3,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = math.max(1, dot.ZIndex - 1),
+	}, dot)
+	Util.corner(ring, 999)
+	local p = period or 1.8
+	local function stop()
+		alive = false
+		if ring.Parent then
+			ring:Destroy()
+		end
+	end
+	if maid then
+		maid:Give(stop)
+	end
+	dot.Destroying:Once(stop)
+	local function tickPulse()
+		if not alive or not dot.Parent or not ring.Parent then
+			return
+		end
+		if dot.Visible then
+			ring.Size = UDim2.fromScale(1, 1)
+			ring.BackgroundColor3 = dot.BackgroundColor3
+			ring.BackgroundTransparency = 0.45
+			local t = TweenService:Create(
+				ring,
+				TweenInfo.new(p * 0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1 }
+			)
+			t:Play()
+		end
+		task.delay(p, tickPulse)
+	end
+	task.delay(0.4, tickPulse)
+end
+
+-- Subtle periodic diagonal light sweep across a ClipsDescendants hero/banner card.
+function Util.shimmer(parent, maid, color, peakTrans, interval)
+	if not parent then
+		return
+	end
+	local alive = true
+	local overlay = Util.create("Frame", {
+		Name = "ShimmerSweep",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, parent)
+	local grad = Util.create("UIGradient", {
+		Rotation = 22,
+		Offset = Vector2.new(-1.3, 0),
+		Color = ColorSequence.new(color or C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.50, peakTrans or 0.93),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, overlay)
+	local function stop()
+		alive = false
+		if overlay.Parent then
+			overlay:Destroy()
+		end
+	end
+	if maid then
+		maid:Give(stop)
+	end
+	parent.Destroying:Once(stop)
+	local waitSec = interval or 4.6
+	local function tickShimmer()
+		if not alive or not parent.Parent or not overlay.Parent then
+			return
+		end
+		if Util.isVisible(parent) then
+			grad.Offset = Vector2.new(-1.25, 0)
+			local t = TweenService:Create(
+				grad,
+				TweenInfo.new(1.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+				{ Offset = Vector2.new(1.25, 0) }
+			)
+			t:Play()
+		end
+		task.delay(waitSec, tickShimmer)
+	end
+	task.delay(1.0, tickShimmer)
+	return overlay
+end
+
 return Util
 end)
 
@@ -837,7 +1024,54 @@ Icons.Shapes = {
 	close = { { 10, 10, 14, 2, "f", 1, 45 }, { 10, 10, 14, 2, "f", 1, -45 } },
 	logo = { { 10, 10, 16, 16, "o", 8 }, { 10, 10, 6, 6, "f", 3 } },
 	settings = { { 10, 5, 14, 2, "f", 1 }, { 10, 10, 14, 2, "f", 1 }, { 10, 15, 14, 2, "f", 1 }, { 6, 5, 4, 4, "f", 2 }, { 13, 10, 4, 4, "f", 2 }, { 7, 15, 4, 4, "f", 2 } },
-	star = { { 10, 10, 10, 10, "o", 2, 0 }, { 10, 10, 10, 10, "o", 2, 45 } },
+	star = {
+		{ 10, 10, 2.2, 13.6, "f", 1.1 },
+		{ 10, 10, 13.6, 2.2, "f", 1.1 },
+		{ 10, 10, 6.2, 6.2, "f", 1.4, 45 },
+	},
+	sparkle = {
+		{ 9.2, 10.2, 2.0, 12.6, "f", 1 },
+		{ 9.2, 10.2, 12.6, 2.0, "f", 1 },
+		{ 9.2, 10.2, 5.2, 5.2, "f", 1.2, 45 },
+		{ 15.6, 5.0, 2.6, 2.6, "f", 1.3 },
+	},
+	bag = {
+		{ 10, 11.8, 13.0, 9.8, "o", 2.0, 0, 1.4 },
+		{ 10, 6.4, 6.6, 5.2, "o", 3.3, 0, 1.4 },
+		{ 10, 9.6, 12.0, 1.2, "f", 0 },
+	},
+	tag = {
+		{ 10.2, 10.2, 10.4, 10.4, "o", 2.0, 45, 1.4 },
+		{ 8.2, 8.2, 2.4, 2.4, "f", 1.2 },
+	},
+	crown = {
+		{ 10, 14.4, 13.4, 2.2, "f", 0.9 },
+		{ 4.6, 10.4, 1.8, 7.6, "f", 0.8, -12 },
+		{ 15.4, 10.4, 1.8, 7.6, "f", 0.8, 12 },
+		{ 10, 9.4, 1.8, 9.0, "f", 0.8 },
+		{ 7.2, 10.4, 5.2, 1.6, "f", 0.7, 36 },
+		{ 12.8, 10.4, 5.2, 1.6, "f", 0.7, -36 },
+	},
+	box = {
+		{ 10, 11.2, 13.0, 10.4, "o", 1.8, 0, 1.4 },
+		{ 10, 6.6, 14.4, 3.2, "o", 1.2, 0, 1.3 },
+		{ 10, 11.4, 1.4, 9.2, "f", 0.5 },
+	},
+	compass = {
+		{ 10, 10, 14.2, 14.2, "o", 8, 0, 1.4 },
+		{ 10, 10, 3.6, 8.8, "f", 1.2, 42 },
+	},
+	rocket = {
+		{ 10.4, 9.6, 5.6, 11.2, "o", 3.0, 45, 1.4 },
+		{ 11.4, 8.6, 2.2, 2.2, "f", 1.1 },
+		{ 6.0, 14.0, 4.0, 1.8, "f", 0.8, -45 },
+		{ 5.0, 11.4, 2.8, 1.5, "f", 0.7, 15 },
+		{ 8.6, 15.0, 1.5, 2.8, "f", 0.7, -15 },
+	},
+	eye = {
+		{ 10, 10, 14.2, 8.6, "o", 99, 0, 1.4 },
+		{ 10, 10, 4.2, 4.2, "f", 99 },
+	},
 
 	-- Additional general-purpose icons
 	gear = {
@@ -1229,6 +1463,30 @@ function TabsBar.mountShell(parent, config)
 		Util.stroke(logo, Color3.fromHex("#3A3A3A"), 1, 0.15)
 	end
 	local logoIcon = Icons.create(logo, config.Logo or "lunor", 20, config.LogoColor or C.pureWhite, UDim2.fromScale(0.5, 0.5), 3)
+	local logoScale = create("UIScale", { Scale = 1 }, logo)
+	local logoHit = create("TextButton", {
+		Name = "Hit",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 4,
+	}, logo)
+	logoHit.MouseEnter:Connect(function()
+		tween(logoScale, T.Bounce or T.Fast, { Scale = 1.06 })
+	end)
+	logoHit.MouseLeave:Connect(function()
+		tween(logoScale, T.Fast, { Scale = 1 })
+	end)
+	logoHit.MouseButton1Down:Connect(function()
+		tween(logoScale, T.Press, { Scale = 0.9 })
+	end)
+	logoHit.MouseButton1Up:Connect(function()
+		tween(logoScale, T.Spring or T.Fast, { Scale = 1.04 })
+	end)
+	logoHit.MouseButton1Click:Connect(function()
+		Util.pop(logoIcon.holder, 1.18)
+	end)
 
 	-- Hairline divider below logo
 	create("Frame", {
@@ -1382,12 +1640,14 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	local icon = Icons.create(button, cfg.Icon or "dot", 18, C.secondary, UDim2.fromScale(0.5, 0.5), 3)
 
 	local hasCustomBadge = cfg.BadgeColor ~= nil
+	local badgeText = cfg.Badge ~= nil and tostring(cfg.Badge) or ""
+	local badgeW = math.clamp(#badgeText * 6 + 12, 18, 30)
 	local badgeFrame = create("Frame", {
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 14, 0.5, -13),
-		Size = UDim2.fromOffset(16, 15),
-		BackgroundColor3 = cfg.BadgeColor or Color3.fromHex("#EAEAEA"),
+		Size = UDim2.fromOffset(badgeW, 17),
+		BackgroundColor3 = cfg.BadgeColor or Color3.fromHex("#F0F0F0"),
 		BorderSizePixel = 0,
 		Visible = cfg.Badge ~= nil,
 		ZIndex = 5,
@@ -1396,10 +1656,10 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	Util.stroke(badgeFrame, C.sidebar, 1.5, 0)
 	local badgeLabel = label({
 		Size = UDim2.fromScale(1, 1),
-		Text = cfg.Badge ~= nil and tostring(cfg.Badge) or "",
-		TextSize = 8,
+		Text = badgeText,
+		TextSize = 10,
 		Font = Theme.Fonts.Bold,
-		TextColor3 = hasCustomBadge and C.pureWhite or Color3.fromHex("#090909"),
+		TextColor3 = hasCustomBadge and C.pureWhite or Color3.fromHex("#080808"),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 6,
 	}, badgeFrame)
@@ -1417,6 +1677,7 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 
 	function state.apply(instant)
 		local info = not instant and T.Fast or nil
+		local springInfo = not instant and (T.Spring or T.Fast) or nil
 		local isActive = isActiveFn()
 		tween(button, info, {
 			BackgroundColor3 = isActive and C.navActive or C.hover,
@@ -1426,12 +1687,12 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 			Color = isActive and C.navActiveBorder or C.border,
 			Transparency = isActive and 0.15 or (state.hovered and 0.35 or 1),
 		})
-		tween(indicator, info, {
+		tween(indicator, springInfo, {
 			BackgroundTransparency = isActive and 0 or 1,
-			Size = isActive and UDim2.fromOffset(3, 16) or UDim2.fromOffset(2, 6),
+			Size = isActive and UDim2.fromOffset(3, 18) or UDim2.fromOffset(2, 4),
 		})
 		tween(activeSheen, info, {
-			BackgroundTransparency = isActive and 0.72 or 1,
+			BackgroundTransparency = isActive and 0.70 or 1,
 		})
 		icon.setColor(isActive and C.pureWhite or (state.hovered and C.textSoft or Color3.fromHex("#707070")), info)
 	end
@@ -1443,10 +1704,16 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 			if hovered then
 				local titleText = tostring(cfg.Title)
 				shell.TooltipLabel.Text = titleText
-				shell.Tooltip.Size = UDim2.fromOffset(math.max(72, #titleText * 7 + 22), 26)
-				local relY = wrapper.AbsolutePosition.Y - shell.NavBar.AbsolutePosition.Y + shell.OuterPad + 8
-				shell.Tooltip.Position = UDim2.fromOffset(shell.OuterPad + shell.NavWidth + 8, relY)
+				shell.Tooltip.Size = UDim2.fromOffset(math.max(74, #titleText * 7.2 + 24), 26)
+				local relY = wrapper.AbsolutePosition.Y - shell.NavBar.AbsolutePosition.Y + shell.OuterPad + 7
+				local targetX = shell.OuterPad + shell.NavWidth + 8
+				shell.Tooltip.Position = UDim2.fromOffset(targetX - 6, relY)
+				shell.Tooltip.BackgroundTransparency = 0.45
 				shell.Tooltip.Visible = true
+				tween(shell.Tooltip, T.Fast, {
+					Position = UDim2.fromOffset(targetX, relY),
+					BackgroundTransparency = 0,
+				})
 			elseif shell.TooltipLabel.Text == tostring(cfg.Title) then
 				shell.Tooltip.Visible = false
 			end
@@ -1455,12 +1722,17 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		return false
 	end))
 
-	button.MouseButton1Click:Connect(onClick)
+	button.MouseButton1Click:Connect(function()
+		Util.pop(icon.holder, 1.18)
+		if onClick then
+			onClick()
+		end
+	end)
 	button.MouseButton1Down:Connect(function()
-		tween(press, T.Press, { Scale = 0.9 })
+		tween(press, T.Press, { Scale = 0.88 })
 	end)
 	button.MouseButton1Up:Connect(function()
-		tween(press, T.Fast, { Scale = 1 })
+		tween(press, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	button.MouseLeave:Connect(function()
 		tween(press, T.Fast, { Scale = 1 })
@@ -1557,14 +1829,23 @@ function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColo
 		ZIndex = 5,
 	}, parent)
 	Util.corner(button, 6)
+	local actScale = create("UIScale", { Scale = 1 }, button)
 	local icon = Icons.create(button, iconKey, 13, baseColor)
 	button.MouseEnter:Connect(function()
 		tween(button, T.Fast, { BackgroundTransparency = 0 })
 		icon.setColor(hoverColor, T.Fast)
+		tween(actScale, T.Bounce or T.Fast, { Scale = 1.08 })
 	end)
 	button.MouseLeave:Connect(function()
 		tween(button, T.Fast, { BackgroundTransparency = 1 })
 		icon.setColor(baseColor, T.Fast)
+		tween(actScale, T.Fast, { Scale = 1 })
+	end)
+	button.MouseButton1Down:Connect(function()
+		tween(actScale, T.Press, { Scale = 0.84 })
+	end)
+	button.MouseButton1Up:Connect(function()
+		tween(actScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	if onClick then
 		button.MouseButton1Click:Connect(onClick)
@@ -1617,17 +1898,17 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Position = UDim2.new(0, 10, 0.5, 0),
 			Size = UDim2.new(1, -34, 1, 0),
 			Text = string.upper(tostring(cfg.Title)),
-			TextSize = 9,
+			TextSize = 10,
 			Font = Theme.Fonts.Bold,
-			TextColor3 = Color3.fromHex("#5C5C5C"),
+			TextColor3 = Color3.fromHex("#767676"),
 		}, header)
 
-		arrow = Icons.create(header, "chevdown", 10, Color3.fromHex("#525252"), UDim2.new(1, -12, 0.5, 0))
+		arrow = Icons.create(header, "chevdown", 10, Color3.fromHex("#666666"), UDim2.new(1, -12, 0.5, 0))
 		arrow.holder.Rotation = collapsed and -90 or 0
 
 		maid:Give(hover:Register(header, scroller, function(hovered)
-			tween(headerTitle, T.Fast, { TextColor3 = hovered and C.secondary or Color3.fromHex("#5C5C5C") })
-			arrow.setColor(hovered and C.secondary or Color3.fromHex("#525252"), T.Fast)
+			tween(headerTitle, T.Fast, { TextColor3 = hovered and C.textSoft or Color3.fromHex("#767676") })
+			arrow.setColor(hovered and C.textSoft or Color3.fromHex("#666666"), T.Fast)
 		end, function()
 			return false
 		end))
@@ -1635,7 +1916,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		hit.MouseButton1Click:Connect(function()
 			collapsed = not collapsed
 			items.Visible = not collapsed
-			tween(arrow.holder, T.Slow, { Rotation = collapsed and -90 or 0 })
+			tween(arrow.holder, T.Spring or T.Slow, { Rotation = collapsed and -90 or 0 })
 			if onToggle then
 				onToggle(collapsed)
 			end
@@ -1654,9 +1935,11 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			BackgroundColor3 = Color3.fromHex("#111111"),
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
+			ClipsDescendants = true,
 		}, items)
 		Util.corner(addFrame, 9)
 		local addStroke = Util.stroke(addFrame, C.borderSubtle, 1)
+		local addScale = create("UIScale", { Scale = 1 }, addFrame)
 
 		local hit = create("TextButton", {
 			Name = "Hit",
@@ -1683,20 +1966,31 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Text = cfg.AddLabel or "Add",
 			TextSize = 11,
 			Font = Theme.Fonts.Medium,
-			TextColor3 = Color3.fromHex("#7A7A7A"),
+			TextColor3 = Color3.fromHex("#848484"),
 		}, addFrame)
 
 		maid:Give(hover:Register(addFrame, scroller, function(hovered)
 			tween(addFrame, T.Fast, { BackgroundColor3 = hovered and C.cardHover or Color3.fromHex("#111111") })
 			tween(addStroke, T.Fast, { Color = hovered and C.borderFocus or C.borderSubtle })
 			tween(plusBadge, T.Fast, { BackgroundColor3 = hovered and C.selected or C.cardSecondary })
+			tween(icon.holder, T.Spring or T.Fast, { Rotation = hovered and 90 or 0 })
 			icon.setColor(hovered and C.pureWhite or C.secondary, T.Fast)
-			tween(name, T.Fast, { TextColor3 = hovered and C.text or Color3.fromHex("#7A7A7A") })
+			tween(name, T.Fast, { TextColor3 = hovered and C.text or Color3.fromHex("#848484") })
 		end, function()
 			return false
 		end))
 
+		hit.MouseButton1Down:Connect(function()
+			tween(addScale, T.Press, { Scale = 0.97 })
+		end)
+		hit.MouseButton1Up:Connect(function()
+			tween(addScale, T.Spring or T.Fast, { Scale = 1 })
+		end)
+		hit.MouseLeave:Connect(function()
+			tween(addScale, T.Fast, { Scale = 1 })
+		end)
 		hit.MouseButton1Click:Connect(function()
+			Util.ripple(addFrame, C.pureWhite, 0.88, 0.36)
 			if onAdd then
 				onAdd()
 			end
@@ -1723,9 +2017,11 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		BackgroundColor3 = C.cardSecondary,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 	}, itemsParent)
 	Util.corner(row, R.Row)
 	local stroke = Util.stroke(row, Color3.fromHex("#2E2E2E"), 1, 1)
+	local rowScale = create("UIScale", { Scale = 1 }, row)
 
 	local topGlint = create("Frame", {
 		Name = "Glint",
@@ -1840,38 +2136,83 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		Icon = icon,
 		Name = name,
 		Count = count,
+		CountPill = countPill,
 		Actions = actions,
 		hovered = false,
 	}
 
+	function rowObj.bumpCount()
+		if not countPill.Parent or not countPill.Visible then
+			return
+		end
+		countPill.BackgroundColor3 = C.accent
+		countPill.BackgroundTransparency = 0.25
+		count.TextColor3 = C.pureWhite
+		Util.pop(countPill, 1.24)
+		task.delay(0.28, function()
+			if countPill.Parent then
+				local isActive = callbacks.isActive()
+				tween(countPill, T.Slow, {
+					BackgroundColor3 = Color3.fromHex("#262626"),
+					BackgroundTransparency = (isActive and count.Text ~= "") and 0 or 1,
+				})
+				tween(count, T.Slow, {
+					TextColor3 = isActive and Color3.fromHex("#EFEFEF") or Color3.fromHex("#7E7E7E"),
+				})
+			end
+		end)
+	end
+
 	function rowObj.apply(instant)
 		local info = not instant and T.Fast or nil
+		local springInfo = not instant and (T.Spring or T.Fast) or nil
 		local isActive = callbacks.isActive()
 		local lit = isActive or rowObj.hovered
 		local showActions = actions ~= nil and rowObj.hovered
+		local nudge = (not isActive and rowObj.hovered) and 2 or 0
 		tween(row, info, {
 			BackgroundColor3 = isActive and Color3.fromHex("#1A1A1A") or Color3.fromHex("#141414"),
 			BackgroundTransparency = lit and 0 or 1,
 		})
-		tween(stroke, info, { Transparency = isActive and 0.15 or 1 })
-		tween(topGlint, info, { BackgroundTransparency = isActive and 0.80 or 1 })
-		tween(accentBar, info, { BackgroundTransparency = isActive and 0 or 1 })
-		local tone = isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#9A9A9A"))
-		icon.setColor(isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#707070")), info)
-		tween(name, info, { TextColor3 = tone })
+		tween(stroke, info, { Transparency = isActive and 0.12 or 1 })
+		tween(topGlint, info, { BackgroundTransparency = isActive and 0.78 or 1 })
+		tween(accentBar, springInfo, {
+			BackgroundTransparency = isActive and 0 or 1,
+			Size = isActive and UDim2.fromOffset(2, 16) or UDim2.fromOffset(2, 4),
+		})
+		local tone = isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#9E9E9E"))
+		icon.setColor(isActive and C.pureWhite or (rowObj.hovered and C.textSoft or Color3.fromHex("#787878")), info)
+		tween(icon.holder, info, { Position = UDim2.new(0, 20 + nudge, 0.5, 0) })
+		tween(name, info, {
+			TextColor3 = tone,
+			Position = UDim2.new(0, 36 + nudge, 0.5, 0),
+		})
 		local hasCount = count.Text ~= ""
 		local pillW = math.clamp(#count.Text * 7 + 12, 22, 36)
 		countPill.Size = UDim2.fromOffset(pillW, 18)
 		countPill.Visible = hasCount and not showActions
-		tween(countPill, info, { BackgroundTransparency = (isActive and hasCount) and 0 or 1 })
-		tween(count, info, { TextColor3 = isActive and C.textSoft or C.muted })
+		tween(countPill, info, {
+			BackgroundColor3 = Color3.fromHex("#262626"),
+			BackgroundTransparency = (isActive and hasCount) and 0 or 1,
+		})
+		tween(count, info, { TextColor3 = isActive and Color3.fromHex("#EFEFEF") or Color3.fromHex("#7E7E7E") })
 		if actions then
 			actions.Visible = showActions
 		end
 		count.Visible = hasCount and not showActions
 	end
 
+	hit.MouseButton1Down:Connect(function()
+		tween(rowScale, T.Press, { Scale = 0.978 })
+	end)
+	hit.MouseButton1Up:Connect(function()
+		tween(rowScale, T.Spring or T.Fast, { Scale = 1 })
+	end)
+	hit.MouseLeave:Connect(function()
+		tween(rowScale, T.Fast, { Scale = 1 })
+	end)
 	hit.MouseButton1Click:Connect(function()
+		Util.ripple(row, C.pureWhite, 0.90, 0.36)
 		if callbacks.onSelect then
 			callbacks.onSelect()
 		end
@@ -1906,6 +2247,7 @@ function TabsBar.new(config)
 		Name = guiName,
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		AutoLocalize = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = config.DisplayOrder or 10,
 	}, parent)
@@ -2210,8 +2552,28 @@ local function nextOrder(section)
 	return section.counter
 end
 
-local function createRow(section, name, description, reserve)
+local function resolveTone(tone)
+	if tone == "violet" or tone == "accent" then
+		return C.accentLight, C.accentPillBg, C.accent
+	elseif tone == "green" or tone == "success" then
+		return C.green, C.greenPillBg, C.green
+	elseif tone == "yellow" or tone == "warning" then
+		return C.yellow, C.yellowPillBg, C.yellow
+	elseif tone == "red" or tone == "error" then
+		return C.red, C.redPillBg, C.red
+	elseif tone == "blue" or tone == "info" then
+		return C.blue, C.bluePillBg, C.blue
+	end
+	return Color3.fromHex("#D4D4D4"), Color3.fromHex("#1F1F1F"), Color3.fromHex("#343434")
+end
+
+local function createRow(section, name, description, reserve, cfg)
 	reserve = reserve or 84
+	cfg = cfg or {}
+	local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
+	local leftPad = hasIcon and 52 or 14
+	local fg, bg, br = resolveTone(cfg.IconTone or cfg.Tone)
+
 	local row = create("Frame", {
 		Name = name,
 		LayoutOrder = nextOrder(section),
@@ -2220,9 +2582,23 @@ local function createRow(section, name, description, reserve)
 		BackgroundColor3 = Color3.fromHex("#151515"),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 	}, section.Body)
 	Util.corner(row, 11)
-	local rowStroke = Util.stroke(row, Color3.fromHex("#1F1F1F"), 1)
+	local rowStroke = Util.stroke(row, Color3.fromHex("#242424"), 1)
+
+	-- Subtle animated left focus rail on hover
+	local hoverRail = create("Frame", {
+		Name = "HoverRail",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(2, 4),
+		BackgroundColor3 = (cfg.IconTone or cfg.Tone) and fg or C.pureWhite,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, row)
+	Util.corner(hoverRail, 99)
 
 	local hit = create("TextButton", {
 		Name = "Hit",
@@ -2233,13 +2609,31 @@ local function createRow(section, name, description, reserve)
 		ZIndex = 1,
 	}, row)
 
+	local iconBox, iconObj, iconStroke
+	if hasIcon then
+		local topAlign = cfg._topAlignIcon == true
+		iconBox = create("Frame", {
+			Name = "IconTile",
+			AnchorPoint = Vector2.new(0, topAlign and 0 or 0.5),
+			Position = topAlign and UDim2.fromOffset(12, 10) or UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = bg,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, row)
+		Util.corner(iconBox, 8)
+		iconStroke = Util.stroke(iconBox, br, 1, (cfg.IconTone or cfg.Tone) and 0.62 or 0.22)
+		iconObj = Icons.create(iconBox, cfg.Icon, 13, fg, UDim2.fromScale(0.5, 0.5), 3)
+	end
+
 	local info = create("Frame", {
 		Name = "Info",
 		Size = UDim2.new(1, -reserve, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		ZIndex = 2,
 	}, row)
-	Util.padding(info, 11, reserve == 0 and 14 or 0, 11, 14)
+	Util.padding(info, 11, reserve == 0 and 14 or 0, 11, leftPad)
 	Util.list(info, 2)
 
 	local title = label({
@@ -2263,20 +2657,50 @@ local function createRow(section, name, description, reserve)
 			Text = description,
 			TextSize = 11,
 			Font = Enum.Font.Gotham,
-			TextColor3 = Color3.fromHex("#7D7D7D"),
+			TextColor3 = Color3.fromHex("#828282"),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		}, info)
 	end
 
-	return row, hit, title, detail, info, rowStroke
+	local meta = {
+		stroke = rowStroke,
+		rail = hoverRail,
+		iconBox = iconBox,
+		icon = iconObj,
+		iconStroke = iconStroke,
+		iconFg = fg,
+		hasTone = (cfg.IconTone or cfg.Tone) ~= nil,
+	}
+	return row, hit, title, detail, info, meta
 end
 
-local function hoverRow(section, row, extra, rowStroke)
+local function hoverRow(section, row, extra, meta)
+	local rowStroke = type(meta) == "table" and meta.stroke or meta
+	local rail = type(meta) == "table" and meta.rail or nil
+	local iconBox = type(meta) == "table" and meta.iconBox or nil
+	local iconStroke = type(meta) == "table" and meta.iconStroke or nil
+	local hasTone = type(meta) == "table" and meta.hasTone or false
+	local iconScale = iconBox and create("UIScale", { Scale = 1 }, iconBox) or nil
+
 	local entry = section.Window.Hover:Register(row, section.Region, function(hovered)
-		tween(row, T.Fast, { BackgroundColor3 = hovered and Color3.fromHex("#1B1B1B") or Color3.fromHex("#151515") })
+		tween(row, T.Fast, { BackgroundColor3 = hovered and Color3.fromHex("#1C1C1C") or Color3.fromHex("#151515") })
 		if rowStroke then
-			tween(rowStroke, T.Fast, { Color = hovered and Color3.fromHex("#2E2E2E") or Color3.fromHex("#1F1F1F") })
+			tween(rowStroke, T.Fast, { Color = hovered and Color3.fromHex("#363636") or Color3.fromHex("#242424") })
+		end
+		if rail then
+			tween(rail, T.Spring or T.Fast, {
+				BackgroundTransparency = hovered and 0.25 or 1,
+				Size = hovered and UDim2.fromOffset(2, 16) or UDim2.fromOffset(2, 4),
+			})
+		end
+		if iconScale then
+			tween(iconScale, T.Bounce or T.Fast, { Scale = hovered and 1.07 or 1 })
+		end
+		if iconStroke then
+			tween(iconStroke, T.Fast, {
+				Transparency = hovered and (hasTone and 0.35 or 0.0) or (hasTone and 0.62 or 0.22),
+			})
 		end
 		if extra then
 			extra(hovered)
@@ -2327,20 +2751,49 @@ end
 function Elements.Button(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local actionText = cfg.ActionText
-	local chipW = actionText and math.clamp(#tostring(actionText) * 7.2 + 36, 66, 120) or 28
-	local row, hit, title, detail, _, rowStroke = createRow(section, cfg.Name or "Button", cfg.Description, chipW + 28)
+	local tone = cfg.ActionTone
+	local chipW = actionText and math.clamp(#tostring(actionText) * 7.5 + 40, 72, 140) or 34
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Button", cfg.Description, chipW + 28, cfg)
+
+	local baseBg = Color3.fromHex("#222222")
+	local hoverBg = Color3.fromHex("#2D2D2D")
+	local baseStroke = Color3.fromHex("#383838")
+	local hoverStroke = Color3.fromHex("#525252")
+	local baseText = Color3.fromHex("#E6E6E6")
+	local hoverText = C.pureWhite
+	local rippleColor = C.pureWhite
+	local baseStrokeTrans = 0
+
+	if tone == "primary" then
+		baseBg, hoverBg = C.pureWhite, Color3.fromHex("#E8E8E8")
+		baseStroke, hoverStroke = C.pureWhite, C.pureWhite
+		baseText, hoverText = Color3.fromHex("#090909"), Color3.fromHex("#090909")
+		rippleColor = C.pureWhite
+	elseif tone == "accent" or tone == "violet" then
+		baseBg, hoverBg = C.accent, C.accentLight
+		baseStroke, hoverStroke = C.accentLight, C.accentLight
+		baseText, hoverText = C.pureWhite, C.pureWhite
+		rippleColor = C.accentLight
+		baseStrokeTrans = 0.45
+	elseif tone == "green" or tone == "success" then
+		baseBg, hoverBg = C.greenPillBg, Color3.fromHex("#123624")
+		baseStroke, hoverStroke = C.green, C.green
+		baseText, hoverText = C.green, C.green
+		rippleColor = C.green
+		baseStrokeTrans = 0.55
+	end
 
 	local chip = create("Frame", {
 		Name = "ActionChip",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(chipW, 26),
-		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
+		Size = UDim2.fromOffset(chipW, 27),
+		BackgroundColor3 = baseBg,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(chip, 8)
-	local chipStroke = Util.stroke(chip, Color3.fromHex("#2F2F2F"), 1)
+	Util.corner(chip, tone == "primary" and 99 or 8)
+	local chipStroke = Util.stroke(chip, baseStroke, 1, baseStrokeTrans)
 
 	local icon, chipLbl
 	if actionText then
@@ -2349,29 +2802,40 @@ function Elements.Button(section, cfg)
 			Size = UDim2.new(1, -26, 1, 0),
 			Text = tostring(actionText),
 			TextSize = 10,
-			Font = Enum.Font.GothamMedium,
-			TextColor3 = C.textSoft,
+			Font = (tone == "primary" or tone == "accent") and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+			TextColor3 = baseText,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 3,
 		}, chip)
-		icon = Icons.create(chip, "arrowright", 11, C.secondary, UDim2.new(1, -13, 0.5, 0), 3)
+		icon = Icons.create(chip, "arrowright", 11, baseText, UDim2.new(1, -13, 0.5, 0), 3)
 	else
-		icon = Icons.create(chip, "arrowright", 12, C.secondary, UDim2.fromScale(0.5, 0.5), 3)
+		icon = Icons.create(chip, "arrowright", 13, baseText, UDim2.fromScale(0.5, 0.5), 3)
 	end
 	local press = create("UIScale", { Scale = 1 }, row)
 
 	hoverRow(section, row, function(hovered)
-		tween(chip, T.Fast, { BackgroundColor3 = hovered and Color3.fromHex("#282828") or Color3.fromHex("#1E1E1E") })
-		tween(chipStroke, T.Fast, { Color = hovered and Color3.fromHex("#424242") or Color3.fromHex("#2F2F2F") })
-		icon.setColor(hovered and C.pureWhite or C.secondary, T.Fast)
-		if chipLbl then
-			tween(chipLbl, T.Fast, { TextColor3 = hovered and C.pureWhite or C.textSoft })
+		tween(chip, T.Fast, { BackgroundColor3 = hovered and hoverBg or baseBg })
+		tween(chipStroke, T.Fast, { Color = hovered and hoverStroke or baseStroke })
+		icon.setColor(hovered and hoverText or baseText, T.Fast)
+		if actionText then
+			tween(icon.holder, T.Spring or T.Fast, {
+				Position = hovered and UDim2.new(1, -10, 0.5, 0) or UDim2.new(1, -13, 0.5, 0),
+			})
+		else
+			tween(icon.holder, T.Spring or T.Fast, {
+				Position = hovered and UDim2.new(0.5, 2, 0.5, 0) or UDim2.fromScale(0.5, 0.5),
+			})
 		end
-	end, rowStroke)
+		if chipLbl then
+			tween(chipLbl, T.Fast, { TextColor3 = hovered and hoverText or baseText })
+		end
+	end, rowMeta)
 
 	local object = { Instance = row, Type = "Button", Callback = cfg.Callback }
 
 	function object:Fire()
+		Util.ripple(row, rippleColor, 0.88, 0.42)
+		Util.pop(chip, 1.08)
 		safeCall(self.Callback)
 	end
 
@@ -2379,10 +2843,10 @@ function Elements.Button(section, cfg)
 		object:Fire()
 	end)
 	hit.MouseButton1Down:Connect(function()
-		tween(press, T.Press, { Scale = 0.988 })
+		tween(press, T.Press, { Scale = 0.985 })
 	end)
 	hit.MouseButton1Up:Connect(function()
-		tween(press, T.Fast, { Scale = 1 })
+		tween(press, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	hit.MouseLeave:Connect(function()
 		tween(press, T.Fast, { Scale = 1 })
@@ -2393,41 +2857,64 @@ end
 
 function Elements.Toggle(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, _, rowStroke = createRow(section, cfg.Name or "Toggle", cfg.Description, 66)
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Toggle", cfg.Description, 68, cfg)
 
 	local track = create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(40, 22),
-		BackgroundColor3 = Color3.fromHex("#222222"),
+		Size = UDim2.fromOffset(42, 23),
+		BackgroundColor3 = Color3.fromHex("#242424"),
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(track, 11)
-	local trackStroke = Util.stroke(track, Color3.fromHex("#323232"), 1)
+	Util.corner(track, 12)
+	local trackStroke = Util.stroke(track, Color3.fromHex("#363636"), 1)
 
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 3, 0.5, 0),
-		Size = UDim2.fromOffset(16, 16),
-		BackgroundColor3 = C.secondary,
+		Size = UDim2.fromOffset(17, 17),
+		BackgroundColor3 = Color3.fromHex("#8A8A8A"),
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, track)
-	Util.corner(knob, 8)
+	Util.corner(knob, 9)
 
 	local object = { Instance = row, Type = "Toggle", Value = cfg.Default == true, Callback = cfg.Callback }
 
 	local function render(animate)
 		local info = animate and T.Fast or nil
-		tween(track, info, { BackgroundColor3 = object.Value and C.accent or Color3.fromHex("#222222") })
-		tween(trackStroke, info, { Color = object.Value and C.accentLight or Color3.fromHex("#323232"), Transparency = object.Value and 0.45 or 0 })
-		tween(knob, info, {
-			Position = object.Value and UDim2.new(0, 21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
-			BackgroundColor3 = object.Value and C.pureWhite or Color3.fromHex("#7D7D7D"),
+		local springInfo = animate and (T.Spring or T.Fast) or nil
+		tween(track, info, { BackgroundColor3 = object.Value and C.accent or Color3.fromHex("#242424") })
+		tween(trackStroke, info, {
+			Color = object.Value and C.accentLight or Color3.fromHex("#363636"),
+			Transparency = object.Value and 0.35 or 0,
 		})
+		if animate then
+			-- Tactile squash-and-stretch capsule slide
+			local stretchX = object.Value and 14 or 5
+			local s = tween(knob, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = UDim2.fromOffset(22, 16),
+				Position = UDim2.new(0, stretchX, 0.5, 0),
+				BackgroundColor3 = object.Value and C.pureWhite or Color3.fromHex("#8A8A8A"),
+			})
+			if s then
+				s.Completed:Once(function(state)
+					if state == Enum.PlaybackState.Completed and knob.Parent then
+						tween(knob, springInfo, {
+							Size = UDim2.fromOffset(17, 17),
+							Position = object.Value and UDim2.new(0, 22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+						})
+					end
+				end)
+			end
+		else
+			knob.Size = UDim2.fromOffset(17, 17)
+			knob.Position = object.Value and UDim2.new(0, 22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+			knob.BackgroundColor3 = object.Value and C.pureWhite or Color3.fromHex("#8A8A8A")
+		end
 	end
 
 	function object:SetValue(value, silent)
@@ -2447,9 +2934,10 @@ function Elements.Toggle(section, cfg)
 	end
 
 	render(false)
-	hoverRow(section, row, nil, rowStroke)
+	hoverRow(section, row, nil, rowMeta)
 
 	hit.MouseButton1Click:Connect(function()
+		Util.ripple(row, object.Value and C.pureWhite or C.accentLight, 0.90, 0.38)
 		object:SetValue(not object.Value)
 	end)
 
@@ -2497,7 +2985,9 @@ end
 
 function Elements.Slider(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, info, rowStroke = createRow(section, cfg.Name or "Slider", cfg.Description, 0)
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, hit, title, detail, info, rowMeta = createRow(section, cfg.Name or "Slider", cfg.Description, 0, rowCfg)
 	title.Size = UDim2.new(1, -86, 0, 18)
 
 	local min = cfg.Min or 0
@@ -2516,12 +3006,12 @@ function Elements.Slider(section, cfg)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 10),
 		Size = UDim2.fromOffset(54, 22),
-		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
+		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
 	Util.corner(valueBadge, 6)
-	Util.stroke(valueBadge, Color3.fromHex("#2E2E2E"), 1)
+	local badgeStroke = Util.stroke(valueBadge, Color3.fromHex("#303030"), 1)
 
 	local valueLabel = label({
 		Name = "Value",
@@ -2631,7 +3121,9 @@ function Elements.Slider(section, cfg)
 		then
 			dragging = true
 			section.Region.ScrollingEnabled = false
-			tween(knob, T.Fast, { Size = UDim2.fromOffset(15, 15) })
+			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(17, 17) })
+			tween(badgeStroke, T.Fast, { Color = C.accentLight })
+			tween(valueLabel, T.Fast, { TextColor3 = C.pureWhite })
 			update(input.Position.X)
 		end
 	end)
@@ -2660,21 +3152,25 @@ function Elements.Slider(section, cfg)
 			if section.Region.Parent then
 				section.Region.ScrollingEnabled = true
 			end
-			tween(knob, T.Fast, { Size = UDim2.fromOffset(13, 13) })
+			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(13, 13) })
+			tween(badgeStroke, T.Fast, { Color = Color3.fromHex("#303030") })
+			tween(valueLabel, T.Fast, { TextColor3 = C.textSoft })
 		end
 	end))
 
 	render(false)
-	hoverRow(section, row, nil, rowStroke)
+	hoverRow(section, row, nil, rowMeta)
 
 	return finish(section, cfg, object, row, title, detail)
 end
 
 function Elements.Dropdown(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, info, rowStroke = createRow(section, cfg.Name or "Dropdown", cfg.Description, 0)
-	title.Size = UDim2.new(1, -210, 0, 18)
-	hit.Size = UDim2.new(1, 0, 0, 42)
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, hit, title, detail, info, rowMeta = createRow(section, cfg.Name or "Dropdown", cfg.Description, 0, rowCfg)
+	title.Size = UDim2.new(1, -196, 0, 18)
+	hit.Size = UDim2.new(1, 0, 0, 44)
 
 	local multi = cfg.Multi == true
 	local options = table.clone(cfg.Options or {})
@@ -2724,6 +3220,8 @@ function Elements.Dropdown(section, cfg)
 	Util.padding(list, 4, 4, 4, 4)
 	Util.list(list, 2)
 
+	local listScale = create("UIScale", { Scale = 1 }, list)
+
 	local function refreshText()
 		local names = {}
 		for _, option in options do
@@ -2738,7 +3236,10 @@ function Elements.Dropdown(section, cfg)
 		for option, item in items do
 			local on = selected[option] == true
 			tween(item.label, T.Fast, { TextColor3 = on and C.text or C.secondary })
-			tween(item.dot, T.Fast, { BackgroundTransparency = on and 0 or 1 })
+			tween(item.dot, T.Spring or T.Fast, {
+				BackgroundTransparency = on and 0 or 1,
+				Size = on and UDim2.fromOffset(6, 6) or UDim2.fromOffset(2, 2),
+			})
 		end
 	end
 
@@ -2763,14 +3264,16 @@ function Elements.Dropdown(section, cfg)
 	function object:Open()
 		self.Opened = true
 		list.Visible = true
-		tween(arrow.holder, T.Slow, { Rotation = 180 })
-		tween(pillStroke, T.Fast, { Color = Color3.fromHex("#464646") })
+		listScale.Scale = 0.96
+		tween(listScale, T.Spring or T.Fast, { Scale = 1 })
+		tween(arrow.holder, T.Spring or T.Slow, { Rotation = 180 })
+		tween(pillStroke, T.Fast, { Color = C.accentLight })
 	end
 
 	function object:Close()
 		self.Opened = false
 		list.Visible = false
-		tween(arrow.holder, T.Slow, { Rotation = 0 })
+		tween(arrow.holder, T.Spring or T.Slow, { Rotation = 0 })
 		tween(pillStroke, T.Fast, { Color = Color3.fromHex("#2E2E2E") })
 		for _, item in items do
 			item.button.BackgroundTransparency = 1
@@ -2827,9 +3330,11 @@ function Elements.Dropdown(section, cfg)
 			Util.corner(mark, 3)
 			button.MouseEnter:Connect(function()
 				tween(button, T.Fast, { BackgroundTransparency = 0 })
+				tween(text, T.Fast, { Position = UDim2.fromOffset(13, 0) })
 			end)
 			button.MouseLeave:Connect(function()
 				tween(button, T.Fast, { BackgroundTransparency = 1 })
+				tween(text, T.Fast, { Position = UDim2.fromOffset(10, 0) })
 			end)
 			button.MouseButton1Click:Connect(function()
 				choose(option)
@@ -2878,9 +3383,9 @@ function Elements.Dropdown(section, cfg)
 	refreshText()
 	hoverRow(section, row, function(hovered)
 		if not object.Opened then
-			tween(pillStroke, T.Fast, { Color = hovered and Color3.fromHex("#3E3E3E") or Color3.fromHex("#2E2E2E") })
+			tween(pillStroke, T.Fast, { Color = hovered and Color3.fromHex("#424242") or Color3.fromHex("#2E2E2E") })
 		end
-	end, rowStroke)
+	end, rowMeta)
 
 	hit.MouseButton1Click:Connect(function()
 		if object.Opened then
@@ -2895,7 +3400,7 @@ end
 
 function Elements.Input(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, _, rowStroke = createRow(section, cfg.Name or "Input", cfg.Description, 200)
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Input", cfg.Description, 200, cfg)
 
 	local box = create("TextBox", {
 		Name = "Box",
@@ -2931,11 +3436,13 @@ function Elements.Input(section, cfg)
 	end
 
 	box.Focused:Connect(function()
-		tween(stroke, T.Fast, { Color = C.accent })
+		tween(stroke, T.Fast, { Color = C.accentLight })
+		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#222222") })
 	end)
 
 	box.FocusLost:Connect(function(enterPressed)
 		tween(stroke, T.Fast, { Color = Color3.fromHex("#2E2E2E") })
+		tween(box, T.Fast, { BackgroundColor3 = Color3.fromHex("#1D1D1D") })
 		object.Value = box.Text
 		safeCall(object.Callback, box.Text, enterPressed)
 	end)
@@ -2952,14 +3459,14 @@ function Elements.Input(section, cfg)
 		return self.Value
 	end
 
-	hoverRow(section, row, nil, rowStroke)
+	hoverRow(section, row, nil, rowMeta)
 
 	return finish(section, cfg, object, row, title, detail)
 end
 
 function Elements.Keybind(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, _, rowStroke = createRow(section, cfg.Name or "Keybind", cfg.Description, 110)
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Keybind", cfg.Description, 110, cfg)
 
 	local button = create("TextButton", {
 		Name = "Key",
@@ -3011,6 +3518,7 @@ function Elements.Keybind(section, cfg)
 		end
 		self.Value = value
 		render()
+		Util.pop(button, 1.15)
 		if not silent then
 			safeCall(self.Changed, value)
 		end
@@ -3023,6 +3531,7 @@ function Elements.Keybind(section, cfg)
 	local function startListening()
 		listening = true
 		render()
+		Util.pop(button, 1.08)
 	end
 
 	button.MouseButton1Click:Connect(startListening)
@@ -3043,12 +3552,13 @@ function Elements.Keybind(section, cfg)
 			return
 		end
 		if not processed and object.Value and input.KeyCode == object.Value then
+			Util.pop(button, 1.16)
 			safeCall(object.Callback)
 		end
 	end))
 
 	render()
-	hoverRow(section, row, nil, rowStroke)
+	hoverRow(section, row, nil, rowMeta)
 
 	return finish(section, cfg, object, row, title, detail)
 end
@@ -3057,29 +3567,78 @@ function Elements.Paragraph(section, cfg)
 	cfg = type(cfg) == "string" and { Title = "Info", Content = cfg } or cfg or {}
 	section.counter = section.counter + 1
 
+	local fg, bg, br = resolveTone(cfg.Tone)
+	local railColor = cfg.Color or (cfg.Tone and fg or Color3.fromHex("#DCDCDC"))
+	local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
+	local hasBadge = cfg.Badge ~= nil and cfg.Badge ~= ""
+
 	local row = create("Frame", {
 		Name = "Paragraph",
 		LayoutOrder = section.counter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromHex("#161616"),
+		BackgroundColor3 = Color3.fromHex("#171717"),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, section.Body)
 	Util.corner(row, 11)
-	Util.stroke(row, Color3.fromHex("#252525"), 1)
+	local pStroke = Util.stroke(row, Color3.fromHex("#282828"), 1)
+	Util.topHighlight(row, 0.86, 1)
 
 	-- Crisp left accent bar inside callout
 	local rail = create("Frame", {
 		Name = "AccentRail",
 		Position = UDim2.new(0, 6, 0, 10),
 		Size = UDim2.new(0, 2, 1, -20),
-		BackgroundColor3 = cfg.Color or Color3.fromHex("#D4D4D4"),
+		BackgroundColor3 = railColor,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, row)
 	Util.corner(rail, 99)
+
+	local leftPad = 18
+	if hasIcon then
+		local iconBox = create("Frame", {
+			Name = "IconTile",
+			Position = UDim2.fromOffset(16, 11),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = bg,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, row)
+		Util.corner(iconBox, 7)
+		Util.stroke(iconBox, br, 1, cfg.Tone and 0.6 or 0.25)
+		Icons.create(iconBox, cfg.Icon, 12, fg, UDim2.fromScale(0.5, 0.5), 4)
+		leftPad = 52
+	end
+
+	local badgeW = 0
+	if hasBadge then
+		local bfg, bbg, bbr = resolveTone(cfg.BadgeTone or cfg.Tone)
+		local bStr = tostring(cfg.Badge)
+		badgeW = math.clamp(#bStr * 6.4 + 20, 46, 92)
+		local pill = create("Frame", {
+			Name = "Badge",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 10),
+			Size = UDim2.fromOffset(badgeW, 20),
+			BackgroundColor3 = bbg,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, row)
+		Util.corner(pill, 99)
+		Util.stroke(pill, bbr, 1, (cfg.BadgeTone or cfg.Tone) and 0.62 or 0.25)
+		label({
+			Size = UDim2.fromScale(1, 1),
+			Text = bStr,
+			TextSize = 9,
+			Font = Enum.Font.GothamMedium,
+			TextColor3 = bfg,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 4,
+		}, pill)
+	end
 
 	local contentBox = create("Frame", {
 		Name = "Inner",
@@ -3088,13 +3647,13 @@ function Elements.Paragraph(section, cfg)
 		BackgroundTransparency = 1,
 		ZIndex = 2,
 	}, row)
-	Util.padding(contentBox, 11, 14, 11, 18)
+	Util.padding(contentBox, 11, 14, 12, leftPad)
 	Util.list(contentBox, 3)
 
 	local title = label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, badgeW > 0 and -(badgeW + 8) or 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cfg.Title or "",
 		TextSize = 12,
@@ -3113,10 +3672,14 @@ function Elements.Paragraph(section, cfg)
 		Text = cfg.Content or "",
 		TextSize = 11,
 		Font = Enum.Font.Gotham,
-		TextColor3 = Color3.fromHex("#888888"),
+		TextColor3 = Color3.fromHex("#8B8B8B"),
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	}, contentBox)
+
+	section.maid:Give(section.Window.Hover:Register(row, section.Region, function(hovered)
+		tween(pStroke, T.Fast, { Color = hovered and Color3.fromHex("#3A3A3A") or Color3.fromHex("#282828") })
+	end, nil))
 
 	local object = { Instance = row, Type = "Paragraph" }
 	function object:SetTitle(text)
@@ -3134,6 +3697,47 @@ function Elements.Paragraph(section, cfg)
 	end
 	section.maid:Give(row)
 	return object
+end
+
+function Elements.Divider(section, text)
+	section.counter = section.counter + 1
+	local hasText = type(text) == "string" and text ~= ""
+	local frame = create("Frame", {
+		Name = "Divider",
+		LayoutOrder = section.counter,
+		Size = UDim2.new(1, 0, 0, hasText and 20 or 10),
+		BackgroundTransparency = 1,
+	}, section.Body)
+
+	if hasText then
+		local lbl = label({
+			Position = UDim2.fromOffset(4, 0),
+			Size = UDim2.new(0, 0, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Text = string.upper(text),
+			TextSize = 9,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = Color3.fromHex("#686868"),
+		}, frame)
+		local lineX = math.clamp(#text * 6.5 + 16, 48, 180)
+		create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, lineX, 0.5, 0),
+			Size = UDim2.new(1, -(lineX + 4), 0, 1),
+			BackgroundColor3 = Color3.fromHex("#222222"),
+			BorderSizePixel = 0,
+		}, frame)
+		return { Instance = frame, Label = lbl, Type = "Divider" }
+	end
+
+	create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.new(1, -8, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#222222"),
+		BorderSizePixel = 0,
+	}, frame)
+	return { Instance = frame, Type = "Divider" }
 end
 
 return Elements
@@ -5336,6 +5940,7 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 		corner(pb, 6)
 		pillBtns[i] = pb
 		pb.MouseButton1Click:Connect(function()
+			Util.pop(pb, 1.12)
 			applyRange(i)
 			if type(cfg.OnRangeChange) == "function" then
 				task.spawn(cfg.OnRangeChange, r, i)
@@ -5959,6 +6564,7 @@ function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 						tween(st, T.Fast, { Color = C.border })
 					end)
 					tile.MouseButton1Click:Connect(function()
+						Util.pop(tile, 0.96)
 						if type(it.Callback) == "function" then
 							task.spawn(it.Callback, it)
 						end
@@ -5988,6 +6594,9 @@ end
 function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "BannerCard", cfg.Height or 66, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
+	if cfg.Shimmer then
+		Util.shimmer(card, tab and tab.maid, C.pureWhite, 0.94, cfg.ShimmerInterval or 4.5)
+	end
 	padding(card, 12, 18, 12, 18)
 
 	local tile = create("Frame", {
@@ -6168,6 +6777,16 @@ function Widgets.BentoRow(tab, cfg)
 		end
 		function slot:AddMiniChart(c)
 			return Widgets.buildMiniChartCard(frame, c, { Name = "MiniChart", Size = UDim2.fromScale(1, 1) })
+		end
+		function slot:AddCardGrid(c)
+			return Widgets.CardGrid(tab, c, frame, { Name = "CardGrid", Size = UDim2.fromScale(1, 1) })
+		end
+		function slot:AddSection(c)
+			return tab:AddSection(c, frame, {
+				Name = "Section",
+				Size = UDim2.fromScale(1, 1),
+				AutomaticSize = Enum.AutomaticSize.None,
+			})
 		end
 		return slot
 	end
@@ -7136,10 +7755,10 @@ function Widgets.CardStrip(tab, cfg)
 	Util.hlist(scroller, 10, Enum.VerticalAlignment.Center)
 
 	navArrow("chevleft", 1, function()
-		scroller.CanvasPosition = Vector2.new(math.max(0, scroller.CanvasPosition.X - 210), 0)
+		tween(scroller, T.Slow, { CanvasPosition = Vector2.new(math.max(0, scroller.CanvasPosition.X - 216), 0) })
 	end)
 	navArrow("chevright", 2, function()
-		scroller.CanvasPosition = Vector2.new(scroller.CanvasPosition.X + 210, 0)
+		tween(scroller, T.Slow, { CanvasPosition = Vector2.new(scroller.CanvasPosition.X + 216, 0) })
 	end)
 
 	if cfg.ActionLabel then
@@ -7260,15 +7879,21 @@ function Widgets.CardStrip(tab, cfg)
 				Icons.create(ind, "check", 9, C.muted)
 			end
 
+			card.ClipsDescendants = true
+			local icScale = create("UIScale", { Scale = 1 }, icTile)
 			card.MouseEnter:Connect(function()
 				tween(card, T.Fast, { BackgroundColor3 = C.cardHover })
 				tween(st, T.Fast, { Color = C.borderFocus })
+				tween(icScale, T.Bounce or T.Fast, { Scale = 1.07 })
 			end)
 			card.MouseLeave:Connect(function()
 				tween(card, T.Fast, { BackgroundColor3 = C.card })
 				tween(st, T.Fast, { Color = C.border })
+				tween(icScale, T.Fast, { Scale = 1 })
 			end)
 			card.MouseButton1Click:Connect(function()
+				Util.ripple(card, fg, 0.88, 0.36)
+				Util.pop(ind, 1.2)
 				if type(it.Callback) == "function" then
 					task.spawn(it.Callback, it)
 				end
@@ -7277,6 +7902,663 @@ function Widgets.CardStrip(tab, cfg)
 	end
 
 	api:SetItems(cfg.Items)
+	return api
+end
+
+-- Responsive filterable bento CardGrid (ideal for Item Shops, HUD Modules, Presets, Catalogs)
+function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
+	cfg = cfg or {}
+	local cols = math.clamp(tonumber(cfg.Columns) or 3, 1, 4)
+	local gap = cfg.Gap or 10
+	local cardH = cfg.CardHeight or 146
+	local filters = cfg.Filters or cfg.Tabs or {}
+	local activeFilter = cfg.DefaultFilter or filters[1] or "All"
+	local allItems = cfg.Items or {}
+
+	local targetParent = parentOverride or tab.Scroller
+	if not parentOverride then
+		tab.sectionCounter += 1
+	end
+
+	local rootProps = {
+		Name = cfg.Name or "CardGrid",
+		LayoutOrder = parentOverride and 0 or tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+		ClipsDescendants = true,
+	}
+	if propsOverride then
+		for k, v in propsOverride do
+			rootProps[k] = v
+		end
+	end
+
+	local panel = Util.card(targetParent, rootProps, R.Card, C.border, cfg.Glow or "subtle")
+
+	local inner = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, panel)
+	Util.list(inner, 0)
+
+	local filterBtns = {}
+	local countLbl
+	local renderGrid
+
+	if cfg.Title or #filters > 0 then
+		local subText = cfg.Subtitle
+		local hasSub = subText ~= nil and subText ~= ""
+		local hdrH = hasSub and 56 or 48
+		local hdr = create("Frame", {
+			Name = "Header",
+			LayoutOrder = 0,
+			Size = UDim2.new(1, 0, 0, hdrH),
+			BackgroundColor3 = Color3.fromHex("#131313"),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, inner)
+		padding(hdr, 0, 16, 0, 16)
+
+		local textX = 0
+		if cfg.Icon then
+			local icBox = create("Frame", {
+				Name = "IconTile",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+				Size = UDim2.fromOffset(28, 28),
+				BackgroundColor3 = Color3.fromHex("#1D1D1D"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, hdr)
+			corner(icBox, 8)
+			stroke(icBox, Color3.fromHex("#303030"), 1, 0.12)
+			Icons.create(icBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
+			textX = 38
+		end
+
+		if cfg.Title then
+			label({
+				Name = "Title",
+				Position = UDim2.new(0, textX, 0, hasSub and 11 or 0),
+				Size = UDim2.new(0.46, -textX, hasSub and 0 or 1, hasSub and 18 or 0),
+				Text = tostring(cfg.Title),
+				TextSize = 13,
+				Font = F.Bold,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 4,
+			}, hdr)
+			if hasSub then
+				label({
+					Name = "Subtitle",
+					Position = UDim2.new(0, textX, 0, 30),
+					Size = UDim2.new(0.46, -textX, 0, 14),
+					Text = tostring(subText),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = Color3.fromHex("#7D7D7D"),
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 4,
+				}, hdr)
+			end
+		end
+
+		-- Right filter pills & counter chip
+		local rightBar = create("Frame", {
+			Name = "FilterBar",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.new(0.54, 0, 0, 28),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, hdr)
+		Util.hlist(rightBar, 6, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+		if #filters > 0 then
+			local dockW = 4
+			for i, fName in filters do
+				dockW += math.max(38, #tostring(fName) * 6.5 + 16) + (i > 1 and 2 or 0)
+			end
+			local pillDock = create("Frame", {
+				Name = "FilterDock",
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(dockW, 26),
+				BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, rightBar)
+			corner(pillDock, 9)
+			stroke(pillDock, Color3.fromHex("#242424"), 1)
+			padding(pillDock, 2, 2, 2, 2)
+			Util.hlist(pillDock, 2, Enum.VerticalAlignment.Center)
+
+			for i, fName in filters do
+				local str = tostring(fName)
+				local bw = math.max(38, #str * 6.5 + 16)
+				local fb = create("TextButton", {
+					Name = "Filter_" .. str,
+					LayoutOrder = i,
+					Size = UDim2.fromOffset(bw, 22),
+					BackgroundColor3 = Color3.fromHex("#222222"),
+					BackgroundTransparency = 1,
+					AutoButtonColor = false,
+					Text = str,
+					TextSize = 10,
+					Font = F.Medium,
+					TextColor3 = C.secondary,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					BorderSizePixel = 0,
+					ZIndex = 5,
+				}, pillDock)
+				corner(fb, 7)
+				local fStroke = stroke(fb, Color3.fromHex("#363636"), 1, 1)
+				filterBtns[str] = { btn = fb, stroke = fStroke }
+
+				fb.MouseEnter:Connect(function()
+					if activeFilter ~= str then
+						tween(fb, T.Fast, { TextColor3 = C.text })
+					end
+				end)
+				fb.MouseLeave:Connect(function()
+					if activeFilter ~= str then
+						tween(fb, T.Fast, { TextColor3 = C.secondary })
+					end
+				end)
+				fb.MouseButton1Click:Connect(function()
+					if activeFilter == str then
+						return
+					end
+					activeFilter = str
+					Util.pop(fb, 1.08)
+					renderGrid(true)
+					if type(cfg.OnFilterChange) == "function" then
+						task.spawn(cfg.OnFilterChange, str)
+					end
+				end)
+			end
+		end
+
+		if cfg.ShowCount ~= false then
+			local cPill = create("Frame", {
+				Name = "CountChip",
+				LayoutOrder = 2,
+				Size = UDim2.fromOffset(30, 22),
+				BackgroundColor3 = Color3.fromHex("#1B1B1B"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, rightBar)
+			corner(cPill, R.Pill)
+			stroke(cPill, Color3.fromHex("#2E2E2E"), 1)
+			countLbl = label({
+				Size = UDim2.fromScale(1, 1),
+				Text = "0",
+				TextSize = 9,
+				Font = F.Mono,
+				TextColor3 = C.textSoft,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 5,
+			}, cPill)
+		end
+
+		create("Frame", {
+			Name = "HeaderDivider",
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, inner)
+	end
+
+	local body = create("Frame", {
+		Name = "GridBody",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, inner)
+	padding(body, 12, 12, 12, 12)
+	Util.list(body, gap)
+
+	local function resolveCardAccent(tone)
+		if tone == "aurora" then
+			return Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), Color3.fromHex("#8B5CF6"), true
+		elseif tone == "green" or tone == "emerald" or tone == "success" then
+			return C.green, C.greenPillBg, C.green, false
+		elseif tone == "blue" or tone == "info" then
+			return C.blue, C.bluePillBg, C.blue, false
+		elseif tone == "yellow" or tone == "amber" or tone == "warning" then
+			return C.yellow, C.yellowPillBg, C.amber, false
+		elseif tone == "red" or tone == "danger" then
+			return C.red, C.redPillBg, C.red, false
+		elseif tone == "neutral" then
+			return Color3.fromHex("#DCDCDC"), Color3.fromHex("#222222"), Color3.fromHex("#666666"), false
+		end
+		return C.accentLight, C.accentPillBg, C.accent, false
+	end
+
+	local cardHandles = {}
+
+	local function updateFilterStyles(animate)
+		local info = animate and T.Fast or nil
+		for name, fb in filterBtns do
+			local on = name == activeFilter
+			tween(fb.btn, info, {
+				BackgroundTransparency = on and 0 or 1,
+				TextColor3 = on and C.pureWhite or C.secondary,
+			})
+			tween(fb.stroke, info, {
+				Transparency = on and 0.25 or 1,
+			})
+		end
+	end
+
+	renderGrid = function(animate)
+		Util.clearChildren(body, true)
+		cardHandles = {}
+		updateFilterStyles(animate)
+
+		local filtered = {}
+		for _, it in allItems do
+			if #filters == 0 or activeFilter == "All" or tostring(it.Category or "") == activeFilter then
+				table.insert(filtered, it)
+			end
+		end
+
+		if countLbl then
+			countLbl.Text = tostring(#filtered)
+			if animate and countLbl.Parent then
+				Util.pop(countLbl.Parent, 1.18)
+			end
+		end
+
+		if #filtered == 0 then
+			local empty = create("Frame", {
+				Name = "Empty",
+				Size = UDim2.new(1, 0, 0, 74),
+				BackgroundColor3 = Color3.fromHex("#131313"),
+				BorderSizePixel = 0,
+			}, body)
+			corner(empty, 11)
+			stroke(empty, Color3.fromHex("#222222"), 1)
+			label({
+				Size = UDim2.fromScale(1, 1),
+				Text = "No items in " .. tostring(activeFilter),
+				TextSize = 11,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, empty)
+			return
+		end
+
+		local totalGap = gap * (cols - 1)
+		local wScale = 1 / cols
+		local widthOffset = math.floor(-wScale * totalGap + 0.5)
+		local rowCount = math.ceil(#filtered / cols)
+
+		local idx = 0
+		for r = 1, rowCount do
+			local rowFrame = create("Frame", {
+				Name = "Row_" .. r,
+				LayoutOrder = r,
+				Size = UDim2.new(1, 0, 0, cardH),
+				BackgroundTransparency = 1,
+			}, body)
+
+			for c = 1, cols do
+				idx += 1
+				local it = filtered[idx]
+				if not it then
+					break
+				end
+
+				local leftPx = math.floor(((c - 1) * gap - ((c - 1) * wScale) * totalGap) + 0.5)
+				local fg, bg, washCol, isAurora = resolveCardAccent(it.Tone or "violet")
+				local isActive = it.Active == true
+
+				local tile = create("Frame", {
+					Name = "Card_" .. tostring(it.Id or idx),
+					Position = UDim2.new((c - 1) * wScale, leftPx, 0, 0),
+					Size = UDim2.new(wScale, widthOffset, 1, 0),
+					BackgroundColor3 = Color3.fromHex("#141414"),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+				}, rowFrame)
+				corner(tile, 13)
+				local tileStroke = stroke(tile, isActive and fg or Color3.fromHex("#252525"), 1, isActive and 0.45 or 0)
+				local tileScale = create("UIScale", { Scale = 1 }, tile)
+
+				-- Seamless atmospheric top gradient wash (pure vertical fade to zero — no hard edge)
+				local wash = create("Frame", {
+					Name = "ToneWash",
+					Size = UDim2.fromScale(1, 0.78),
+					BackgroundColor3 = C.pureWhite,
+					BackgroundTransparency = 0,
+					BorderSizePixel = 0,
+					ZIndex = 1,
+				}, tile)
+				if isAurora then
+					create("UIGradient", {
+						Rotation = 90,
+						Color = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, Color3.fromHex("#E8A7C8")),
+							ColorSequenceKeypoint.new(0.45, Color3.fromHex("#A845A8")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#141414")),
+						}),
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.78),
+							NumberSequenceKeypoint.new(0.48, 0.91),
+							NumberSequenceKeypoint.new(0.88, 0.99),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+					}, wash)
+				else
+					create("UIGradient", {
+						Rotation = 90,
+						Color = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, washCol),
+							ColorSequenceKeypoint.new(0.65, washCol),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#141414")),
+						}),
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.85),
+							NumberSequenceKeypoint.new(0.48, 0.94),
+							NumberSequenceKeypoint.new(0.88, 0.99),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+					}, wash)
+				end
+
+				local topLine = Util.topHighlight(tile, 0.58, 4)
+				topLine.BackgroundTransparency = isActive and 0 or 0.45
+
+				-- Staggered pop animation when switching categories
+				if animate then
+					tileScale.Scale = 0.93
+					local delaySec = (idx - 1) * 0.025
+					if delaySec > 0 then
+						task.delay(delaySec, function()
+							if tileScale.Parent then
+								tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+							end
+						end)
+					else
+						tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+					end
+				end
+
+				-- Optional diagonal shimmer on featured spotlight items
+				if it.Shimmer then
+					Util.shimmer(tile, tab and tab.maid, C.pureWhite, 0.93, 5.2)
+				end
+
+				-- Top strip: Icon tile + rarity/status tag pill
+				local icTile = create("Frame", {
+					Name = "IconTile",
+					Position = UDim2.fromOffset(13, 13),
+					Size = UDim2.fromOffset(34, 34),
+					BackgroundColor3 = bg,
+					BorderSizePixel = 0,
+					ZIndex = 3,
+				}, tile)
+				corner(icTile, 10)
+				local icStroke = stroke(icTile, fg, 1, 0.48)
+				local icScale = create("UIScale", { Scale = 1 }, icTile)
+				Icons.create(icTile, it.Icon or "star", 16, fg, UDim2.fromScale(0.5, 0.5), 4)
+
+				if it.Tag and it.Tag ~= "" then
+					local tagStr = tostring(it.Tag)
+					local tw = math.clamp(#tagStr * 6.0 + 18, 44, 88)
+					local tagPill = create("Frame", {
+						Name = "Tag",
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -12, 0, 14),
+						Size = UDim2.fromOffset(tw, 20),
+						BackgroundColor3 = isActive and C.greenPillBg or Color3.fromHex("#1C1C1C"),
+						BorderSizePixel = 0,
+						ZIndex = 3,
+					}, tile)
+					corner(tagPill, R.Pill)
+					stroke(tagPill, isActive and C.green or fg, 1, isActive and 0.55 or 0.65)
+					local tDot = create("Frame", {
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.new(0, 7, 0.5, 0),
+						Size = UDim2.fromOffset(4, 4),
+						BackgroundColor3 = isActive and C.green or fg,
+						BorderSizePixel = 0,
+						ZIndex = 4,
+					}, tagPill)
+					corner(tDot, R.Pill)
+					label({
+						Position = UDim2.fromOffset(14, 0),
+						Size = UDim2.new(1, -18, 1, 0),
+						Text = tagStr,
+						TextSize = 9,
+						Font = F.Medium,
+						TextColor3 = isActive and C.green or fg,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						ZIndex = 4,
+					}, tagPill)
+				end
+
+				-- Title & subtitle
+				label({
+					Name = "Title",
+					Position = UDim2.fromOffset(13, 55),
+					Size = UDim2.new(1, -26, 0, 17),
+					Text = tostring(it.Title or "Item"),
+					TextSize = 12,
+					Font = F.Bold,
+					TextColor3 = C.text,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				label({
+					Name = "Subtitle",
+					Position = UDim2.fromOffset(13, 73),
+					Size = UDim2.new(1, -26, 0, 26),
+					Text = tostring(it.Subtitle or ""),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = Color3.fromHex("#808080"),
+					TextWrapped = true,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer divider
+				create("Frame", {
+					Name = "FooterLine",
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 12, 1, -40),
+					Size = UDim2.new(1, -24, 0, 1),
+					BackgroundColor3 = Color3.fromHex("#212121"),
+					BorderSizePixel = 0,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer price / metric on left
+				local priceLbl = label({
+					Name = "Price",
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 13, 1, -11),
+					Size = UDim2.new(0.55, -13, 0, 20),
+					Text = tostring(it.Price or it.Meta or ""),
+					TextSize = 12,
+					Font = it.Price and F.Bold or F.Medium,
+					TextColor3 = it.Price and C.pureWhite or C.secondary,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer action button pill on right
+				local idleAct = tostring(it.ActionText or "Select")
+				local onAct = tostring(it.ActiveActionText or "Active")
+				local curAct = isActive and onAct or idleAct
+				local actW = math.clamp(math.max(#idleAct, #onAct) * 6.4 + 22, 58, 96)
+
+				local actBtn = create("TextButton", {
+					Name = "Action",
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.new(1, -12, 1, -9),
+					Size = UDim2.fromOffset(actW, 24),
+					BackgroundColor3 = isActive and C.pureWhite or Color3.fromHex("#212121"),
+					AutoButtonColor = false,
+					Text = curAct,
+					TextSize = 10,
+					Font = isActive and F.Bold or F.Medium,
+					TextColor3 = isActive and Color3.fromHex("#090909") or C.textSoft,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					BorderSizePixel = 0,
+					ZIndex = 5,
+				}, tile)
+				corner(actBtn, R.Pill)
+				local actStroke = stroke(actBtn, isActive and C.pureWhite or Color3.fromHex("#343434"), 1)
+
+				-- Invisible background hit button so clicking anywhere on the card works
+				local hit = create("TextButton", {
+					Name = "Hit",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					AutoButtonColor = false,
+					Text = "",
+					ZIndex = 4,
+				}, tile)
+
+				local function applyActiveState(on, anim)
+					local info = anim and T.Fast or nil
+					it.Active = on
+					isActive = on
+					tween(tileStroke, info, {
+						Color = on and fg or Color3.fromHex("#252525"),
+						Transparency = on and 0.38 or 0,
+					})
+					tween(actBtn, info, {
+						BackgroundColor3 = on and C.pureWhite or Color3.fromHex("#212121"),
+						TextColor3 = on and Color3.fromHex("#090909") or C.textSoft,
+					})
+					tween(actStroke, info, {
+						Color = on and C.pureWhite or Color3.fromHex("#343434"),
+					})
+					actBtn.Font = on and F.Bold or F.Medium
+					actBtn.Text = on and onAct or idleAct
+					if anim then
+						Util.pop(actBtn, 1.12)
+					end
+				end
+
+				local function setHover(hovered)
+					tween(tile, T.Fast, { BackgroundColor3 = hovered and Color3.fromHex("#191919") or Color3.fromHex("#141414") })
+					tween(tileStroke, T.Fast, {
+						Color = hovered and fg or (isActive and fg or Color3.fromHex("#252525")),
+						Transparency = hovered and 0.25 or (isActive and 0.38 or 0),
+					})
+					tween(icScale, T.Bounce or T.Fast, { Scale = hovered and 1.08 or 1 })
+					tween(icStroke, T.Fast, { Transparency = hovered and 0.18 or 0.48 })
+					if topLine then
+						tween(topLine, T.Fast, { BackgroundTransparency = hovered and 0 or (isActive and 0 or 0.45) })
+					end
+					if not isActive then
+						tween(actBtn, T.Fast, {
+							BackgroundColor3 = hovered and Color3.fromHex("#2C2C2C") or Color3.fromHex("#212121"),
+							TextColor3 = hovered and C.pureWhite or C.textSoft,
+						})
+					end
+				end
+
+				local function trigger()
+					Util.ripple(tile, fg, 0.86, 0.44)
+					if it.Toggleable then
+						applyActiveState(not isActive, true)
+					else
+						Util.pop(actBtn, 1.1)
+					end
+					if type(it.OnClick) == "function" then
+						task.spawn(it.OnClick, it, isActive, priceLbl)
+					elseif type(cfg.OnItemClick) == "function" then
+						task.spawn(cfg.OnItemClick, it, isActive)
+					end
+				end
+
+				hit.MouseEnter:Connect(function() setHover(true) end)
+				hit.MouseLeave:Connect(function()
+					setHover(false)
+					tween(tileScale, T.Fast, { Scale = 1 })
+				end)
+				hit.MouseButton1Down:Connect(function()
+					tween(tileScale, T.Press, { Scale = 0.975 })
+				end)
+				hit.MouseButton1Up:Connect(function()
+					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+				end)
+				hit.MouseButton1Click:Connect(trigger)
+
+				actBtn.MouseEnter:Connect(function() setHover(true) end)
+				actBtn.MouseButton1Down:Connect(function()
+					tween(tileScale, T.Press, { Scale = 0.975 })
+				end)
+				actBtn.MouseButton1Up:Connect(function()
+					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+				end)
+				actBtn.MouseButton1Click:Connect(trigger)
+
+				if it.Id then
+					cardHandles[it.Id] = {
+						setActive = applyActiveState,
+						priceLabel = priceLbl,
+						item = it,
+					}
+				end
+			end
+		end
+	end
+
+	renderGrid(false)
+
+	local api = { Instance = panel }
+	function api:SetItems(items)
+		allItems = items or {}
+		renderGrid(true)
+	end
+	function api:GetItems()
+		return allItems
+	end
+	function api:SetFilter(cat)
+		activeFilter = tostring(cat or "All")
+		renderGrid(true)
+	end
+	function api:GetFilter()
+		return activeFilter
+	end
+	function api:SetCardActive(id, on)
+		local h = cardHandles[id]
+		if h then
+			h.setActive(on == true, true)
+		else
+			for _, it in allItems do
+				if it.Id == id then
+					it.Active = on == true
+				end
+			end
+		end
+	end
+	function api:UpdatePrices(fn)
+		for _, h in cardHandles do
+			local txt = fn(h.item)
+			if txt ~= nil then
+				h.priceLabel.Text = tostring(txt)
+				h.item.Price = tostring(txt)
+			end
+		end
+	end
 	return api
 end
 
@@ -7315,7 +8597,7 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.2.0"
+Library.Version = "3.3.0"
 
 local Window = {}
 Window.__index = Window
@@ -7332,15 +8614,15 @@ Tab.__index = Tab
 local Section = {}
 Section.__index = Section
 
-local function setShown(group, shown, slide)
+local function setShown(group, shown, slideY, slideX)
 	if group:GetAttribute("Shown") == shown then
 		return
 	end
 	group:SetAttribute("Shown", shown)
 	if shown then
 		group.Visible = true
-		group.Position = UDim2.fromOffset(0, slide or 0)
-		tween(group, T.Slow, { GroupTransparency = 0, Position = UDim2.new() })
+		group.Position = UDim2.fromOffset(slideX or 0, slideY or 0)
+		tween(group, T.Smooth or T.Slow, { GroupTransparency = 0, Position = UDim2.new() })
 	else
 		local t = tween(group, T.Fast, { GroupTransparency = 1 })
 		t.Completed:Once(function(state)
@@ -7431,6 +8713,7 @@ function Window.new(config)
 		Name = name,
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		AutoLocalize = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = config.DisplayOrder or 10,
 	}, parent)
@@ -7441,7 +8724,7 @@ function Window.new(config)
 	local container = create("Frame", {
 		Name = "Container",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 16),
 		Size = UDim2.fromOffset(self.Size.X, self.Size.Y),
 		BackgroundColor3 = C.window,
 		BorderSizePixel = 0,
@@ -7452,6 +8735,8 @@ function Window.new(config)
 	self.Container = container
 
 	local uiScale = create("UIScale", { Scale = 1 }, container)
+	self._baseScale = 1
+	self._visible = true
 	local function updateScale()
 		local cam = Workspace.CurrentCamera
 		if not cam then
@@ -7459,13 +8744,21 @@ function Window.new(config)
 		end
 		local viewport = cam.ViewportSize
 		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.25)
-		uiScale.Scale = math.max(scale, 0.35)
+		self._baseScale = math.max(scale, 0.35)
+		if self._visible then
+			uiScale.Scale = self._baseScale
+		end
 	end
 	updateScale()
 	if Workspace.CurrentCamera then
 		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
 	end
 	self.UIScale = uiScale
+
+	-- Smooth entrance animation on initial mount
+	uiScale.Scale = self._baseScale * 0.94
+	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
+	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
 	-- Toast notification stack
 	self.NotifyHolder = create("Frame", {
@@ -7557,6 +8850,7 @@ function Window.new(config)
 	}, header)
 	corner(sbBtn, 10)
 	local sbStroke = stroke(sbBtn, C.border, 1)
+	local sbScale = create("UIScale", { Scale = 1 }, sbBtn)
 	local sbIcon = Icons.create(sbBtn, "sidebar", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
 	sbBtn.MouseEnter:Connect(function()
 		tween(sbBtn, T.Fast, { BackgroundColor3 = C.cardHover })
@@ -7566,7 +8860,14 @@ function Window.new(config)
 	sbBtn.MouseLeave:Connect(function()
 		tween(sbBtn, T.Fast, { BackgroundColor3 = C.card })
 		tween(sbStroke, T.Fast, { Color = C.border })
+		tween(sbScale, T.Fast, { Scale = 1 })
 		sbIcon.setColor(C.textSoft, T.Fast)
+	end)
+	sbBtn.MouseButton1Down:Connect(function()
+		tween(sbScale, T.Press, { Scale = 0.88 })
+	end)
+	sbBtn.MouseButton1Up:Connect(function()
+		tween(sbScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	sbBtn.MouseButton1Click:Connect(function()
 		self:ToggleSidebar()
@@ -7591,7 +8892,7 @@ function Window.new(config)
 		Name = "HeaderControls",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(312, 38),
+		Size = UDim2.fromOffset(356, 38),
 		BackgroundTransparency = 1,
 		ZIndex = 12,
 	}, header)
@@ -7640,7 +8941,9 @@ function Window.new(config)
 	}, rightCluster)
 	corner(bellBtn, R.Pill)
 	local bellStroke = stroke(bellBtn, C.border, 1)
-	Icons.create(bellBtn, "bell", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+	local bellScale = create("UIScale", { Scale = 1 }, bellBtn)
+	local bellIcon = Icons.create(bellBtn, "bell", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+	self._bellIcon = bellIcon
 
 	local bellDot = create("Frame", {
 		Name = "UnreadDot",
@@ -7653,15 +8956,25 @@ function Window.new(config)
 	}, bellBtn)
 	corner(bellDot, R.Pill)
 	stroke(bellDot, C.card, 1.5)
+	Util.pulseDot(bellDot, self.maid, 2.2)
 	self._bellDot = bellDot
 
 	bellBtn.MouseEnter:Connect(function()
 		tween(bellBtn, T.Fast, { BackgroundColor3 = C.cardHover })
 		tween(bellStroke, T.Fast, { Color = C.borderFocus })
+		bellIcon.setColor(C.pureWhite, T.Fast)
 	end)
 	bellBtn.MouseLeave:Connect(function()
 		tween(bellBtn, T.Fast, { BackgroundColor3 = C.card })
 		tween(bellStroke, T.Fast, { Color = C.border })
+		tween(bellScale, T.Fast, { Scale = 1 })
+		bellIcon.setColor(C.textSoft, T.Fast)
+	end)
+	bellBtn.MouseButton1Down:Connect(function()
+		tween(bellScale, T.Press, { Scale = 0.88 })
+	end)
+	bellBtn.MouseButton1Up:Connect(function()
+		tween(bellScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 
 	-- User profile avatar circle button
@@ -7677,7 +8990,22 @@ function Window.new(config)
 		ZIndex = 12,
 	}, rightCluster)
 	corner(avatarBtn, R.Pill)
-	stroke(avatarBtn, Color3.fromHex("#363636"), 1.2, 0.1)
+	local avatarStroke = stroke(avatarBtn, Color3.fromHex("#363636"), 1.2, 0.1)
+	local avatarScale = create("UIScale", { Scale = 1 }, avatarBtn)
+	avatarBtn.MouseEnter:Connect(function()
+		tween(avatarStroke, T.Fast, { Color = C.borderFocus, Transparency = 0 })
+		tween(avatarScale, T.Bounce or T.Fast, { Scale = 1.05 })
+	end)
+	avatarBtn.MouseLeave:Connect(function()
+		tween(avatarStroke, T.Fast, { Color = Color3.fromHex("#363636"), Transparency = 0.1 })
+		tween(avatarScale, T.Fast, { Scale = 1 })
+	end)
+	avatarBtn.MouseButton1Down:Connect(function()
+		tween(avatarScale, T.Press, { Scale = 0.9 })
+	end)
+	avatarBtn.MouseButton1Up:Connect(function()
+		tween(avatarScale, T.Spring or T.Fast, { Scale = 1 })
+	end)
 
 	local avatarInitial = label({
 		Size = UDim2.fromScale(1, 1),
@@ -7727,13 +9055,15 @@ function Window.new(config)
 	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
 
 	searchBox.Focused:Connect(function()
-		tween(searchStroke, T.Fast, { Color = C.accent })
+		tween(searchStroke, T.Fast, { Color = C.accentLight })
+		tween(searchPill, T.Slow, { Size = UDim2.fromOffset(252, 38), BackgroundColor3 = C.cardSecondary })
 		if searchBox.Text ~= "" then
 			self:_showSearchResults(searchBox.Text)
 		end
 	end)
 	searchBox.FocusLost:Connect(function()
 		tween(searchStroke, T.Fast, { Color = C.border })
+		tween(searchPill, T.Slow, { Size = UDim2.fromOffset(216, 38), BackgroundColor3 = C.card })
 	end)
 	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		local q = searchBox.Text
@@ -8038,6 +9368,9 @@ function Window:_togglePopover(key)
 		self.activePopover = key
 		self._popoverBackdrop.Visible = true
 		pop.Visible = true
+		local ps = pop:FindFirstChild("PopScale") or create("UIScale", { Name = "PopScale", Scale = 1 }, pop)
+		ps.Scale = 0.92
+		tween(ps, T.Spring or T.Fast, { Scale = 1 })
 	end
 end
 
@@ -8215,9 +9548,34 @@ function Window:SetSidebarOpen(open, instant)
 	end
 	self.sidebarOpen = open
 	local shell = self.Shell
-	local info = not instant and T.Slow or nil
+	local info = not instant and (T.Smooth or T.Slow) or nil
 	local targetX = open and shell.TotalWidth or shell.CollapsedWidth
-	shell.SidebarHolder.Visible = open
+	local sbH = -(shell.OuterPad * 2)
+	if open then
+		shell.SidebarHolder.Visible = true
+		if not instant then
+			shell.SidebarHolder.Size = UDim2.new(0, 0, 1, sbH)
+		end
+		tween(shell.SidebarHolder, info, {
+			Size = UDim2.new(0, shell.SidebarWidth, 1, sbH),
+		})
+	else
+		if instant then
+			shell.SidebarHolder.Size = UDim2.new(0, 0, 1, sbH)
+			shell.SidebarHolder.Visible = false
+		else
+			local t = tween(shell.SidebarHolder, info, {
+				Size = UDim2.new(0, 0, 1, sbH),
+			})
+			if t then
+				t.Completed:Once(function(state)
+					if state == Enum.PlaybackState.Completed and not self.sidebarOpen and shell.SidebarHolder.Parent then
+						shell.SidebarHolder.Visible = false
+					end
+				end)
+			end
+		end
+	end
 	tween(self.ContentFrame, info, {
 		Position = UDim2.fromOffset(targetX, shell.OuterPad),
 		Size = UDim2.new(1, -(targetX + shell.OuterPad), 1, -(shell.OuterPad * 2)),
@@ -8259,7 +9617,7 @@ function Window:_activate(nav, tab)
 			end
 		end
 		self.activeNav = nav
-		setShown(nav.Sidebar, true, 0)
+		setShown(nav.Sidebar, true, 0, -10)
 		for _, other in self.navs do
 			other:_applyState()
 		end
@@ -8285,7 +9643,7 @@ function Window:_activate(nav, tab)
 	end
 
 	if target then
-		setShown(target.Page, true, 8)
+		setShown(target.Page, true, 12, 0)
 	end
 
 	self:_updateBreadcrumb()
@@ -8385,6 +9743,9 @@ function Window:Notify(cfg)
 	if self.activePopover ~= "notif" then
 		self.unreadNotifs += 1
 		self._bellDot.Visible = true
+		if self._bellIcon and self._bellIcon.holder then
+			Util.wiggle(self._bellIcon.holder, 14)
+		end
 	else
 		self:_rebuildNotifPopover()
 	end
@@ -8392,24 +9753,43 @@ function Window:Notify(cfg)
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(290, 0),
+		Size = UDim2.fromOffset(296, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
 
 	local card = create("Frame", {
 		Name = "Card",
-		Position = UDim2.fromOffset(330, 0),
+		Position = UDim2.fromOffset(340, 0),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.cardSecondary,
+		BackgroundColor3 = Color3.fromHex("#141414"),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
 	corner(card, 12)
-	stroke(card, C.border, 1)
-	padding(card, 12, 14, 14, 14)
-	Util.list(card, 3)
+	stroke(card, Color3.fromHex("#2B2B2B"), 1)
+	Util.topHighlight(card, 0.82, 4)
+
+	local accentBar = create("Frame", {
+		Name = "AccentStripe",
+		Position = UDim2.new(0, 6, 0, 10),
+		Size = UDim2.new(0, 3, 1, -20),
+		BackgroundColor3 = tone,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, card)
+	corner(accentBar, 99)
+
+	local body = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, card)
+	padding(body, 11, 14, 13, 18)
+	Util.list(body, 3)
 
 	label({
 		Name = "Title",
@@ -8422,7 +9802,7 @@ function Window:Notify(cfg)
 		TextColor3 = C.text,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-	}, card)
+	}, body)
 
 	if cfg.Content and cfg.Content ~= "" then
 		label({
@@ -8436,7 +9816,7 @@ function Window:Notify(cfg)
 			TextColor3 = C.secondary,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
-		}, card)
+		}, body)
 	end
 
 	local bar = create("Frame", {
@@ -8446,18 +9826,20 @@ function Window:Notify(cfg)
 		Size = UDim2.new(1, 0, 0, 2),
 		BackgroundColor3 = tone,
 		BorderSizePixel = 0,
-		ZIndex = 2,
+		ZIndex = 4,
 	}, card)
 
 	local closed = false
 	local toast = {}
+	local toastScale = create("UIScale", { Scale = 1 }, card)
 
 	function toast:Close()
 		if closed then
 			return
 		end
 		closed = true
-		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(330, 0) })
+		tween(toastScale, T.Fast, { Scale = 0.94 })
+		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(340, 0) })
 		t.Completed:Once(function()
 			wrapper:Destroy()
 		end)
@@ -8469,13 +9851,13 @@ function Window:Notify(cfg)
 		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
-		ZIndex = 3,
+		ZIndex = 5,
 	}, card)
 	hit.MouseButton1Click:Connect(function()
 		toast:Close()
 	end)
 
-	tween(card, T.Slow, { Position = UDim2.fromOffset(0, 0) })
+	tween(card, T.Spring or T.Slow, { Position = UDim2.fromOffset(0, 0) })
 
 	if duration > 0 then
 		tween(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
@@ -8523,17 +9905,42 @@ function Window:LoadConfig(json)
 	return false
 end
 
-function Window:SetVisible(visible)
-	self.Gui.Enabled = visible
+function Window:SetVisible(visible, instant)
+	visible = visible == true
+	self._visible = visible
 	if visible then
+		self.Gui.Enabled = true
+		local target = self._baseScale or 1
+		if instant then
+			self.UIScale.Scale = target
+		else
+			self.UIScale.Scale = target * 0.93
+			tween(self.UIScale, T.Spring or T.Smooth, { Scale = target })
+		end
 		task.defer(function()
 			self.Hover:Refresh()
 		end)
+	else
+		self:_closePopovers()
+		if instant then
+			self.Gui.Enabled = false
+		else
+			local t = tween(self.UIScale, T.Fast, { Scale = (self._baseScale or 1) * 0.93 })
+			if t then
+				t.Completed:Once(function(state)
+					if state == Enum.PlaybackState.Completed and not self._visible and self.Gui.Parent then
+						self.Gui.Enabled = false
+					end
+				end)
+			else
+				self.Gui.Enabled = false
+			end
+		end
 	end
 end
 
 function Window:Toggle()
-	self:SetVisible(not self.Gui.Enabled)
+	self:SetVisible(not self._visible)
 end
 
 function Window:Destroy()
@@ -8557,8 +9964,13 @@ function Nav:_firstTab()
 end
 
 function Nav:SetBadge(value)
+	local str = value ~= nil and tostring(value) or ""
 	self.BadgeFrame.Visible = value ~= nil
-	self.BadgeLabel.Text = value ~= nil and tostring(value) or ""
+	self.BadgeLabel.Text = str
+	if value ~= nil then
+		self.BadgeFrame.Size = UDim2.fromOffset(math.clamp(#str * 6 + 12, 18, 30), 17)
+		Util.pop(self.BadgeFrame, 1.24)
+	end
 end
 
 function Nav:SetTitle(text)
@@ -8699,17 +10111,69 @@ function Group:AddTab(cfg)
 		Visible = cfg.HideHeader ~= true,
 	}, tab.Scroller)
 	padding(header, 2, 4, 4, 2)
-	Util.list(header, 4)
-	tab.PageTitle = label({
-		Name = "Title",
+	Util.list(header, 3)
+	local titleRow = create("Frame", {
+		Name = "TitleRow",
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+	}, header)
+	local headerBadgeW = 0
+	if cfg.Badge and cfg.Badge ~= "" then
+		local bStr = tostring(cfg.Badge)
+		headerBadgeW = math.clamp(#bStr * 6.5 + 28, 60, 118)
+		local bfg, bbg, bbr, bdot = C.textSoft, Color3.fromHex("#181818"), Color3.fromHex("#303030"), C.accentLight
+		local bStrokeT = 0.15
+		if cfg.BadgeTone == "green" or cfg.BadgeTone == "success" then
+			bfg, bbg, bbr, bdot, bStrokeT = C.green, C.greenPillBg, C.green, C.green, 0.65
+		elseif cfg.BadgeTone == "violet" or cfg.BadgeTone == "accent" then
+			bfg, bbg, bbr, bdot, bStrokeT = C.accentLight, C.accentPillBg, C.accentLight, C.accentLight, 0.65
+		elseif cfg.BadgeTone == "yellow" or cfg.BadgeTone == "warning" then
+			bfg, bbg, bbr, bdot, bStrokeT = C.yellow, C.yellowPillBg, C.yellow, C.yellow, 0.65
+		elseif cfg.BadgeTone == "blue" then
+			bfg, bbg, bbr, bdot, bStrokeT = C.blue, C.bluePillBg, C.blue, C.blue, 0.65
+		end
+		local hPill = create("Frame", {
+			Name = "HeaderBadge",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(headerBadgeW, 24),
+			BackgroundColor3 = bbg,
+			BorderSizePixel = 0,
+		}, titleRow)
+		corner(hPill, R.Pill)
+		stroke(hPill, bbr, 1, bStrokeT)
+		local hDot = create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			Size = UDim2.fromOffset(5, 5),
+			BackgroundColor3 = bdot,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, hPill)
+		corner(hDot, R.Pill)
+		if cfg.BadgeTone == "green" or cfg.BadgePulse then
+			Util.pulseDot(hDot, tab.maid, 2.1)
+		end
+		label({
+			Position = UDim2.fromOffset(18, 0),
+			Size = UDim2.new(1, -24, 1, 0),
+			Text = bStr,
+			TextSize = 10,
+			Font = F.Medium,
+			TextColor3 = bfg,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, hPill)
+	end
+	tab.PageTitle = label({
+		Name = "Title",
+		Size = UDim2.new(1, headerBadgeW > 0 and -(headerBadgeW + 12) or 0, 1, 0),
 		Text = cfg.Title or tab.Name,
 		TextSize = 21,
 		Font = F.Bold,
 		TextColor3 = C.text,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, header)
+	}, titleRow)
 	tab.PageDescription = label({
 		Name = "Description",
 		LayoutOrder = 2,
@@ -8777,9 +10241,13 @@ function Tab:SetName(name)
 end
 
 function Tab:SetCount(count)
+	local changed = self.Count ~= count
 	self.Count = count
 	self.RowCount.Text = count ~= nil and tostring(count) or ""
 	self:_applyState(true)
+	if changed and count ~= nil and self._rowObj and self._rowObj.bumpCount then
+		self._rowObj.bumpCount()
+	end
 end
 
 function Tab:SetDescription(text)
@@ -8879,26 +10347,42 @@ function Tab:AddCardStrip(cfg)
 	return Widgets.CardStrip(self, cfg)
 end
 
-function Tab:AddSection(cfg)
-	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
-	self.sectionCounter += 1
+function Tab:AddCardGrid(cfg)
+	return Widgets.CardGrid(self, cfg)
+end
 
-	local card = Util.card(self.Scroller, {
+function Tab:AddSection(cfg, parentOverride, propsOverride)
+	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
+	local targetParent = parentOverride or self.Scroller
+	if not parentOverride then
+		self.sectionCounter += 1
+	end
+
+	local cardProps = {
 		Name = "Section",
-		LayoutOrder = self.sectionCounter,
+		LayoutOrder = parentOverride and 0 or self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		ClipsDescendants = true,
-	}, R.Card, C.border, cfg.Glow)
+	}
+	if propsOverride then
+		for k, v in propsOverride do
+			cardProps[k] = v
+		end
+	end
+
+	local card = Util.card(targetParent, cardProps, R.Card, C.border, cfg.Glow)
 	if not cfg.Glow then
 		Util.topHighlight(card, 0.80, 6)
 	end
 
-	-- Keep content in its own ZIndex=2 AutomaticSize container so AmbientGlow stays flush edge-to-edge
+	-- Keep content in its own ZIndex=2 container so AmbientGlow stays flush edge-to-edge
+	local fillHeight = propsOverride ~= nil and propsOverride.AutomaticSize == Enum.AutomaticSize.None
 	local inner = create("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = fillHeight and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, 0),
+		AutomaticSize = fillHeight and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		ZIndex = 2,
 	}, card)
@@ -8910,25 +10394,28 @@ function Tab:AddSection(cfg)
 		Region = self.Scroller,
 		Card = card,
 		counter = 0,
+		collapsed = cfg.Collapsed == true,
 		maid = Util.Maid.new(),
 	}, Section)
 
+	local hdrDivider, collapseArrow
 	if cfg.Title then
 		local subText = cfg.Subtitle or cfg.Description
 		local hasSub = subText ~= nil and subText ~= ""
 		local hasIcon = cfg.Icon ~= nil and cfg.Icon ~= ""
+		local collapsible = cfg.Collapsible == true
 		local hdrH = hasSub and 56 or 46
 
 		local hdr = create("Frame", {
 			Name = "Header",
 			LayoutOrder = 0,
 			Size = UDim2.new(1, 0, 0, hdrH),
-			BackgroundColor3 = Color3.fromHex("#141414"),
+			BackgroundColor3 = Color3.fromHex("#131313"),
 			BackgroundTransparency = (cfg.Glow == "aurora" or cfg.Glow == "violet" or cfg.Glow == "emerald" or cfg.Glow == "blue") and 0.45 or 0,
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, inner)
-		padding(hdr, 0, 18, 0, 18)
+		padding(hdr, 0, 16, 0, 16)
 
 		local textX = 0
 		if hasIcon then
@@ -8942,16 +10429,16 @@ function Tab:AddSection(cfg)
 				ZIndex = 4,
 			}, hdr)
 			corner(iconBox, 8)
-			stroke(iconBox, Color3.fromHex("#2F2F2F"), 1, 0.15)
+			stroke(iconBox, Color3.fromHex("#303030"), 1, 0.12)
 			Icons.create(iconBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
 			textX = 38
 		end
 
-		local badgeReserve = cfg.Badge and 104 or 0
+		local rightReserve = (cfg.Badge and 104 or 0) + (collapsible and 28 or 0)
 		local title = label({
 			Name = "Title",
 			Position = UDim2.new(0, textX, 0, hasSub and 11 or 0),
-			Size = UDim2.new(1, -(textX + badgeReserve), hasSub and 0 or 1, hasSub and 18 or 0),
+			Size = UDim2.new(1, -(textX + rightReserve), hasSub and 0 or 1, hasSub and 18 or 0),
 			Text = cfg.Title,
 			TextSize = 13,
 			Font = F.Bold,
@@ -8965,11 +10452,11 @@ function Tab:AddSection(cfg)
 			label({
 				Name = "Subtitle",
 				Position = UDim2.new(0, textX, 0, 30),
-				Size = UDim2.new(1, -(textX + badgeReserve), 0, 14),
+				Size = UDim2.new(1, -(textX + rightReserve), 0, 14),
 				Text = tostring(subText),
 				TextSize = 10,
 				Font = F.Regular,
-				TextColor3 = Color3.fromHex("#7A7A7A"),
+				TextColor3 = Color3.fromHex("#7D7D7D"),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 4,
 			}, hdr)
@@ -8982,22 +10469,22 @@ function Tab:AddSection(cfg)
 			local dotColor = C.accentLight
 			local strokeTrans = 0.15
 			if cfg.BadgeTone == "green" or cfg.BadgeTone == "success" then
-				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.green, C.greenPillBg, C.green, C.green, 0.68
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.green, C.greenPillBg, C.green, C.green, 0.65
 			elseif cfg.BadgeTone == "yellow" or cfg.BadgeTone == "warning" then
-				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.yellow, C.yellowPillBg, C.yellow, C.yellow, 0.68
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.yellow, C.yellowPillBg, C.yellow, C.yellow, 0.65
 			elseif cfg.BadgeTone == "red" or cfg.BadgeTone == "error" then
-				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.red, C.redPillBg, C.red, C.red, 0.68
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.red, C.redPillBg, C.red, C.red, 0.65
 			elseif cfg.BadgeTone == "violet" or cfg.BadgeTone == "accent" then
-				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.accentLight, C.accentPillBg, C.accentLight, C.accentLight, 0.68
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.accentLight, C.accentPillBg, C.accentLight, C.accentLight, 0.65
 			elseif cfg.BadgeTone == "blue" then
-				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.blue, C.bluePillBg, C.blue, C.blue, 0.68
+				toneFg, toneBg, toneStroke, dotColor, strokeTrans = C.blue, C.bluePillBg, C.blue, C.blue, 0.65
 			end
 			local bStr = tostring(cfg.Badge)
-			local bw = math.clamp(#bStr * 6.4 + 28, 56, 98)
+			local bw = math.clamp(#bStr * 6.4 + 28, 56, 100)
 			local pill = create("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.fromScale(1, 0.5),
+				Position = UDim2.new(1, collapsible and -28 or 0, 0.5, 0),
 				Size = UDim2.fromOffset(bw, 22),
 				BackgroundColor3 = toneBg,
 				BorderSizePixel = 0,
@@ -9014,6 +10501,9 @@ function Tab:AddSection(cfg)
 				ZIndex = 5,
 			}, pill)
 			corner(dot, R.Pill)
+			if cfg.BadgePulse == true or (cfg.BadgePulse ~= false and (cfg.BadgeTone == "green" or cfg.BadgeTone == "success")) then
+				Util.pulseDot(dot, section.maid, 2.2)
+			end
 			label({
 				Position = UDim2.fromOffset(16, 0),
 				Size = UDim2.new(1, -22, 1, 0),
@@ -9026,12 +10516,29 @@ function Tab:AddSection(cfg)
 			}, pill)
 		end
 
-		create("Frame", {
+		if collapsible then
+			collapseArrow = Icons.create(hdr, "chevdown", 12, C.secondary, UDim2.new(1, -8, 0.5, 0), 5)
+			collapseArrow.holder.Rotation = section.collapsed and -90 or 0
+			local hBtn = create("TextButton", {
+				Name = "CollapseHit",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Text = "",
+				ZIndex = 6,
+			}, hdr)
+			hBtn.MouseButton1Click:Connect(function()
+				section:SetCollapsed(not section.collapsed)
+			end)
+		end
+
+		hdrDivider = create("Frame", {
 			Name = "HeaderDivider",
 			LayoutOrder = 1,
 			Size = UDim2.new(1, 0, 0, 1),
 			BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 			BorderSizePixel = 0,
+			Visible = not section.collapsed,
 			ZIndex = 3,
 		}, inner)
 
@@ -9044,13 +10551,32 @@ function Tab:AddSection(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		Visible = not section.collapsed,
 		ZIndex = 3,
 	}, inner)
-	padding(section.Body, 10, 12, 12, 12)
-	Util.list(section.Body, 4)
+	padding(section.Body, 11, 12, 12, 12)
+	Util.list(section.Body, 6)
+
+	function section:SetCollapsed(collapsed)
+		self.collapsed = collapsed == true
+		self.Body.Visible = not self.collapsed
+		if hdrDivider then
+			hdrDivider.Visible = not self.collapsed
+		end
+		if collapseArrow then
+			tween(collapseArrow.holder, T.Spring or T.Slow, { Rotation = self.collapsed and -90 or 0 })
+		end
+		task.defer(function()
+			self.Window.Hover:Refresh()
+		end)
+	end
 
 	self.maid:Give(section)
 	return section
+end
+
+function Section:AddDivider(text)
+	return Elements.Divider(self, text)
 end
 
 function Section:AddButton(cfg)

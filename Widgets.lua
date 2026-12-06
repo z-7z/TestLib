@@ -1141,6 +1141,7 @@ function Widgets.AreaChartCard(tab, cfg, parentOverride, propsOverride)
 		corner(pb, 6)
 		pillBtns[i] = pb
 		pb.MouseButton1Click:Connect(function()
+			Util.pop(pb, 1.12)
 			applyRange(i)
 			if type(cfg.OnRangeChange) == "function" then
 				task.spawn(cfg.OnRangeChange, r, i)
@@ -1764,6 +1765,7 @@ function Widgets.TileDeckCard(tab, cfg, parentOverride, propsOverride)
 						tween(st, T.Fast, { Color = C.border })
 					end)
 					tile.MouseButton1Click:Connect(function()
+						Util.pop(tile, 0.96)
 						if type(it.Callback) == "function" then
 							task.spawn(it.Callback, it)
 						end
@@ -1793,6 +1795,9 @@ end
 function Widgets.BannerCard(tab, cfg, parentOverride, propsOverride)
 	cfg = cfg or {}
 	local card = mountCardRoot(tab, "BannerCard", cfg.Height or 66, parentOverride, propsOverride, R.Card, cfg.Glow, C.border)
+	if cfg.Shimmer then
+		Util.shimmer(card, tab and tab.maid, C.pureWhite, 0.94, cfg.ShimmerInterval or 4.5)
+	end
 	padding(card, 12, 18, 12, 18)
 
 	local tile = create("Frame", {
@@ -1973,6 +1978,16 @@ function Widgets.BentoRow(tab, cfg)
 		end
 		function slot:AddMiniChart(c)
 			return Widgets.buildMiniChartCard(frame, c, { Name = "MiniChart", Size = UDim2.fromScale(1, 1) })
+		end
+		function slot:AddCardGrid(c)
+			return Widgets.CardGrid(tab, c, frame, { Name = "CardGrid", Size = UDim2.fromScale(1, 1) })
+		end
+		function slot:AddSection(c)
+			return tab:AddSection(c, frame, {
+				Name = "Section",
+				Size = UDim2.fromScale(1, 1),
+				AutomaticSize = Enum.AutomaticSize.None,
+			})
 		end
 		return slot
 	end
@@ -2941,10 +2956,10 @@ function Widgets.CardStrip(tab, cfg)
 	Util.hlist(scroller, 10, Enum.VerticalAlignment.Center)
 
 	navArrow("chevleft", 1, function()
-		scroller.CanvasPosition = Vector2.new(math.max(0, scroller.CanvasPosition.X - 210), 0)
+		tween(scroller, T.Slow, { CanvasPosition = Vector2.new(math.max(0, scroller.CanvasPosition.X - 216), 0) })
 	end)
 	navArrow("chevright", 2, function()
-		scroller.CanvasPosition = Vector2.new(scroller.CanvasPosition.X + 210, 0)
+		tween(scroller, T.Slow, { CanvasPosition = Vector2.new(scroller.CanvasPosition.X + 216, 0) })
 	end)
 
 	if cfg.ActionLabel then
@@ -3065,15 +3080,21 @@ function Widgets.CardStrip(tab, cfg)
 				Icons.create(ind, "check", 9, C.muted)
 			end
 
+			card.ClipsDescendants = true
+			local icScale = create("UIScale", { Scale = 1 }, icTile)
 			card.MouseEnter:Connect(function()
 				tween(card, T.Fast, { BackgroundColor3 = C.cardHover })
 				tween(st, T.Fast, { Color = C.borderFocus })
+				tween(icScale, T.Bounce or T.Fast, { Scale = 1.07 })
 			end)
 			card.MouseLeave:Connect(function()
 				tween(card, T.Fast, { BackgroundColor3 = C.card })
 				tween(st, T.Fast, { Color = C.border })
+				tween(icScale, T.Fast, { Scale = 1 })
 			end)
 			card.MouseButton1Click:Connect(function()
+				Util.ripple(card, fg, 0.88, 0.36)
+				Util.pop(ind, 1.2)
 				if type(it.Callback) == "function" then
 					task.spawn(it.Callback, it)
 				end
@@ -3082,6 +3103,663 @@ function Widgets.CardStrip(tab, cfg)
 	end
 
 	api:SetItems(cfg.Items)
+	return api
+end
+
+-- Responsive filterable bento CardGrid (ideal for Item Shops, HUD Modules, Presets, Catalogs)
+function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
+	cfg = cfg or {}
+	local cols = math.clamp(tonumber(cfg.Columns) or 3, 1, 4)
+	local gap = cfg.Gap or 10
+	local cardH = cfg.CardHeight or 146
+	local filters = cfg.Filters or cfg.Tabs or {}
+	local activeFilter = cfg.DefaultFilter or filters[1] or "All"
+	local allItems = cfg.Items or {}
+
+	local targetParent = parentOverride or tab.Scroller
+	if not parentOverride then
+		tab.sectionCounter += 1
+	end
+
+	local rootProps = {
+		Name = cfg.Name or "CardGrid",
+		LayoutOrder = parentOverride and 0 or tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+		ClipsDescendants = true,
+	}
+	if propsOverride then
+		for k, v in propsOverride do
+			rootProps[k] = v
+		end
+	end
+
+	local panel = Util.card(targetParent, rootProps, R.Card, C.border, cfg.Glow or "subtle")
+
+	local inner = create("Frame", {
+		Name = "Inner",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, panel)
+	Util.list(inner, 0)
+
+	local filterBtns = {}
+	local countLbl
+	local renderGrid
+
+	if cfg.Title or #filters > 0 then
+		local subText = cfg.Subtitle
+		local hasSub = subText ~= nil and subText ~= ""
+		local hdrH = hasSub and 56 or 48
+		local hdr = create("Frame", {
+			Name = "Header",
+			LayoutOrder = 0,
+			Size = UDim2.new(1, 0, 0, hdrH),
+			BackgroundColor3 = Color3.fromHex("#131313"),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, inner)
+		padding(hdr, 0, 16, 0, 16)
+
+		local textX = 0
+		if cfg.Icon then
+			local icBox = create("Frame", {
+				Name = "IconTile",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+				Size = UDim2.fromOffset(28, 28),
+				BackgroundColor3 = Color3.fromHex("#1D1D1D"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, hdr)
+			corner(icBox, 8)
+			stroke(icBox, Color3.fromHex("#303030"), 1, 0.12)
+			Icons.create(icBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
+			textX = 38
+		end
+
+		if cfg.Title then
+			label({
+				Name = "Title",
+				Position = UDim2.new(0, textX, 0, hasSub and 11 or 0),
+				Size = UDim2.new(0.46, -textX, hasSub and 0 or 1, hasSub and 18 or 0),
+				Text = tostring(cfg.Title),
+				TextSize = 13,
+				Font = F.Bold,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 4,
+			}, hdr)
+			if hasSub then
+				label({
+					Name = "Subtitle",
+					Position = UDim2.new(0, textX, 0, 30),
+					Size = UDim2.new(0.46, -textX, 0, 14),
+					Text = tostring(subText),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = Color3.fromHex("#7D7D7D"),
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 4,
+				}, hdr)
+			end
+		end
+
+		-- Right filter pills & counter chip
+		local rightBar = create("Frame", {
+			Name = "FilterBar",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.new(0.54, 0, 0, 28),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, hdr)
+		Util.hlist(rightBar, 6, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+		if #filters > 0 then
+			local dockW = 4
+			for i, fName in filters do
+				dockW += math.max(38, #tostring(fName) * 6.5 + 16) + (i > 1 and 2 or 0)
+			end
+			local pillDock = create("Frame", {
+				Name = "FilterDock",
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(dockW, 26),
+				BackgroundColor3 = Color3.fromHex("#0D0D0D"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, rightBar)
+			corner(pillDock, 9)
+			stroke(pillDock, Color3.fromHex("#242424"), 1)
+			padding(pillDock, 2, 2, 2, 2)
+			Util.hlist(pillDock, 2, Enum.VerticalAlignment.Center)
+
+			for i, fName in filters do
+				local str = tostring(fName)
+				local bw = math.max(38, #str * 6.5 + 16)
+				local fb = create("TextButton", {
+					Name = "Filter_" .. str,
+					LayoutOrder = i,
+					Size = UDim2.fromOffset(bw, 22),
+					BackgroundColor3 = Color3.fromHex("#222222"),
+					BackgroundTransparency = 1,
+					AutoButtonColor = false,
+					Text = str,
+					TextSize = 10,
+					Font = F.Medium,
+					TextColor3 = C.secondary,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					BorderSizePixel = 0,
+					ZIndex = 5,
+				}, pillDock)
+				corner(fb, 7)
+				local fStroke = stroke(fb, Color3.fromHex("#363636"), 1, 1)
+				filterBtns[str] = { btn = fb, stroke = fStroke }
+
+				fb.MouseEnter:Connect(function()
+					if activeFilter ~= str then
+						tween(fb, T.Fast, { TextColor3 = C.text })
+					end
+				end)
+				fb.MouseLeave:Connect(function()
+					if activeFilter ~= str then
+						tween(fb, T.Fast, { TextColor3 = C.secondary })
+					end
+				end)
+				fb.MouseButton1Click:Connect(function()
+					if activeFilter == str then
+						return
+					end
+					activeFilter = str
+					Util.pop(fb, 1.08)
+					renderGrid(true)
+					if type(cfg.OnFilterChange) == "function" then
+						task.spawn(cfg.OnFilterChange, str)
+					end
+				end)
+			end
+		end
+
+		if cfg.ShowCount ~= false then
+			local cPill = create("Frame", {
+				Name = "CountChip",
+				LayoutOrder = 2,
+				Size = UDim2.fromOffset(30, 22),
+				BackgroundColor3 = Color3.fromHex("#1B1B1B"),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, rightBar)
+			corner(cPill, R.Pill)
+			stroke(cPill, Color3.fromHex("#2E2E2E"), 1)
+			countLbl = label({
+				Size = UDim2.fromScale(1, 1),
+				Text = "0",
+				TextSize = 9,
+				Font = F.Mono,
+				TextColor3 = C.textSoft,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 5,
+			}, cPill)
+		end
+
+		create("Frame", {
+			Name = "HeaderDivider",
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, inner)
+	end
+
+	local body = create("Frame", {
+		Name = "GridBody",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, inner)
+	padding(body, 12, 12, 12, 12)
+	Util.list(body, gap)
+
+	local function resolveCardAccent(tone)
+		if tone == "aurora" then
+			return Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), Color3.fromHex("#8B5CF6"), true
+		elseif tone == "green" or tone == "emerald" or tone == "success" then
+			return C.green, C.greenPillBg, C.green, false
+		elseif tone == "blue" or tone == "info" then
+			return C.blue, C.bluePillBg, C.blue, false
+		elseif tone == "yellow" or tone == "amber" or tone == "warning" then
+			return C.yellow, C.yellowPillBg, C.amber, false
+		elseif tone == "red" or tone == "danger" then
+			return C.red, C.redPillBg, C.red, false
+		elseif tone == "neutral" then
+			return Color3.fromHex("#DCDCDC"), Color3.fromHex("#222222"), Color3.fromHex("#666666"), false
+		end
+		return C.accentLight, C.accentPillBg, C.accent, false
+	end
+
+	local cardHandles = {}
+
+	local function updateFilterStyles(animate)
+		local info = animate and T.Fast or nil
+		for name, fb in filterBtns do
+			local on = name == activeFilter
+			tween(fb.btn, info, {
+				BackgroundTransparency = on and 0 or 1,
+				TextColor3 = on and C.pureWhite or C.secondary,
+			})
+			tween(fb.stroke, info, {
+				Transparency = on and 0.25 or 1,
+			})
+		end
+	end
+
+	renderGrid = function(animate)
+		Util.clearChildren(body, true)
+		cardHandles = {}
+		updateFilterStyles(animate)
+
+		local filtered = {}
+		for _, it in allItems do
+			if #filters == 0 or activeFilter == "All" or tostring(it.Category or "") == activeFilter then
+				table.insert(filtered, it)
+			end
+		end
+
+		if countLbl then
+			countLbl.Text = tostring(#filtered)
+			if animate and countLbl.Parent then
+				Util.pop(countLbl.Parent, 1.18)
+			end
+		end
+
+		if #filtered == 0 then
+			local empty = create("Frame", {
+				Name = "Empty",
+				Size = UDim2.new(1, 0, 0, 74),
+				BackgroundColor3 = Color3.fromHex("#131313"),
+				BorderSizePixel = 0,
+			}, body)
+			corner(empty, 11)
+			stroke(empty, Color3.fromHex("#222222"), 1)
+			label({
+				Size = UDim2.fromScale(1, 1),
+				Text = "No items in " .. tostring(activeFilter),
+				TextSize = 11,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, empty)
+			return
+		end
+
+		local totalGap = gap * (cols - 1)
+		local wScale = 1 / cols
+		local widthOffset = math.floor(-wScale * totalGap + 0.5)
+		local rowCount = math.ceil(#filtered / cols)
+
+		local idx = 0
+		for r = 1, rowCount do
+			local rowFrame = create("Frame", {
+				Name = "Row_" .. r,
+				LayoutOrder = r,
+				Size = UDim2.new(1, 0, 0, cardH),
+				BackgroundTransparency = 1,
+			}, body)
+
+			for c = 1, cols do
+				idx += 1
+				local it = filtered[idx]
+				if not it then
+					break
+				end
+
+				local leftPx = math.floor(((c - 1) * gap - ((c - 1) * wScale) * totalGap) + 0.5)
+				local fg, bg, washCol, isAurora = resolveCardAccent(it.Tone or "violet")
+				local isActive = it.Active == true
+
+				local tile = create("Frame", {
+					Name = "Card_" .. tostring(it.Id or idx),
+					Position = UDim2.new((c - 1) * wScale, leftPx, 0, 0),
+					Size = UDim2.new(wScale, widthOffset, 1, 0),
+					BackgroundColor3 = Color3.fromHex("#141414"),
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+				}, rowFrame)
+				corner(tile, 13)
+				local tileStroke = stroke(tile, isActive and fg or Color3.fromHex("#252525"), 1, isActive and 0.45 or 0)
+				local tileScale = create("UIScale", { Scale = 1 }, tile)
+
+				-- Seamless atmospheric top gradient wash (pure vertical fade to zero — no hard edge)
+				local wash = create("Frame", {
+					Name = "ToneWash",
+					Size = UDim2.fromScale(1, 0.78),
+					BackgroundColor3 = C.pureWhite,
+					BackgroundTransparency = 0,
+					BorderSizePixel = 0,
+					ZIndex = 1,
+				}, tile)
+				if isAurora then
+					create("UIGradient", {
+						Rotation = 90,
+						Color = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, Color3.fromHex("#E8A7C8")),
+							ColorSequenceKeypoint.new(0.45, Color3.fromHex("#A845A8")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#141414")),
+						}),
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.78),
+							NumberSequenceKeypoint.new(0.48, 0.91),
+							NumberSequenceKeypoint.new(0.88, 0.99),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+					}, wash)
+				else
+					create("UIGradient", {
+						Rotation = 90,
+						Color = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, washCol),
+							ColorSequenceKeypoint.new(0.65, washCol),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#141414")),
+						}),
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.85),
+							NumberSequenceKeypoint.new(0.48, 0.94),
+							NumberSequenceKeypoint.new(0.88, 0.99),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+					}, wash)
+				end
+
+				local topLine = Util.topHighlight(tile, 0.58, 4)
+				topLine.BackgroundTransparency = isActive and 0 or 0.45
+
+				-- Staggered pop animation when switching categories
+				if animate then
+					tileScale.Scale = 0.93
+					local delaySec = (idx - 1) * 0.025
+					if delaySec > 0 then
+						task.delay(delaySec, function()
+							if tileScale.Parent then
+								tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+							end
+						end)
+					else
+						tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+					end
+				end
+
+				-- Optional diagonal shimmer on featured spotlight items
+				if it.Shimmer then
+					Util.shimmer(tile, tab and tab.maid, C.pureWhite, 0.93, 5.2)
+				end
+
+				-- Top strip: Icon tile + rarity/status tag pill
+				local icTile = create("Frame", {
+					Name = "IconTile",
+					Position = UDim2.fromOffset(13, 13),
+					Size = UDim2.fromOffset(34, 34),
+					BackgroundColor3 = bg,
+					BorderSizePixel = 0,
+					ZIndex = 3,
+				}, tile)
+				corner(icTile, 10)
+				local icStroke = stroke(icTile, fg, 1, 0.48)
+				local icScale = create("UIScale", { Scale = 1 }, icTile)
+				Icons.create(icTile, it.Icon or "star", 16, fg, UDim2.fromScale(0.5, 0.5), 4)
+
+				if it.Tag and it.Tag ~= "" then
+					local tagStr = tostring(it.Tag)
+					local tw = math.clamp(#tagStr * 6.0 + 18, 44, 88)
+					local tagPill = create("Frame", {
+						Name = "Tag",
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -12, 0, 14),
+						Size = UDim2.fromOffset(tw, 20),
+						BackgroundColor3 = isActive and C.greenPillBg or Color3.fromHex("#1C1C1C"),
+						BorderSizePixel = 0,
+						ZIndex = 3,
+					}, tile)
+					corner(tagPill, R.Pill)
+					stroke(tagPill, isActive and C.green or fg, 1, isActive and 0.55 or 0.65)
+					local tDot = create("Frame", {
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.new(0, 7, 0.5, 0),
+						Size = UDim2.fromOffset(4, 4),
+						BackgroundColor3 = isActive and C.green or fg,
+						BorderSizePixel = 0,
+						ZIndex = 4,
+					}, tagPill)
+					corner(tDot, R.Pill)
+					label({
+						Position = UDim2.fromOffset(14, 0),
+						Size = UDim2.new(1, -18, 1, 0),
+						Text = tagStr,
+						TextSize = 9,
+						Font = F.Medium,
+						TextColor3 = isActive and C.green or fg,
+						TextXAlignment = Enum.TextXAlignment.Center,
+						ZIndex = 4,
+					}, tagPill)
+				end
+
+				-- Title & subtitle
+				label({
+					Name = "Title",
+					Position = UDim2.fromOffset(13, 55),
+					Size = UDim2.new(1, -26, 0, 17),
+					Text = tostring(it.Title or "Item"),
+					TextSize = 12,
+					Font = F.Bold,
+					TextColor3 = C.text,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				label({
+					Name = "Subtitle",
+					Position = UDim2.fromOffset(13, 73),
+					Size = UDim2.new(1, -26, 0, 26),
+					Text = tostring(it.Subtitle or ""),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = Color3.fromHex("#808080"),
+					TextWrapped = true,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer divider
+				create("Frame", {
+					Name = "FooterLine",
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 12, 1, -40),
+					Size = UDim2.new(1, -24, 0, 1),
+					BackgroundColor3 = Color3.fromHex("#212121"),
+					BorderSizePixel = 0,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer price / metric on left
+				local priceLbl = label({
+					Name = "Price",
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 13, 1, -11),
+					Size = UDim2.new(0.55, -13, 0, 20),
+					Text = tostring(it.Price or it.Meta or ""),
+					TextSize = 12,
+					Font = it.Price and F.Bold or F.Medium,
+					TextColor3 = it.Price and C.pureWhite or C.secondary,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 3,
+				}, tile)
+
+				-- Footer action button pill on right
+				local idleAct = tostring(it.ActionText or "Select")
+				local onAct = tostring(it.ActiveActionText or "Active")
+				local curAct = isActive and onAct or idleAct
+				local actW = math.clamp(math.max(#idleAct, #onAct) * 6.4 + 22, 58, 96)
+
+				local actBtn = create("TextButton", {
+					Name = "Action",
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.new(1, -12, 1, -9),
+					Size = UDim2.fromOffset(actW, 24),
+					BackgroundColor3 = isActive and C.pureWhite or Color3.fromHex("#212121"),
+					AutoButtonColor = false,
+					Text = curAct,
+					TextSize = 10,
+					Font = isActive and F.Bold or F.Medium,
+					TextColor3 = isActive and Color3.fromHex("#090909") or C.textSoft,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					BorderSizePixel = 0,
+					ZIndex = 5,
+				}, tile)
+				corner(actBtn, R.Pill)
+				local actStroke = stroke(actBtn, isActive and C.pureWhite or Color3.fromHex("#343434"), 1)
+
+				-- Invisible background hit button so clicking anywhere on the card works
+				local hit = create("TextButton", {
+					Name = "Hit",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					AutoButtonColor = false,
+					Text = "",
+					ZIndex = 4,
+				}, tile)
+
+				local function applyActiveState(on, anim)
+					local info = anim and T.Fast or nil
+					it.Active = on
+					isActive = on
+					tween(tileStroke, info, {
+						Color = on and fg or Color3.fromHex("#252525"),
+						Transparency = on and 0.38 or 0,
+					})
+					tween(actBtn, info, {
+						BackgroundColor3 = on and C.pureWhite or Color3.fromHex("#212121"),
+						TextColor3 = on and Color3.fromHex("#090909") or C.textSoft,
+					})
+					tween(actStroke, info, {
+						Color = on and C.pureWhite or Color3.fromHex("#343434"),
+					})
+					actBtn.Font = on and F.Bold or F.Medium
+					actBtn.Text = on and onAct or idleAct
+					if anim then
+						Util.pop(actBtn, 1.12)
+					end
+				end
+
+				local function setHover(hovered)
+					tween(tile, T.Fast, { BackgroundColor3 = hovered and Color3.fromHex("#191919") or Color3.fromHex("#141414") })
+					tween(tileStroke, T.Fast, {
+						Color = hovered and fg or (isActive and fg or Color3.fromHex("#252525")),
+						Transparency = hovered and 0.25 or (isActive and 0.38 or 0),
+					})
+					tween(icScale, T.Bounce or T.Fast, { Scale = hovered and 1.08 or 1 })
+					tween(icStroke, T.Fast, { Transparency = hovered and 0.18 or 0.48 })
+					if topLine then
+						tween(topLine, T.Fast, { BackgroundTransparency = hovered and 0 or (isActive and 0 or 0.45) })
+					end
+					if not isActive then
+						tween(actBtn, T.Fast, {
+							BackgroundColor3 = hovered and Color3.fromHex("#2C2C2C") or Color3.fromHex("#212121"),
+							TextColor3 = hovered and C.pureWhite or C.textSoft,
+						})
+					end
+				end
+
+				local function trigger()
+					Util.ripple(tile, fg, 0.86, 0.44)
+					if it.Toggleable then
+						applyActiveState(not isActive, true)
+					else
+						Util.pop(actBtn, 1.1)
+					end
+					if type(it.OnClick) == "function" then
+						task.spawn(it.OnClick, it, isActive, priceLbl)
+					elseif type(cfg.OnItemClick) == "function" then
+						task.spawn(cfg.OnItemClick, it, isActive)
+					end
+				end
+
+				hit.MouseEnter:Connect(function() setHover(true) end)
+				hit.MouseLeave:Connect(function()
+					setHover(false)
+					tween(tileScale, T.Fast, { Scale = 1 })
+				end)
+				hit.MouseButton1Down:Connect(function()
+					tween(tileScale, T.Press, { Scale = 0.975 })
+				end)
+				hit.MouseButton1Up:Connect(function()
+					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+				end)
+				hit.MouseButton1Click:Connect(trigger)
+
+				actBtn.MouseEnter:Connect(function() setHover(true) end)
+				actBtn.MouseButton1Down:Connect(function()
+					tween(tileScale, T.Press, { Scale = 0.975 })
+				end)
+				actBtn.MouseButton1Up:Connect(function()
+					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+				end)
+				actBtn.MouseButton1Click:Connect(trigger)
+
+				if it.Id then
+					cardHandles[it.Id] = {
+						setActive = applyActiveState,
+						priceLabel = priceLbl,
+						item = it,
+					}
+				end
+			end
+		end
+	end
+
+	renderGrid(false)
+
+	local api = { Instance = panel }
+	function api:SetItems(items)
+		allItems = items or {}
+		renderGrid(true)
+	end
+	function api:GetItems()
+		return allItems
+	end
+	function api:SetFilter(cat)
+		activeFilter = tostring(cat or "All")
+		renderGrid(true)
+	end
+	function api:GetFilter()
+		return activeFilter
+	end
+	function api:SetCardActive(id, on)
+		local h = cardHandles[id]
+		if h then
+			h.setActive(on == true, true)
+		else
+			for _, it in allItems do
+				if it.Id == id then
+					it.Active = on == true
+				end
+			end
+		end
+	end
+	function api:UpdatePrices(fn)
+		for _, h in cardHandles do
+			local txt = fn(h.item)
+			if txt ~= nil then
+				h.priceLabel.Text = tostring(txt)
+				h.item.Price = tostring(txt)
+			end
+		end
+	end
 	return api
 end
 
