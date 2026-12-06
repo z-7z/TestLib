@@ -1687,6 +1687,157 @@ GalleryNewSec:AddMultiButton({
 	},
 })
 
+local PowerTab = KitGroup:AddTab({
+	Id = "power_apis",
+	Name = "Power APIs",
+	Icon = "command",
+	Count = 9,
+	Pinned = true,
+	Description = "v3.9 dual-thumb RangeSlider, Stepper, TagPicker, CopyField, Console, live PlayerDropdown, DependsOn & Ctrl+K Palette.",
+})
+
+local PowerSec = PowerTab:AddSection({
+	Title = "v3.9 Power Controls & UX",
+	Subtitle = "100% pure OLED black Luau instances — touch & mouse ready",
+	Icon = "sliders",
+	Badge = "v3.9",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+PowerSec:AddRangeSlider({
+	Name = "Random Action Delay",
+	Description = "Dual-thumb Min..Max range slider with nearest-thumb drag & JSON array config.",
+	Tooltip = "Drag either circular thumb to adjust delay bounds.",
+	Icon = "sliders",
+	IconTone = "violet",
+	Tone = "aurora",
+	Min = 0.1,
+	Max = 2.0,
+	Increment = 0.1,
+	MinGap = 0.2,
+	Default = { 0.3, 1.1 },
+	Suffix = "s",
+	Flag = "ActionDelayRange",
+})
+PowerSec:AddStepper({
+	Name = "Retry Attempts",
+	Description = "Precision [−] value [+] numeric counter designed for mobile taps.",
+	Tooltip = "Tap minus or plus to step exact integers.",
+	Icon = "hash",
+	IconTone = "blue",
+	Min = 1,
+	Max = 12,
+	Step = 1,
+	Default = 4,
+	Suffix = "x",
+	Flag = "RetryCount",
+})
+PowerSec:AddTagPicker({
+	Name = "Target Filters",
+	Description = "Multi-select wrapping obsidian chip pills with MaxSelect cap.",
+	Icon = "tag",
+	IconTone = "green",
+	Tone = "green",
+	Options = { "Bosses", "Chests", "Quests", "Drops", "Events", "Rare" },
+	Default = { "Bosses", "Drops", "Rare" },
+	MaxSelect = 4,
+	Flag = "TargetTags",
+})
+PowerSec:AddCopyField({
+	Name = "Server Job ID",
+	Description = "Read-only monospace field with 1-tap clipboard copy feedback.",
+	Icon = "copy",
+	IconTone = "violet",
+	Value = jobId,
+	OnCopy = function(val)
+		notify({ Title = "Copied Job ID", Content = tostring(val), Type = "success", Duration = 1.8 })
+	end,
+})
+PowerSec:AddCopyField({
+	Name = "Session Token (Masked)",
+	Description = "Masked CopyField with built-in eye reveal toggle.",
+	Icon = "lock",
+	IconTone = "yellow",
+	Value = "lunor-live-390-" .. shortJobId,
+	Masked = true,
+	AllowReveal = true,
+})
+PowerSec:AddPlayerDropdown({
+	Name = "Live Player Picker",
+	Description = "Auto-syncs with Players.PlayerAdded & PlayerRemoving.",
+	Icon = "globe",
+	IconTone = "blue",
+	ExcludeLocal = false,
+	ShowDisplayName = true,
+	Flag = "SelectedPlayer",
+})
+local advToggle = PowerSec:AddToggle({
+	Name = "Show Conditional Controls",
+	Description = "Toggle on to reveal controls linked via :DependsOn().",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = true,
+	Flag = "ShowAdvancedDemo",
+})
+local lockedDemoSlider = PowerSec:AddSlider({
+	Name = "Burst Multiplier (Conditional)",
+	Description = "Automatically hidden when 'Show Conditional Controls' is off.",
+	Icon = "rocket",
+	IconTone = "violet",
+	Tone = "cyan",
+	Min = 1,
+	Max = 10,
+	Default = 3,
+	Suffix = "x",
+	Flag = "BurstMult",
+}):DependsOn(advToggle)
+local lockState = false
+PowerSec:AddMultiButton({
+	Name = "Quick UX Actions",
+	Description = "Test Command Palette (Ctrl+K), Lock/Disable state, or append live log entries.",
+	Icon = "command",
+	IconTone = "violet",
+	Buttons = {
+		{
+			Text = "Command (Ctrl K)",
+			Tone = "aurora",
+			Callback = function()
+				Window:OpenCommandPalette()
+			end,
+		},
+		{
+			Text = "Toggle Lock",
+			Tone = "smoky",
+			Callback = function()
+				lockState = not lockState
+				lockedDemoSlider:SetDisabled(lockState, "Locked")
+			end,
+		},
+	},
+})
+
+local demoConsole = PowerSec:AddConsole({
+	Name = "Live Activity Log",
+	Description = "Scrolling timestamped OLED monospace console with Copy & Clear.",
+	Height = 128,
+	MaxLines = 80,
+	Lines = {
+		{ "TestLib " .. SCRIPT_META.Version .. " initialized cleanly.", "success" },
+		{ "Connected to " .. mapName .. " (" .. shortJobId .. ").", "info" },
+		{ "Press Ctrl+K or tap the header badge to launch Command Palette.", "info" },
+		{ "Latency nominal (" .. tostring(currentPing) .. " ms).", "warning" },
+	},
+})
+PowerSec:AddMultiButton({
+	Name = "Console Test",
+	Buttons = {
+		{ Text = "+ Info", Tone = "prism", Callback = function() demoConsole:Info("Heartbeat synced cleanly.") end },
+		{ Text = "+ Success", Tone = "mint", Callback = function() demoConsole:Success("Profile checkpoint verified.") end },
+		{ Text = "+ Error", Tone = "rose_prism", Callback = function() demoConsole:Error("Simulated timeout (retry 1/4).") end },
+	},
+})
+
 local GalleryBtnSec = GalleryTab:AddSection({
 	Title = "Aurora Pill Buttons",
 	Subtitle = "Use ActionTone = 'ice' | 'mint' | 'cyber' | 'aurora' | 'rose_prism' | 'smoky' | 'prism' | 'green'",
@@ -1894,10 +2045,33 @@ local watermark = Window:CreateWatermark({
 	Text = SCRIPT_META.Name .. " • " .. SCRIPT_META.Version,
 	Visible = false,
 })
+local keybindHud = Window:CreateKeybindList({
+	Title = "Active Keybinds",
+	Visible = false,
+})
+Window:AddCommand({
+	Title = "Open Power APIs Tab",
+	Subtitle = "Preview RangeSlider, Stepper, TagPicker, CopyField & Console",
+	Icon = "command",
+	Shortcut = "v3.9",
+	Callback = function()
+		Window:SetVisible(true)
+		Window:SelectTab("power_apis")
+	end,
+})
+Window:AddCommand({
+	Title = "Append Test Log Entry",
+	Subtitle = "Write a live line to the Activity Log console",
+	Icon = "terminal",
+	Callback = function()
+		demoConsole:Success("Triggered via Ctrl+K Command Palette!")
+		Window:SelectTab("power_apis")
+	end,
+})
 local configMgr = Window:CreateConfigManager("LunorHub")
 local wmLoopToggle = LayoutSec:AddToggle({
 	Name = "Floating Watermark HUD",
-	Description = "Show compact corner status pill updated via Window:BindToggleLoop().",
+	Description = "Draggable corner status pill updated via Window:BindToggleLoop().",
 	Icon = "sparkle",
 	IconTone = "green",
 	Tone = "green",
@@ -1911,6 +2085,33 @@ Window:BindToggleLoop(wmLoopToggle, 1.5, function()
 	local up = formatDuration((os.clock and os.clock() or 0) - sessionStart)
 	watermark:SetText(SCRIPT_META.Name .. " • " .. SCRIPT_META.Version .. " • " .. tostring(currentPing) .. "ms • " .. up)
 end)
+LayoutSec:AddToggle({
+	Name = "Active Keybinds HUD",
+	Description = "Draggable floating panel showing all bound keyboard shortcuts.",
+	Icon = "keyboard",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = false,
+	Flag = "ShowKeybindList",
+	Callback = function(on)
+		keybindHud:SetVisible(on)
+	end,
+})
+LayoutSec:AddStepper({
+	Name = "UI Zoom Scale",
+	Description = "Adjust global interface scale (75% – 130%) via Window:SetScale().",
+	Icon = "sliders",
+	IconTone = "blue",
+	Min = 75,
+	Max = 130,
+	Step = 5,
+	Default = 100,
+	Suffix = "%",
+	Flag = "UIZoomPercent",
+	Callback = function(pct)
+		Window:SetScale(pct / 100)
+	end,
+})
 LayoutSec:AddSegmented({
 	Name = "Floating Open Button",
 	Description = "Draggable mobile/PC pill to reopen the UI after tapping minimize (−).",
