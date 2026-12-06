@@ -758,23 +758,94 @@ local Workspaces = Dashboard:AddGroup({
 		local newTab = group:AddTab({
 			Name = "Workspace " .. num,
 			Icon = "folder",
-			Count = 0,
-			Description = "Dynamically created editable tab. Hover its row in the sidebar to reorder or remove.",
+			Count = 3,
+			Badge = "Draft",
+			BadgeTone = "violet",
+			Description = "Dynamically created editable workspace. Hover its row in the sidebar to reorder (▲/▼) or remove (×).",
+		})
+		newTab:AddBannerCard({
+			Caption = "Dynamic Workspace #" .. num,
+			Title = "Ready to customize",
+			Icon = "sparkle",
+			Shimmer = true,
+			ActionLabel = "Editable Tab",
+			Badges = {
+				{ Text = "Live Sync", Tone = "green" },
+				{ Text = "3 Templates", Tone = "violet" },
+			},
+		})
+		newTab:AddCardGrid({
+			Title = "Starter Templates",
+			Subtitle = "Pick a layout preset for this workspace",
+			Icon = "grid",
+			Columns = 3,
+			CardHeight = 132,
+			Items = {
+				{
+					Id = "tpl_bento",
+					Title = "Bento Analytics",
+					Subtitle = "Hero metric, diverging bars, and area chart row.",
+					Icon = "analytics",
+					Tone = "violet",
+					Tag = "Preset",
+					Meta = "4 cards",
+					Toggleable = true,
+					Active = true,
+					ActionText = "Apply",
+					ActiveActionText = "Selected",
+				},
+				{
+					Id = "tpl_store",
+					Title = "Catalog Grid",
+					Subtitle = "Filterable 3-column storefront with live discounts.",
+					Icon = "bag",
+					Tone = "emerald",
+					Tag = "Shop",
+					Meta = "6 items",
+					Toggleable = true,
+					ActionText = "Apply",
+					ActiveActionText = "Selected",
+				},
+				{
+					Id = "tpl_form",
+					Title = "Settings Panel",
+					Subtitle = "Flag-backed toggles, sliders, and JSON snapshots.",
+					Icon = "settings",
+					Tone = "blue",
+					Tag = "Config",
+					Meta = "8 inputs",
+					Toggleable = true,
+					ActionText = "Apply",
+					ActiveActionText = "Selected",
+				},
+			},
+			OnItemClick = function(item)
+				Window:Notify({ Title = "Template Updated", Content = item.Title .. " applied to " .. newTab.Name .. ".", Type = "success", Duration = 2.5 })
+			end,
 		})
 		local sec = newTab:AddSection({
 			Title = "Workspace Settings",
-			Subtitle = "Editable TabsBar item",
+			Subtitle = "Editable TabsBar item controls",
 			Icon = "folder",
 			Badge = "New",
+			BadgeTone = "green",
+			Collapsible = true,
 			Glow = "subtle",
 		})
-		sec:AddParagraph({
-			Title = "Dynamic Tab",
-			Content = "Hover this row in the sidebar to move it up/down or remove it.",
+		sec:AddToggle({
+			Name = "Auto-sync layout",
+			Description = "Automatically persist card order inside this workspace.",
+			Icon = "refresh",
+			IconTone = "green",
+			Default = true,
 		})
-		sec:AddToggle({ Name = "Pinned to quick list", Default = false })
 		sec:AddButton({
 			Name = "Increment tab counter",
+			Description = "Triggers the animated counter pill pop inside TabsBar.",
+			Icon = "plus",
+			IconTone = "violet",
+			ActionText = "+1 Count",
+			ActionTone = "primary",
 			Callback = function()
 				newTab:SetCount((newTab.Count or 0) + 1)
 			end,
@@ -783,18 +854,550 @@ local Workspaces = Dashboard:AddGroup({
 	end,
 })
 
-local function makeWorkspaceTab(id, name, icon, count, note)
-	local t = Workspaces:AddTab({ Id = id, Name = name, Icon = icon, Count = count, Description = note })
-	local s = t:AddSection({ Title = name, Subtitle = "Custom workspace card", Icon = icon, Badge = "Synced", BadgeTone = "green", Glow = "subtle" })
-	s:AddParagraph({ Title = "Overview", Content = note })
-	s:AddToggle({ Name = "Auto-sync layout", Default = true })
-	s:AddButton({ Name = "Bump badge count", Callback = function() t:SetCount((t.Count or 0) + 1) end })
-	return t
+-- 1) Lobby HUD workspace tab
+local LobbyTab = Workspaces:AddTab({
+	Id = "lobby_ui",
+	Name = "Lobby HUD",
+	Icon = "layers",
+	Count = 6,
+	Badge = "6 Active",
+	BadgeTone = "green",
+	Description = "Toggle on-screen HUD widgets, preview anchor zones, and hover the sidebar row to reorder (▲/▼).",
+})
+
+LobbyTab:AddStatRow({
+	{
+		Title = "Active Widgets",
+		Icon = "layers",
+		Value = "5 / 6",
+		Subtitle = "Safe-area compliant",
+		Chart = "violet",
+		Ratio = 0.83,
+	},
+	{
+		Title = "HUD Scale",
+		Icon = "pulse",
+		Caption = "Viewport Fit",
+		Value = "100",
+		Suffix = "%",
+		Chart = "green",
+		Ratio = 0.68,
+		Tiers = { "75%", "100%", "125%" },
+		ActiveTier = 2,
+	},
+	{
+		Title = "Render Budget",
+		Icon = "bolt",
+		Value = "0.42",
+		Suffix = "ms",
+		Chart = "segments",
+		Metrics = {
+			{ Label = "Topbar", Value = "0.14", Unit = "ms" },
+			{ Label = "Radar", Value = "0.18", Unit = "ms" },
+			{ Label = "Feed", Value = "0.10", Unit = "ms" },
+		},
+		Weights = { 0.34, 0.42, 0.24 },
+	},
+	{
+		Title = "Screen Free",
+		Icon = "pie",
+		Value = "88%",
+		Chart = "donut",
+		BannerTitle = "Zero overlap detected",
+		Segments = {
+			{ ratio = 88, color = C.green },
+			{ ratio = 8, color = C.accentLight },
+			{ ratio = 4, color = C.blue },
+		},
+		Legend = {
+			{ Text = "Canvas • 88%", Tone = "green" },
+			{ Text = "HUD • 8%", Tone = "violet" },
+			{ Text = "Alerts • 4%", Color = C.blue },
+		},
+	},
+}, 168)
+
+LobbyTab:AddCardGrid({
+	Title = "HUD Modules",
+	Subtitle = "Click any module card to enable or hide it live",
+	Icon = "grid",
+	Columns = 3,
+	CardHeight = 136,
+	Filters = { "All", "Core", "Combat" },
+	Items = {
+		{
+			Id = "hud_timer",
+			Title = "Match Timer",
+			Subtitle = "Top-center round countdown & score pill.",
+			Category = "Core",
+			Icon = "history",
+			Tone = "violet",
+			Tag = "Top",
+			Meta = "0.06 ms",
+			Toggleable = true,
+			Active = true,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+		{
+			Id = "hud_currency",
+			Title = "Currency Pill",
+			Subtitle = "Live cash balance with quick add button.",
+			Category = "Core",
+			Icon = "card",
+			Tone = "yellow",
+			Tag = "Left",
+			Meta = "0.08 ms",
+			Toggleable = true,
+			Active = true,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+		{
+			Id = "hud_radar",
+			Title = "Minimap Radar",
+			Subtitle = "Rotating objective & teammate tracker.",
+			Category = "Combat",
+			Icon = "compass",
+			Tone = "blue",
+			Tag = "Corner",
+			Meta = "0.18 ms",
+			Toggleable = true,
+			Active = true,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+		{
+			Id = "hud_quests",
+			Title = "Quest Tracker",
+			Subtitle = "Collapsible daily challenge progress rows.",
+			Category = "Core",
+			Icon = "checkcircle",
+			Tone = "emerald",
+			Tag = "Right",
+			Meta = "0.05 ms",
+			Toggleable = true,
+			Active = true,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+		{
+			Id = "hud_feed",
+			Title = "Action Ticker",
+			Subtitle = "Animated event & elimination slide feed.",
+			Category = "Combat",
+			Icon = "bolt",
+			Tone = "red",
+			Tag = "Top-R",
+			Meta = "0.05 ms",
+			Toggleable = true,
+			Active = true,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+		{
+			Id = "hud_emotes",
+			Title = "Quick Emotes",
+			Subtitle = "Radial wheel bound to B or touch chip.",
+			Category = "Core",
+			Icon = "sparkle",
+			Tone = "neutral",
+			Tag = "Bottom",
+			Meta = "Standby",
+			Toggleable = true,
+			Active = false,
+			ActionText = "Show",
+			ActiveActionText = "Visible",
+		},
+	},
+	OnItemClick = function(item, active)
+		Window:Notify({
+			Title = item.Title,
+			Content = active and "Module enabled in Lobby HUD." or "Module hidden from Lobby HUD.",
+			Type = active and "success" or "info",
+			Duration = 2.2,
+		})
+	end,
+})
+
+local LobbySec = LobbyTab:AddSection({
+	Title = "Layout Preferences",
+	Subtitle = "Responsive scaling & mobile safe-area options",
+	Icon = "settings",
+	Badge = "Synced",
+	BadgeTone = "green",
+	Collapsible = true,
+	Glow = "subtle",
+})
+LobbySec:AddToggle({
+	Name = "Auto-sync layout",
+	Description = "Mirror anchor positions across desktop and mobile viewports.",
+	Icon = "refresh",
+	IconTone = "green",
+	Default = true,
+})
+LobbySec:AddSlider({
+	Name = "Global HUD Scale",
+	Description = "Adjust UIScale multiplier for all active lobby widgets.",
+	Icon = "layers",
+	IconTone = "violet",
+	Min = 75,
+	Max = 125,
+	Default = 100,
+	Increment = 5,
+	Suffix = "%",
+})
+LobbySec:AddButton({
+	Name = "Bump badge count",
+	Description = "Increment the Lobby HUD counter pill with spring animation.",
+	Icon = "plus",
+	IconTone = "blue",
+	ActionText = "+1 Count",
+	ActionTone = "primary",
+	Callback = function()
+		LobbyTab:SetCount((LobbyTab.Count or 0) + 1)
+	end,
+})
+
+-- 2) Item Shop workspace tab (rich interactive storefront redesign)
+local ShopTab = Workspaces:AddTab({
+	Id = "shop_ui",
+	Name = "Item Shop",
+	Icon = "bag",
+	Count = 12,
+	Badge = "Synced",
+	BadgeTone = "green",
+	Description = "Interactive storefront catalog cards, live flash-sale pricing, and recent purchase activity.",
+})
+
+ShopTab:AddStatRow({
+	{
+		Title = "Catalog Items",
+		Icon = "bag",
+		Value = "12",
+		Subtitle = "+3 added this season",
+		Chart = "violet",
+		Ratio = 0.78,
+	},
+	{
+		Title = "Conversion Rate",
+		Icon = "pulse",
+		Caption = "Storefront SLA",
+		Value = "6.8",
+		Suffix = "%",
+		Chart = "green",
+		Ratio = 0.74,
+		Tiers = { "Low", "Avg", "Peak" },
+		ActiveTier = 3,
+	},
+	{
+		Title = "Revenue Mix",
+		Icon = "tag",
+		Value = "48.2K",
+		Suffix = "R$",
+		Chart = "segments",
+		Metrics = {
+			{ Label = "Bundles", Value = "24", Unit = "K" },
+			{ Label = "Passes", Value = "15", Unit = "K" },
+			{ Label = "Skins", Value = "9.2", Unit = "K" },
+		},
+		Weights = { 0.50, 0.31, 0.19 },
+	},
+	{
+		Title = "Featured Share",
+		Icon = "pie",
+		Value = "75%",
+		Chart = "donut",
+		BannerTitle = "Flash sale ready",
+		Segments = {
+			{ ratio = 45, color = C.accentLight },
+			{ ratio = 30, color = C.accent },
+			{ ratio = 25, color = C.green },
+		},
+		Legend = {
+			{ Text = "Bundles • 45%", Tone = "violet" },
+			{ Text = "Passes • 30%", Color = C.accent },
+			{ Text = "Skins • 25%", Tone = "green" },
+		},
+	},
+}, 168)
+
+local function formatRobux(amount)
+	local n = math.max(1, math.floor(amount + 0.5))
+	local s = tostring(n)
+	local formatted = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
+	if string.sub(formatted, 1, 1) == "," then
+		formatted = string.sub(formatted, 2)
+	end
+	return "R$ " .. formatted
 end
 
-makeWorkspaceTab("lobby_ui", "Lobby HUD", "layers", 6, "Hover this row in the sidebar to reorder (▲/▼) or remove (×).")
-makeWorkspaceTab("shop_ui", "Item Shop", "star", 12, "Catalog interface cards, pricing tiers, and bundle previews.")
-makeWorkspaceTab("notes_ui", "Release Notes", "file", 3, "Changelog checklists and rollout switches for upcoming builds.")
+local shopCatalog = {
+	{
+		Id = "vip_pass",
+		Title = "VIP Season Pass",
+		Subtitle = "Exclusive tag, 2× daily rewards & bonus crate keys.",
+		Category = "Passes",
+		Icon = "crown",
+		Tone = "aurora",
+		Tag = "Popular",
+		BasePrice = 499,
+		Price = "R$ 499",
+		Shimmer = true,
+		Toggleable = true,
+		Active = true,
+		ActionText = "Feature",
+		ActiveActionText = "Featured",
+	},
+	{
+		Id = "obsidian_bundle",
+		Title = "Obsidian Bundle",
+		Subtitle = "4-piece matte carbon gear set with weapon trail.",
+		Category = "Bundles",
+		Icon = "box",
+		Tone = "violet",
+		Tag = "Best Value",
+		BasePrice = 1250,
+		Price = "R$ 1,250",
+		Toggleable = true,
+		Active = false,
+		ActionText = "Feature",
+		ActiveActionText = "Featured",
+	},
+	{
+		Id = "phantom_aura",
+		Title = "Phantom Aura",
+		Subtitle = "Animated dark-glass halo & reactive footsteps.",
+		Category = "Skins",
+		Icon = "sparkle",
+		Tone = "blue",
+		Tag = "Limited",
+		BasePrice = 650,
+		Price = "R$ 650",
+		Toggleable = true,
+		Active = false,
+		ActionText = "Preview",
+		ActiveActionText = "Active",
+	},
+	{
+		Id = "luck_boost",
+		Title = "2× Luck Boost",
+		Subtitle = "60-minute server-wide drop rate multiplier.",
+		Category = "Passes",
+		Icon = "bolt",
+		Tone = "emerald",
+		Tag = "Live",
+		BasePrice = 199,
+		Price = "R$ 199",
+		Toggleable = true,
+		Active = true,
+		ActionText = "Enable",
+		ActiveActionText = "Active",
+	},
+	{
+		Id = "starter_kit",
+		Title = "Creator Starter Kit",
+		Subtitle = "Starter coins, sprint coil & 3 cosmetic crates.",
+		Category = "Bundles",
+		Icon = "bag",
+		Tone = "yellow",
+		Tag = "New",
+		BasePrice = 350,
+		Price = "R$ 350",
+		Toggleable = true,
+		Active = false,
+		ActionText = "Feature",
+		ActiveActionText = "Featured",
+	},
+	{
+		Id = "mythic_tags",
+		Title = "Mythic Tag Pack",
+		Subtitle = "Custom gradient chat prefix & profile frame.",
+		Category = "Skins",
+		Icon = "tag",
+		Tone = "red",
+		Tag = "Rare",
+		BasePrice = 420,
+		Price = "R$ 420",
+		Toggleable = true,
+		Active = false,
+		ActionText = "Preview",
+		ActiveActionText = "Active",
+	},
+}
+
+local shopGrid = ShopTab:AddCardGrid({
+	Title = "Featured Catalog",
+	Subtitle = "Filter tiers or click any item card to toggle status",
+	Icon = "bag",
+	Columns = 3,
+	CardHeight = 144,
+	Filters = { "All", "Bundles", "Passes", "Skins" },
+	Items = shopCatalog,
+	OnItemClick = function(item, active)
+		Window:Notify({
+			Title = item.Title,
+			Content = (active and "Spotlight enabled • " or "Moved to standard • ") .. tostring(item.Price),
+			Type = active and "success" or "info",
+			Duration = 2.5,
+		})
+	end,
+})
+
+ShopTab:AddBentoRow({
+	Height = 296,
+	Gap = 12,
+	Columns = {
+		{
+			Weight = 1.08,
+			Build = function(slot)
+				local ctrl = slot:AddSection({
+					Title = "Shop Controls",
+					Subtitle = "Live pricing & catalog sync",
+					Icon = "settings",
+					Badge = "Synced",
+					BadgeTone = "green",
+					Glow = "subtle",
+				})
+				ctrl:AddToggle({
+					Name = "Auto-sync catalog",
+					Description = "Push price & bundle updates to live servers.",
+					Icon = "refresh",
+					IconTone = "green",
+					Default = true,
+					Flag = "ShopAutoSync",
+				})
+				ctrl:AddSlider({
+					Name = "Flash sale discount",
+					Description = "Recalculates every catalog card price live.",
+					Icon = "tag",
+					IconTone = "violet",
+					Min = 0,
+					Max = 50,
+					Default = 0,
+					Increment = 5,
+					Suffix = "%",
+					Flag = "ShopDiscount",
+					Callback = function(pct)
+						local mult = 1 - (pct / 100)
+						for _, it in shopCatalog do
+							it.Price = formatRobux(it.BasePrice * mult)
+						end
+						shopGrid:UpdatePrices(function(it)
+							return formatRobux(it.BasePrice * mult)
+						end)
+					end,
+				})
+				ctrl:AddButton({
+					Name = "Bump badge count",
+					Description = "Test the spring counter pop in TabsBar.",
+					Icon = "plus",
+					IconTone = "blue",
+					ActionText = "+1 Count",
+					ActionTone = "primary",
+					Callback = function()
+						ShopTab:SetCount((ShopTab.Count or 0) + 1)
+						Window:Notify({
+							Title = "Badge Updated",
+							Content = "Item Shop count is now " .. tostring(ShopTab.Count) .. ".",
+							Type = "success",
+							Duration = 2,
+						})
+					end,
+				})
+				return ctrl
+			end,
+		},
+		{
+			Weight = 1.0,
+			Build = function(slot)
+				return slot:AddTabbedTable({
+					Title = "Recent Orders",
+					Icon = "card",
+					RowHeight = 46,
+					Tabs = { "All", "Passes", "Bundles" },
+					DefaultSelected = 1,
+					Columns = { "Item", "Price", "Buyer", "Status" },
+					Rows = {
+						{ Title = "VIP Season Pass", Values = { "R$ 499", "@zayd" }, Status = "Paid", Category = "Passes", StatusTone = "green" },
+						{ Title = "Obsidian Bundle", Values = { "R$ 1,250", "@nadia" }, Status = "Paid", Category = "Bundles", StatusTone = "green" },
+						{ Title = "2× Luck Boost", Values = { "R$ 199", "@omar" }, Status = "Active", Category = "Passes", StatusTone = "violet" },
+						{ Title = "Creator Starter", Values = { "R$ 350", "@lina" }, Status = "Pending", Category = "Bundles", StatusTone = "yellow" },
+					},
+				})
+			end,
+		},
+	},
+})
+
+-- 3) Release Notes workspace tab
+local NotesTab = Workspaces:AddTab({
+	Id = "notes_ui",
+	Name = "Release Notes",
+	Icon = "rocket",
+	Count = 3,
+	Badge = "v" .. Library.Version,
+	BadgeTone = "violet",
+	Description = "Changelog history, rollout toggles, and highlights for the latest TestLib build.",
+})
+
+NotesTab:AddBannerCard({
+	Caption = "TestLib v" .. Library.Version,
+	Title = "Motion & CardGrid",
+	Icon = "rocket",
+	Shimmer = true,
+	ActionLabel = "Dec 2026",
+	Badges = {
+		{ Text = "+Animations", Tone = "violet" },
+		{ Text = "Stable", Tone = "green" },
+	},
+	OnAction = function()
+		Window:Notify({ Title = "Build Info", Content = "Running TestLib v" .. Library.Version .. " (Dec 2026).", Type = "info", Duration = 2.5 })
+	end,
+})
+
+NotesTab:AddTabbedTable({
+	Title = "Changelog",
+	Icon = "file",
+	Height = 250,
+	RowHeight = 40,
+	Tabs = { "All", "Added", "Polish" },
+	DefaultSelected = 1,
+	Columns = { "Update", "Module", "Impact", "Type" },
+	Rows = {
+		{ Title = "Filterable CardGrid widget", Subtitle = "Responsive 2/3/4-column cards", Values = { "Widgets.lua", "High" }, Status = "Added", Category = "Added", StatusTone = "green" },
+		{ Title = "Spring motion & ripple suite", Subtitle = "Toggles, popovers, bell & badges", Values = { "Util.lua", "High" }, Status = "Added", Category = "Added", StatusTone = "green" },
+		{ Title = "Sliding sidebar drawer", Subtitle = "Smooth width collapse tween", Values = { "Library.lua", "Medium" }, Status = "Polish", Category = "Polish", StatusTone = "violet" },
+		{ Title = "Mobile badge & label legibility", Subtitle = "AutoLocalize off + larger sizes", Values = { "TabsBar.lua", "High" }, Status = "Polish", Category = "Polish", StatusTone = "blue" },
+	},
+})
+
+local NotesSec = NotesTab:AddSection({
+	Title = "Rollout Switches",
+	Subtitle = "Feature preview flags for upcoming builds",
+	Icon = "shield",
+	Badge = "Synced",
+	BadgeTone = "green",
+	Collapsible = true,
+	Glow = "subtle",
+})
+NotesSec:AddToggle({
+	Name = "Enable spring animations",
+	Description = "Smooth Back/Exponential transitions on popovers, tabs & controls.",
+	Icon = "sparkle",
+	IconTone = "violet",
+	Default = true,
+})
+NotesSec:AddButton({
+	Name = "Bump badge count",
+	Description = "Increment the Release Notes sidebar badge with a pop effect.",
+	Icon = "plus",
+	IconTone = "green",
+	ActionText = "+1 Count",
+	Callback = function()
+		NotesTab:SetCount((NotesTab.Count or 0) + 1)
+	end,
+})
 
 -- ============================================================================
 -- 2. Components Nav — Upgraded Glass Section Content Cards + Elements.lua
@@ -814,7 +1417,7 @@ local BasicControls = InputsGroup:AddTab({
 	Icon = "edit",
 	Count = 8,
 	Pinned = true,
-	Description = "Upgraded glass-bordered section cards with optional header icon, badge, divider, and ambient glow.",
+	Description = "Upgraded glass-bordered section cards with icon tiles, hover rails, spring animations, and JSON flags.",
 })
 
 local FormSec = BasicControls:AddSection({
@@ -822,21 +1425,29 @@ local FormSec = BasicControls:AddSection({
 	Subtitle = "Flag-backed form controls with JSON config support",
 	Icon = "filter",
 	Badge = "8 Active",
+	Collapsible = true,
 	Glow = "subtle",
 })
 FormSec:AddParagraph({
 	Title = "Open-Source Component Kit",
 	Content = "All controls support live callbacks, Flag identifiers for Window:SaveConfig() / LoadConfig(), and instant search from the header bar.",
+	Icon = "sparkle",
+	Tone = "violet",
+	Badge = "v" .. Library.Version,
 })
 FormSec:AddToggle({
 	Name = "Enable Notifications",
 	Description = "Display slide-in toast alerts and log them in the header bell popover.",
+	Icon = "bell",
+	IconTone = "violet",
 	Default = true,
 	Flag = "Notifications",
 })
 FormSec:AddSlider({
 	Name = "Refresh Interval",
 	Description = "Seconds between automatic background updates.",
+	Icon = "history",
+	IconTone = "blue",
 	Min = 1,
 	Max = 60,
 	Default = 15,
@@ -846,12 +1457,14 @@ FormSec:AddSlider({
 })
 FormSec:AddDropdown({
 	Name = "Default Region",
+	Icon = "compass",
 	Options = { "US East", "EU Central", "Middle East", "Asia Pacific" },
 	Default = "Middle East",
 	Flag = "DefaultRegion",
 })
 FormSec:AddDropdown({
 	Name = "Visible Columns",
+	Icon = "layers",
 	Options = { "Date", "Amount", "Channel", "Status" },
 	Default = { "Date", "Amount", "Status" },
 	Multi = true,
@@ -859,12 +1472,15 @@ FormSec:AddDropdown({
 })
 FormSec:AddInput({
 	Name = "Project Name",
+	Icon = "edit",
 	Placeholder = "Enter title...",
 	Default = "Lunor UI",
 	Flag = "ProjectName",
 })
 FormSec:AddKeybind({
 	Name = "Quick Action Key",
+	Icon = "bolt",
+	IconTone = "yellow",
 	Default = Enum.KeyCode.F,
 	Flag = "QuickActionKey",
 	Callback = function()
@@ -879,7 +1495,7 @@ local NotifTab = InputsGroup:AddTab({
 	Icon = "bell",
 	Count = 4,
 	Pinned = true,
-	Description = "Trigger styled toast alerts and inspect history inside the top-right bell menu.",
+	Description = "Trigger styled spring toast alerts and watch the header bell icon wiggle.",
 })
 
 local ToastSec = NotifTab:AddSection({
@@ -893,7 +1509,10 @@ local ToastSec = NotifTab:AddSection({
 ToastSec:AddButton({
 	Name = "Info Toast",
 	Description = "Default electric-violet accent indicator bar.",
+	Icon = "sparkle",
+	IconTone = "violet",
 	ActionText = "Send",
+	ActionTone = "accent",
 	Callback = function()
 		Window:Notify({ Title = "Information", Content = "Background sync completed normally.", Type = "info" })
 	end,
@@ -901,7 +1520,10 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Success Toast",
 	Description = "Green accent confirmation bar.",
+	Icon = "checkcircle",
+	IconTone = "green",
 	ActionText = "Send",
+	ActionTone = "green",
 	Callback = function()
 		Window:Notify({ Title = "Saved", Content = "All changes were persisted cleanly.", Type = "success" })
 	end,
@@ -909,6 +1531,8 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Warning Toast",
 	Description = "Yellow accent alert bar.",
+	Icon = "alert",
+	IconTone = "yellow",
 	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "High Load", Content = "Region queue reached 85% capacity.", Type = "warning" })
@@ -917,6 +1541,8 @@ ToastSec:AddButton({
 ToastSec:AddButton({
 	Name = "Error Toast",
 	Description = "Red accent failure bar.",
+	Icon = "close",
+	IconTone = "red",
 	ActionText = "Send",
 	Callback = function()
 		Window:Notify({ Title = "Connection Lost", Content = "Retrying endpoint in 5 seconds.", Type = "error" })
@@ -995,7 +1621,9 @@ local LayoutSec = AppearanceTab:AddSection({
 })
 LayoutSec:AddToggle({
 	Name = "Show Tabs Sidebar",
-	Description = "Collapse the secondary sidebar for a wide full-canvas view.",
+	Description = "Smoothly slide the secondary sidebar open or closed.",
+	Icon = "sidebar",
+	IconTone = "violet",
 	Default = true,
 	Flag = "SidebarOpen",
 	Callback = function(open)
@@ -1007,7 +1635,10 @@ local savedSnapshot = nil
 LayoutSec:AddButton({
 	Name = "Save Config Snapshot",
 	Description = "Store current Flag values using Window:SaveConfig().",
+	Icon = "save",
+	IconTone = "green",
 	ActionText = "Save",
+	ActionTone = "primary",
 	Callback = function()
 		savedSnapshot = Window:SaveConfig()
 		print("[TestLib Config]", savedSnapshot)
@@ -1017,6 +1648,8 @@ LayoutSec:AddButton({
 LayoutSec:AddButton({
 	Name = "Restore Config Snapshot",
 	Description = "Re-apply the last saved JSON snapshot via Window:LoadConfig().",
+	Icon = "refresh",
+	IconTone = "blue",
 	ActionText = "Restore",
 	Callback = function()
 		if not savedSnapshot then
@@ -1033,7 +1666,7 @@ local AboutTab = PrefGroup:AddTab({
 	Name = "About",
 	Icon = "books",
 	Pinned = true,
-	Description = "Architecture, card catalog, and standalone TabsBar usage.",
+	Description = "Architecture, card catalog, motion suite, and standalone TabsBar usage.",
 })
 
 local AboutSec = AboutTab:AddSection({
@@ -1045,10 +1678,22 @@ local AboutSec = AboutTab:AddSection({
 })
 AboutSec:AddParagraph({
 	Title = "Card Components",
-	Content = "AddBentoRow, AddHeroMetricCard, AddTabbedTable, AddCashflowCard, AddAreaChartCard, AddSegmentedDonutCard, AddSpotlightCard, AddTileDeckCard, AddBannerCard — plus StatRow, ChartRow, QuickActions, Table, DashboardGrid, and CardStrip.",
+	Icon = "grid",
+	Tone = "violet",
+	Badge = "16 Widgets",
+	Content = "AddBentoRow, AddCardGrid, AddHeroMetricCard, AddTabbedTable, AddCashflowCard, AddAreaChartCard, AddSegmentedDonutCard, AddSpotlightCard, AddTileDeckCard, AddBannerCard — plus StatRow, ChartRow, QuickActions, Table, DashboardGrid, and CardStrip.",
+})
+AboutSec:AddParagraph({
+	Title = "Motion & Micro-Interactions",
+	Icon = "sparkle",
+	Tone = "green",
+	Badge = "60 FPS",
+	Content = "Spring Back/Exponential easing, squash-and-stretch toggle knobs, expanding ink ripples, sliding sidebar drawer, pulsing status badges, live bell wiggle, and diagonal shimmer sweeps.",
 })
 AboutSec:AddParagraph({
 	Title = "Standalone TabsBar",
+	Icon = "sidebar",
+	Tone = "blue",
 	Content = "Need only the 2-column collapsible navigation & editable tabs sidebar? Call Library:CreateTabsBar({ Navs = { ... } }) to mount it standalone without a content pane.",
 })
 

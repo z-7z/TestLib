@@ -505,4 +505,188 @@ function Util.newHover()
 	return hover
 end
 
+-- Soft circular expanding ink ripple inside a ClipsDescendants container.
+function Util.ripple(parent, color, startAlpha, duration)
+	if not parent or not parent.Parent then
+		return
+	end
+	local size = parent.AbsoluteSize
+	local maxDim = math.max(size.X > 0 and size.X or 160, size.Y > 0 and size.Y or 40) * 1.45
+	local ring = Util.create("Frame", {
+		Name = "Ripple",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(10, 10),
+		BackgroundColor3 = color or C.pureWhite,
+		BackgroundTransparency = startAlpha or 0.84,
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, parent)
+	Util.corner(ring, 999)
+	local info = TweenInfo.new(duration or 0.42, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+	local t = TweenService:Create(ring, info, {
+		Size = UDim2.fromOffset(maxDim, maxDim),
+		BackgroundTransparency = 1,
+	})
+	t.Completed:Once(function()
+		if ring.Parent then
+			ring:Destroy()
+		end
+	end)
+	t:Play()
+end
+
+-- Elastic UIScale bump (reuses PopScale child so repeated triggers never stack).
+function Util.pop(instance, peakScale, baseScale)
+	if not instance or not instance.Parent then
+		return
+	end
+	local scaleObj = instance:FindFirstChild("PopScale") or instance:FindFirstChildOfClass("UIScale")
+	if not scaleObj then
+		scaleObj = Util.create("UIScale", { Name = "PopScale", Scale = baseScale or 1 }, instance)
+	end
+	local rest = baseScale or 1
+	local up = Util.tween(scaleObj, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Scale = peakScale or 1.14,
+	})
+	if up then
+		up.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and scaleObj.Parent then
+				Util.tween(scaleObj, Theme.Tween.Spring or Theme.Tween.Fast, { Scale = rest })
+			end
+		end)
+	end
+end
+
+-- Playful damped wiggle for notification bell or alert icons.
+function Util.wiggle(instance, angle)
+	if not instance or not instance.Parent then
+		return
+	end
+	local a = angle or 14
+	local steps = { -a, a * 0.78, -a * 0.45, a * 0.2, 0 }
+	local stepInfo = TweenInfo.new(0.075, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local idx = 1
+	local function runNext()
+		if not instance.Parent or idx > #steps then
+			return
+		end
+		local target = steps[idx]
+		idx += 1
+		local t = Util.tween(instance, stepInfo, { Rotation = target })
+		if t then
+			t.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed then
+					runNext()
+				end
+			end)
+		end
+	end
+	runNext()
+end
+
+-- Gentle looping breathing pulse for live/synced status dots.
+function Util.pulseDot(dot, maid, period)
+	if not dot then
+		return
+	end
+	local alive = true
+	local ring = Util.create("Frame", {
+		Name = "PulseRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = dot.BackgroundColor3,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = math.max(1, dot.ZIndex - 1),
+	}, dot)
+	Util.corner(ring, 999)
+	local p = period or 1.8
+	local function stop()
+		alive = false
+		if ring.Parent then
+			ring:Destroy()
+		end
+	end
+	if maid then
+		maid:Give(stop)
+	end
+	dot.Destroying:Once(stop)
+	local function tickPulse()
+		if not alive or not dot.Parent or not ring.Parent then
+			return
+		end
+		if dot.Visible then
+			ring.Size = UDim2.fromScale(1, 1)
+			ring.BackgroundColor3 = dot.BackgroundColor3
+			ring.BackgroundTransparency = 0.45
+			local t = TweenService:Create(
+				ring,
+				TweenInfo.new(p * 0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1 }
+			)
+			t:Play()
+		end
+		task.delay(p, tickPulse)
+	end
+	task.delay(0.4, tickPulse)
+end
+
+-- Subtle periodic diagonal light sweep across a ClipsDescendants hero/banner card.
+function Util.shimmer(parent, maid, color, peakTrans, interval)
+	if not parent then
+		return
+	end
+	local alive = true
+	local overlay = Util.create("Frame", {
+		Name = "ShimmerSweep",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, parent)
+	local grad = Util.create("UIGradient", {
+		Rotation = 22,
+		Offset = Vector2.new(-1.3, 0),
+		Color = ColorSequence.new(color or C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.50, peakTrans or 0.93),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, overlay)
+	local function stop()
+		alive = false
+		if overlay.Parent then
+			overlay:Destroy()
+		end
+	end
+	if maid then
+		maid:Give(stop)
+	end
+	parent.Destroying:Once(stop)
+	local waitSec = interval or 4.6
+	local function tickShimmer()
+		if not alive or not parent.Parent or not overlay.Parent then
+			return
+		end
+		if Util.isVisible(parent) then
+			grad.Offset = Vector2.new(-1.25, 0)
+			local t = TweenService:Create(
+				grad,
+				TweenInfo.new(1.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+				{ Offset = Vector2.new(1.25, 0) }
+			)
+			t:Play()
+		end
+		task.delay(waitSec, tickShimmer)
+	end
+	task.delay(1.0, tickShimmer)
+	return overlay
+end
+
 return Util
