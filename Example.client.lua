@@ -411,6 +411,8 @@ local Window = Library:CreateWindow({
 	Sounds = true,
 	SoundVolume = 0.65,
 	SoundPreset = "Modern",
+	FloatingStyle = "island",
+	FloatingSnap = true,
 	DailyStreak = {
 		Key = "lunor_hub_daily_streak",
 		OnlyOncePerDay = true,
@@ -1703,6 +1705,198 @@ local PowerTab = KitGroup:AddTab({
 	Pinned = true,
 	Description = "v3.9 dual-thumb RangeSlider, Stepper, TagPicker, CopyField, Console, live PlayerDropdown, DependsOn & Ctrl+K Palette.",
 })
+
+local DockApiSec = PowerTab:AddSection({
+	Title = "Hide Dock & New APIs (v3.11)",
+	Subtitle = "4 sculpted OLED hide styles, Key System, StatusBar, Lock, Prompt, Confirm & Checkbox",
+	Icon = "dock",
+	Badge = "v3.11",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+
+local statusBarHud = Window:CreateStatusBar({
+	Visible = false,
+	Anchor = "Bottom",
+	Chips = {
+		{ Id = "fps", Label = "FPS", Value = tostring(currentFps), Color = "#22C55E" },
+		{ Id = "ping", Label = "PING", Value = tostring(currentPing) .. "ms", Color = "#3B82F6" },
+		{ Id = "active", Label = "ON", Value = tostring(Window:GetActiveToggleCount()), Color = "#A855F7" },
+		{ Id = "exec", Label = Library:GetExecutorName(), Value = "", Color = "#F59E0B" },
+	},
+})
+
+local execBadge = DockApiSec:AddStatusBadge({
+	Name = "Executor Runtime",
+	Description = "Live detection via Library:GetExecutorName() + dynamic SetStatus().",
+	Icon = "shield",
+	IconTone = "green",
+	Status = Library:GetExecutorName(),
+	Tone = "green",
+	Pulse = true,
+})
+
+DockApiSec:AddSegmented({
+	Name = "Hide / Minimize Dock Style",
+	Description = "Choose floating style shown when minimized (try Hide Preview below!).",
+	Icon = "minimize",
+	IconTone = "violet",
+	Options = { "island", "orb", "pill", "notch" },
+	Default = "island",
+	Flag = "HideDockStyle",
+	Callback = function(style)
+		Window:SetFloatingStyle(style)
+		notify({ Title = "Hide Dock Updated", Content = "Active style: " .. tostring(style):upper(), Type = "info", Duration = 2 })
+	end,
+})
+
+DockApiSec:AddCheckbox({
+	Name = "Magnetic Edge Snap",
+	Description = "Smoothly snap floating dock to nearest edge / center after drag.",
+	Icon = "compass",
+	IconTone = "blue",
+	Default = true,
+	Flag = "FloatingSnap",
+	Callback = function(v)
+		Window:SetFloatingSnap(v)
+	end,
+})
+
+DockApiSec:AddCheckbox({
+	Name = "Show Keybind Hint on Pill Dock",
+	Description = "Displays dynamic shortcut chip (syncs automatically with SetToggleKey).",
+	Icon = "keyboard",
+	IconTone = "yellow",
+	Default = true,
+	Flag = "DockKeyHint",
+	Callback = function(v)
+		Window:SetHideKeyHint(v)
+	end,
+})
+
+DockApiSec:AddKeybind({
+	Name = "Window Hide / Show Key",
+	Description = "Rebinds Window:SetToggleKey() live — updates tooltip & dock chip.",
+	Icon = "key",
+	IconTone = "violet",
+	Default = Enum.KeyCode.RightShift,
+	Flag = "WindowHideKey",
+	Callback = function() end,
+}):OnChanged(function(kc)
+	if typeof(kc) == "EnumItem" then
+		Window:SetToggleKey(kc)
+	end
+end)
+
+DockApiSec:AddMultiButton({
+	Name = "Dock & Window Controls",
+	Description = "Test the redesigned minimize dock, bottom StatusBar HUD, or window lock sheet.",
+	Icon = "dock",
+	IconTone = "green",
+	Buttons = {
+		{
+			Text = "Hide Preview",
+			Tone = "smoky",
+			Callback = function()
+				Window:SetVisible(false)
+			end,
+		},
+		{
+			Text = "Toggle StatusBar",
+			Tone = "mint",
+			Callback = function()
+				local nextVis = not statusBarHud:IsVisible()
+				statusBarHud:SetChip("active", "ON", tostring(Window:GetActiveToggleCount()), "#A855F7")
+				statusBarHud:SetVisible(nextVis)
+			end,
+		},
+		{
+			Text = "Lock 2s Demo",
+			Tone = "rose_prism",
+			Callback = function()
+				Window:Lock("Syncing remote profile... auto-unlocks in 2s")
+				task.delay(2, function()
+					if not Window._destroyed then
+						Window:Unlock()
+						execBadge:SetStatus("Synced", "cyan")
+					end
+				end)
+			end,
+		},
+	},
+})
+
+DockApiSec:AddMultiButton({
+	Name = "Floating Key Gate & Modals",
+	Description = "Launch Library:PromptKey (key: LUNOR-2026), Window:Prompt, or Window:Confirm.",
+	Icon = "key",
+	IconTone = "yellow",
+	Buttons = {
+		{
+			Text = "Key System",
+			Tone = "smoky",
+			Callback = function()
+				Library:PromptKey({
+					Id = "lunor_demo_key",
+					Title = "Lunor Access Gate",
+					Subtitle = "Demo floating pure-OLED key gate (try LUNOR-2026).",
+					Key = "LUNOR-2026",
+					GetKeyUrl = "https://github.com/z-7z/TestLib",
+					Force = true,
+					SaveKey = false,
+					OnSuccess = function(k)
+						notify({ Title = "Key Verified", Content = "Welcome! Key: " .. tostring(k), Type = "success", Duration = 2.6, Force = true })
+					end,
+				})
+			end,
+		},
+		{
+			Text = "Prompt Input",
+			Tone = "mint",
+			Callback = function()
+				Window:Prompt({
+					Title = "Custom Dock Badge",
+					Message = "Type a short tag for the minimized dock (leave empty for auto toggle count).",
+					Placeholder = "e.g. VIP, 60 FPS...",
+					ConfirmText = "Apply",
+					Validator = function(t)
+						if #t > 12 then
+							return false, "Max 12 characters."
+						end
+						return true
+					end,
+					OnSubmit = function(t)
+						local clean = t:gsub("^%s+", ""):gsub("%s+$", "")
+						Window:SetFloatingBadge(clean ~= "" and clean or nil)
+						notify({ Title = "Dock Badge Set", Content = clean ~= "" and clean or "Auto active-toggle counter", Type = "success", Duration = 2.2 })
+					end,
+				})
+			end,
+		},
+		{
+			Text = "Confirm Modal",
+			Tone = "rose_prism",
+			Callback = function()
+				Window:Confirm({
+					Title = "Reset Dock Badge?",
+					Message = "Restore the automatic live toggle counter on the floating dock.",
+					ConfirmText = "Reset",
+					Danger = true,
+					OnConfirm = function()
+						Window:SetFloatingBadge(nil)
+						notify({ Title = "Restored", Content = "Dock badge back to auto count.", Type = "info", Duration = 2 })
+					end,
+				})
+			end,
+		},
+	},
+})
+
+Window:OnVisibilityChanged(function(isVis)
+	if statusBarHud and statusBarHud:IsVisible() then
+		statusBarHud:SetChip("active", "ON", tostring(Window:GetActiveToggleCount()), isVis and "#A855F7" or "#22C55E")
+	end
+end)
 
 local StreakSec = PowerTab:AddSection({
 	Title = "Daily Streak GUI (v3.10)",

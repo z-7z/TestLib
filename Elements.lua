@@ -4377,4 +4377,275 @@ function Elements.Console(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
+-- =========================================================================
+-- Checkbox (compact sculpted OLED rounded-square check control w/ spring tick)
+-- =========================================================================
+function Elements.Checkbox(section, cfg)
+	cfg = type(cfg) == "string" and { Name = cfg } or (cfg or {})
+	local value = cfg.Default == true
+	local accentHex = cfg.Color
+	local activeCol = typeof(accentHex) == "Color3" and accentHex
+		or (type(accentHex) == "string" and Color3.fromHex(accentHex))
+		or (section.Window and section.Window._accentColor)
+		or C.violet
+
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Checkbox", cfg.Description, 56, cfg)
+
+	local box = create("Frame", {
+		Name = "CheckBox",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, row)
+	Util.corner(box, 7)
+	local boxStroke = Util.stroke(box, Color3.fromHex("#2F2F2F"), 1.2, 0.05)
+	local boxScale = create("UIScale", { Scale = 1 }, box)
+
+	local fill = create("Frame", {
+		Name = "CheckFill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = value and 0 or 1,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, box)
+	Util.corner(fill, 7)
+	local fillGrad = create("UIGradient", {
+		Rotation = 135,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, activeCol:Lerp(C.pureWhite, 0.18)),
+			ColorSequenceKeypoint.new(1, activeCol),
+		}),
+	}, fill)
+
+	-- Crisp pure-Instance vector checkmark
+	local tickHolder = create("Frame", {
+		Name = "Tick",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundTransparency = 1,
+		ZIndex = 7,
+	}, box)
+	local tickScale = create("UIScale", { Scale = value and 1 or 0.01 }, tickHolder)
+	local armA = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.30, 0.59),
+		Size = UDim2.fromOffset(5, 2),
+		Rotation = 45,
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = value and 0 or 1,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, tickHolder)
+	Util.corner(armA, 99)
+	local armB = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.62, 0.48),
+		Size = UDim2.fromOffset(8.5, 2),
+		Rotation = -48,
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = value and 0 or 1,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, tickHolder)
+	Util.corner(armB, 99)
+
+	local function applyVisual(animate)
+		local info = animate and T.Fast or nil
+		local spring = animate and (T.Spring or T.Fast) or nil
+		tween(fill, info, { BackgroundTransparency = value and 0 or 1 })
+		tween(boxStroke, info, { Color = value and activeCol:Lerp(C.pureWhite, 0.25) or Color3.fromHex("#2F2F2F") })
+		tween(armA, info, { BackgroundTransparency = value and 0 or 1 })
+		tween(armB, info, { BackgroundTransparency = value and 0 or 1 })
+		tween(tickScale, spring, { Scale = value and 1 or 0.01 })
+		if rowMeta and rowMeta.setActive then
+			rowMeta.setActive(value, animate)
+		end
+	end
+
+	local object = {
+		Type = "Checkbox",
+		Instance = row,
+	}
+
+	function object:GetValue()
+		return value
+	end
+
+	function object:SetValue(newVal, silent)
+		local nv = newVal == true
+		if nv == value then
+			return
+		end
+		value = nv
+		applyVisual(true)
+		if silent ~= true then
+			safeCall(cfg.Callback, value)
+		end
+	end
+
+	function object:SetColor(col)
+		activeCol = typeof(col) == "Color3" and col or Color3.fromHex(tostring(col))
+		fillGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, activeCol:Lerp(C.pureWhite, 0.18)),
+			ColorSequenceKeypoint.new(1, activeCol),
+		})
+		applyVisual(true)
+	end
+
+	function object:Toggle()
+		self:SetValue(not value, false)
+	end
+
+	hit.MouseButton1Down:Connect(function()
+		if object._disabled then
+			return
+		end
+		tween(boxScale, T.Press, { Scale = 0.86 })
+	end)
+	hit.MouseButton1Up:Connect(function()
+		tween(boxScale, T.Spring or T.Fast, { Scale = 1 })
+	end)
+	hit.MouseButton1Click:Connect(function()
+		if object._disabled then
+			return
+		end
+		Util.playSound(value and "toggleOff" or "toggleOn")
+		object:SetValue(not value, false)
+	end)
+
+	applyVisual(false)
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- =========================================================================
+-- StatusBadge (live telemetry status row w/ pulsing dot & explicit-width pill)
+-- =========================================================================
+local STATUS_TONES = {
+	green = { dot = Color3.fromHex("#22C55E"), text = Color3.fromHex("#86EFAC"), rim = Color3.fromHex("#1F4D32") },
+	blue = { dot = Color3.fromHex("#3B82F6"), text = Color3.fromHex("#93C5FD"), rim = Color3.fromHex("#1E3A5F") },
+	cyan = { dot = Color3.fromHex("#06B6D4"), text = Color3.fromHex("#67E8F9"), rim = Color3.fromHex("#164E63") },
+	yellow = { dot = Color3.fromHex("#F59E0B"), text = Color3.fromHex("#FCD34D"), rim = Color3.fromHex("#4D3512") },
+	red = { dot = Color3.fromHex("#EF4444"), text = Color3.fromHex("#FCA5A5"), rim = Color3.fromHex("#522020") },
+	violet = { dot = Color3.fromHex("#A855F7"), text = Color3.fromHex("#D8B4FE"), rim = Color3.fromHex("#3B2157") },
+	neutral = { dot = Color3.fromHex("#A3A3A3"), text = Color3.fromHex("#E5E5E5"), rim = Color3.fromHex("#2F2F2F") },
+}
+
+function Elements.StatusBadge(section, cfg)
+	cfg = type(cfg) == "string" and { Name = cfg } or (cfg or {})
+	local statusText = tostring(cfg.Status or cfg.Value or "Online")
+	local statusTone = tostring(cfg.Tone or "green"):lower()
+	local pulsing = cfg.Pulse ~= false
+
+	local function calcPillW(str)
+		return math.clamp(math.floor(#tostring(str) * 6.4 + 34), 66, 176)
+	end
+
+	local initW = calcPillW(statusText)
+	local row, _, title, detail, _, rowMeta = createRow(section, cfg.Name or "Status", cfg.Description, initW + 28, cfg)
+	local meta = STATUS_TONES[statusTone] or STATUS_TONES.green
+
+	local pill = create("Frame", {
+		Name = "StatusPill",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(initW, 24),
+		BackgroundColor3 = Color3.fromHex("#080808"),
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, row)
+	Util.corner(pill, 99)
+	local pillStroke = Util.stroke(pill, meta.rim, 1, 0.05)
+
+	local dotHalo = create("Frame", {
+		Name = "DotHalo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = meta.dot,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, pill)
+	Util.corner(dotHalo, 99)
+
+	local dot = create("Frame", {
+		Name = "StatusDot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = meta.dot,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, pill)
+	Util.corner(dot, 99)
+	if pulsing then
+		Util.pulseDot(dot, section.maid, 2.2)
+	end
+
+	local pillLbl = label({
+		Name = "StatusLabel",
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -30, 1, 0),
+		Text = statusText,
+		TextSize = 10,
+		Font = Theme.Fonts.Bold,
+		TextColor3 = meta.text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 6,
+	}, pill)
+
+	local object = {
+		Type = "StatusBadge",
+		Instance = row,
+		Pill = pill,
+	}
+
+	function object:GetStatus()
+		return statusText, statusTone
+	end
+	function object:GetValue()
+		return statusText
+	end
+
+	function object:SetStatus(newText, newTone, newDetail)
+		if newText ~= nil then
+			statusText = tostring(newText)
+			pillLbl.Text = statusText
+			local nw = calcPillW(statusText)
+			tween(pill, T.Fast, { Size = UDim2.fromOffset(nw, 24) })
+		end
+		if newTone ~= nil then
+			statusTone = tostring(newTone):lower()
+			local m = STATUS_TONES[statusTone] or STATUS_TONES.neutral
+			tween(dot, T.Fast, { BackgroundColor3 = m.dot })
+			tween(dotHalo, T.Fast, { BackgroundColor3 = m.dot })
+			tween(pillStroke, T.Fast, { Color = m.rim })
+			tween(pillLbl, T.Fast, { TextColor3 = m.text })
+		end
+		if newDetail ~= nil and detail then
+			detail.Text = tostring(newDetail)
+			detail.Visible = tostring(newDetail) ~= ""
+		end
+		return self
+	end
+
+	function object:SetValue(v, silent)
+		if type(v) == "table" then
+			self:SetStatus(v.Status or v[1], v.Tone or v[2], v.Description or v[3])
+		else
+			self:SetStatus(v)
+		end
+		local _ = silent
+	end
+
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
 return Elements
