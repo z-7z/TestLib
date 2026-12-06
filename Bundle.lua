@@ -24,10 +24,10 @@
 		2. Util (Util.lua) [sha256:e4951bfcbc62] — deps: Theme
 		3. Icons (Icons.lua) [sha256:8ccc51329c0e] — deps: Util
 		4. TabsBar (TabsBar.lua) [sha256:e9ee1b9c4e46] — deps: Theme, Util, Icons
-		5. Elements (Elements.lua) [sha256:8d5c96913d1e] — deps: Util, Theme, Icons
+		5. Elements (Elements.lua) [sha256:21d7286012f4] — deps: Util, Theme, Icons
 		6. Charts (Charts.lua) [sha256:a7d4148eff68] — deps: Theme, Util
 		7. Widgets (Widgets.lua) [sha256:4e81b75cb36d] — deps: Theme, Util, Icons, Charts
-		8. Library (Library.lua) [sha256:cd95c6420bae] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
+		8. Library (Library.lua) [sha256:569ebabb9388] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
 ]]
 
 local __nativeRequire = require
@@ -3273,26 +3273,24 @@ function Elements.Button(section, cfg)
 			Color = makeColorSeq(style.mesh),
 		}, meshBg)
 
-		-- Soft layered bottom-center aurora bloom tucked inside the flat middle of the capsule
+		-- Full-capsule bottom glow (exact concentric UICorner=99, zero square corner leak in Roblox)
 		if style.bloom then
 			bloomLayer = create("Frame", {
 				Name = "MeshBloom",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, 0),
-				Size = UDim2.fromScale(0.60, 0.82),
+				Size = UDim2.fromScale(1, 1),
 				BackgroundColor3 = C.pureWhite,
 				BackgroundTransparency = 0,
 				BorderSizePixel = 0,
 				ZIndex = 2,
 			}, chip)
 			Util.corner(bloomLayer, 99)
-			local baseB = math.min(0.82, (style.bloomTrans or 0.45) + 0.16)
+			local baseB = math.min(0.84, (style.bloomTrans or 0.45) + 0.22)
 			create("UIGradient", {
 				Rotation = -90,
 				Color = ColorSequence.new(style.bloom),
 				Transparency = NumberSequence.new({
 					NumberSequenceKeypoint.new(0, baseB),
-					NumberSequenceKeypoint.new(0.5, math.min(0.96, baseB + 0.28)),
+					NumberSequenceKeypoint.new(0.45, math.min(0.96, baseB + 0.24)),
 					NumberSequenceKeypoint.new(1, 1),
 				}),
 			}, bloomLayer)
@@ -3463,61 +3461,69 @@ function Elements.Toggle(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local toneKey = string.lower(tostring(cfg.Tone or "amber"))
 	local tone = TOGGLE_TONES[toneKey] or TOGGLE_TONES.amber
-	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Toggle", cfg.Description, 96, cfg)
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Toggle", cfg.Description, 92, cfg)
 
-	-- Outer recessed matte capsule track (72x28 for crisp ON/OFF breathing room before the molten orb)
+	local SLIDE_TWEEN = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	-- Outer recessed matte capsule track (68x28) — every child uses concentric UICorner(99) & strict insets
+	-- so NOTHING ever pokes past rounded corners under Roblox's rectangular Frame ClipsDescendants.
 	local track = create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(72, 28),
-		BackgroundColor3 = Color3.fromHex("#0C0C0E"),
+		Size = UDim2.fromOffset(68, 28),
+		BackgroundColor3 = Color3.fromHex("#0C0C0F"),
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
 	Util.corner(track, 99)
-	local trackStroke = Util.stroke(track, C.pureWhite, 1.15, 0.12)
+	local trackStroke = Util.stroke(track, C.pureWhite, 1.2, 0.10)
 	create("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#36363D")),
-			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#1F1F24")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#2E2E35")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#3A3A42")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#1C1C22")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#2E2E36")),
 		}),
 	}, trackStroke)
 
-	-- Soft backlit glow spilling from underneath the sliding frosted cap when ON
+	-- Concentric full-pill backlit glow (66x26, UICorner=99 — matches track curve perfectly, zero overflow)
 	local coreGlow = create("Frame", {
 		Name = "CoreGlow",
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(0, 36, 1, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -2, 1, -2),
 		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, track)
+	Util.corner(coreGlow, 99)
 	create("UIGradient", {
 		Rotation = 0,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#0C0C0E")),
-			ColorSequenceKeypoint.new(0.55, tone.core),
-			ColorSequenceKeypoint.new(1, tone.coreBright),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#0C0C0F")),
+			ColorSequenceKeypoint.new(0.38, tone.coreDeep),
+			ColorSequenceKeypoint.new(0.56, tone.core),
+			ColorSequenceKeypoint.new(0.78, tone.coreBright),
+			ColorSequenceKeypoint.new(1, tone.core),
 		}),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.45, 0.65),
-			NumberSequenceKeypoint.new(0.85, 0.14),
-			NumberSequenceKeypoint.new(1, 0.05),
+			NumberSequenceKeypoint.new(0.24, 1),
+			NumberSequenceKeypoint.new(0.42, 0.56),
+			NumberSequenceKeypoint.new(0.55, 0.14),
+			NumberSequenceKeypoint.new(0.76, 0.62),
+			NumberSequenceKeypoint.new(1, 0.90),
 		}),
 	}, coreGlow)
 
-	-- Glowing crescent orb peeking cleanly behind the inner left edge of the frosted thumb
+	-- Recessed subtle dark inner ring when OFF for machined depth
 	local coreOrb = create("Frame", {
 		Name = "CoreOrb",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 35, 0.5, 0),
-		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.new(0, 34, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
 		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -3528,20 +3534,20 @@ function Elements.Toggle(section, cfg)
 		Rotation = 15,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, tone.coreBright),
-			ColorSequenceKeypoint.new(0.6, tone.core),
+			ColorSequenceKeypoint.new(0.62, tone.core),
 			ColorSequenceKeypoint.new(1, tone.coreDeep),
 		}),
 	}, coreOrb)
 
-	-- Recessed ON / OFF labels inside exposed track halves
+	-- Crisp ON / OFF track labels with generous clearance from the crescent & sliding capsule
 	local onLbl = label({
 		Name = "OnLabel",
 		Position = UDim2.fromOffset(5, 0),
-		Size = UDim2.fromOffset(20, 28),
+		Size = UDim2.fromOffset(18, 28),
 		Text = "ON",
 		TextSize = 8,
 		Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.fromHex("#E4E4EA"),
+		TextColor3 = Color3.fromHex("#ECECF2"),
 		TextTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
@@ -3549,84 +3555,88 @@ function Elements.Toggle(section, cfg)
 	local offLbl = label({
 		Name = "OffLabel",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 0),
-		Size = UDim2.fromOffset(26, 28),
+		Position = UDim2.new(1, -5, 0, 0),
+		Size = UDim2.fromOffset(22, 28),
 		Text = "OFF",
 		TextSize = 7,
 		Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.fromHex("#64646E"),
+		TextColor3 = Color3.fromHex("#686872"),
 		TextTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 	}, track)
 
-	-- Oversized sliding frosted-glass grip capsule thumb (39x26)
+	-- Sliding frosted-glass grip capsule thumb (36x22, strictly 3px inset inside 68x28 track on all sides)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 1, 0.5, 0),
-		Size = UDim2.fromOffset(39, 26),
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(36, 22),
 		BackgroundColor3 = C.pureWhite,
-		BackgroundTransparency = 0.06,
+		BackgroundTransparency = 0.02,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
 		ZIndex = 5,
 	}, track)
 	Util.corner(knob, 99)
 	local knobGrad = create("UIGradient", {
 		Rotation = 4,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#52525B")),
-			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#2F2F36")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#242429")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#565660")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#32323A")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#232329")),
 		}),
 	}, knob)
-	local knobStroke = Util.stroke(knob, C.pureWhite, 1.05, 0.25)
+	local knobStroke = Util.stroke(knob, C.pureWhite, 1.0, 0.24)
 	local knobStrokeGrad = create("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#B4B4BE")),
-			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#55555E")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#888892")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#B8B8C2")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#50505A")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#84848E")),
 		}),
 	}, knobStroke)
 	local knobScale = create("UIScale", { Name = "PopScale", Scale = 1 }, knob)
 
-	-- Soft top glass edge bevel sheen
+	-- Concentric full-pill top glass rim highlight (UICorner=99 — zero square top corners!)
 	local topSheen = create("Frame", {
 		Name = "TopSheen",
-		Size = UDim2.new(1, 0, 0, 9),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -2, 1, -2),
 		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 6,
 	}, knob)
+	Util.corner(topSheen, 99)
 	create("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new(C.pureWhite),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(0.36, 0.96),
+			NumberSequenceKeypoint.new(0.45, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, topSheen)
 
-	-- 3x4 tactile micro-dot grip matrix (flips horizontally with state)
+	-- Crisp 3x3 tactile micro-dot grip matrix (2px dots w/ clean 2px gaps so they stay sharp on mobile)
 	local grip = create("Frame", {
 		Name = "GripDots",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 20, 0.5, 0),
-		Size = UDim2.fromOffset(14, 12),
+		Size = UDim2.fromOffset(10, 10),
 		BackgroundTransparency = 1,
 		ZIndex = 7,
 	}, knob)
 	local gripDots = {}
 	for r = 0, 2 do
-		for c = 0, 3 do
+		for c = 0, 2 do
 			local d = create("Frame", {
-				Position = UDim2.fromOffset(c * 4, r * 4 + 1),
+				Position = UDim2.fromOffset(c * 4, r * 4),
 				Size = UDim2.fromOffset(2, 2),
 				BackgroundColor3 = C.pureWhite,
-				BackgroundTransparency = 0.62,
+				BackgroundTransparency = 0.60,
 				BorderSizePixel = 0,
 				ZIndex = 7,
 			}, grip)
@@ -3635,14 +3645,14 @@ function Elements.Toggle(section, cfg)
 		end
 	end
 
-	-- Circular recessed finger-well indent on the outer half of the glass capsule
+	-- Circular recessed finger-well indent (14x14, 4px inset top & bottom inside 22px knob)
 	local well = create("Frame", {
 		Name = "FingerWell",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, 0),
-		Size = UDim2.fromOffset(15, 15),
+		Size = UDim2.fromOffset(14, 14),
 		BackgroundColor3 = C.pureWhite,
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 0.28,
 		BorderSizePixel = 0,
 		ZIndex = 7,
 	}, knob)
@@ -3650,83 +3660,82 @@ function Elements.Toggle(section, cfg)
 	local wellGrad = create("UIGradient", {
 		Rotation = 135,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#2C2C32")),
-			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#3E3E46")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#28282E")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#3C3C44")),
 			ColorSequenceKeypoint.new(1, Color3.fromHex("#6C6C76")),
 		}),
 	}, well)
-	local wellStroke = Util.stroke(well, C.pureWhite, 0.9, 0.58)
+	local wellStroke = Util.stroke(well, C.pureWhite, 0.9, 0.56)
 
 	local object = { Instance = row, Type = "Toggle", Value = cfg.Default == true, Callback = cfg.Callback }
 
 	local function render(animate)
 		local isOn = object.Value
 		local info = animate and T.Fast or nil
-		local slideInfo = animate and (T.Spring or T.Fast) or nil
+		local slideInfo = animate and SLIDE_TWEEN or nil
 
 		tween(coreGlow, info, { BackgroundTransparency = isOn and 0 or 1 })
-		tween(coreOrb, info, {
+		tween(coreOrb, slideInfo, {
 			BackgroundTransparency = isOn and 0.04 or 1,
-			Position = isOn and UDim2.new(0, 35, 0.5, 0) or UDim2.new(0, 18, 0.5, 0),
+			Position = isOn and UDim2.new(0, 34, 0.5, 0) or UDim2.new(0, 22, 0.5, 0),
 		})
 		tween(onLbl, info, { TextTransparency = isOn and 0.04 or 1 })
 		tween(offLbl, info, { TextTransparency = isOn and 1 or 0.08 })
 		tween(knob, slideInfo, {
-			Position = isOn and UDim2.new(0, 32, 0.5, 0) or UDim2.new(0, 1, 0.5, 0),
-			BackgroundTransparency = isOn and 0.04 or 0.06,
+			Position = isOn and UDim2.new(0, 29, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 		})
 		tween(grip, slideInfo, {
-			Position = isOn and UDim2.new(0, 5, 0.5, 0) or UDim2.new(0, 21, 0.5, 0),
+			Position = isOn and UDim2.new(0, 6, 0.5, 0) or UDim2.new(0, 20, 0.5, 0),
 		})
 		tween(well, slideInfo, {
-			Position = isOn and UDim2.new(0, 21, 0.5, 0) or UDim2.new(0, 4, 0.5, 0),
-			BackgroundTransparency = isOn and 0.24 or 0.35,
+			Position = isOn and UDim2.new(0, 18, 0.5, 0) or UDim2.new(0, 4, 0.5, 0),
+			BackgroundTransparency = isOn and 0.18 or 0.28,
 		})
-		tween(wellStroke, info, { Transparency = isOn and 0.36 or 0.62 })
-		tween(knobStroke, info, { Transparency = isOn and 0.14 or 0.30 })
+		tween(wellStroke, info, { Transparency = isOn and 0.34 or 0.58 })
+		tween(knobStroke, info, { Transparency = isOn and 0.14 or 0.28 })
 
 		if isOn then
 			knobGrad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, tone.core),
-				ColorSequenceKeypoint.new(0.46, tone.mid),
-				ColorSequenceKeypoint.new(0.84, tone.rim),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#DDD7D3")),
+				ColorSequenceKeypoint.new(0.44, tone.mid),
+				ColorSequenceKeypoint.new(0.82, tone.rim),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#E6E1DE")),
 			})
 			knobStrokeGrad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, tone.borderOn),
-				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#E6E2E0")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#EAE6E4")),
 				ColorSequenceKeypoint.new(1, Color3.fromHex("#8A766C")),
 			})
 			wellGrad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, tone.mid),
 				ColorSequenceKeypoint.new(0.55, tone.wellTint),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#DED7D2")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#E5DFDA")),
 			})
 		else
 			knobGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#565660")),
-				ColorSequenceKeypoint.new(0.48, Color3.fromHex("#2F2F36")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#1F1F25")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#5A5A64")),
+				ColorSequenceKeypoint.new(0.48, Color3.fromHex("#32323A")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#222228")),
 			})
 			knobStrokeGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#9E9EA8")),
-				ColorSequenceKeypoint.new(0.5, Color3.fromHex("#46464F")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#6E6E78")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#A8A8B2")),
+				ColorSequenceKeypoint.new(0.5, Color3.fromHex("#464650")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#70707A")),
 			})
 			wellGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#24242A")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#222228")),
 				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#36363E")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#62626C")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#666670")),
 			})
 		end
 
 		for _, d in ipairs(gripDots) do
-			d.BackgroundTransparency = isOn and 0.42 or 0.68
+			d.BackgroundTransparency = isOn and 0.38 or 0.64
 		end
 
 		if animate then
 			knobScale.Scale = 0.94
-			tween(knobScale, T.Spring or T.Fast, { Scale = 1 })
+			tween(knobScale, SLIDE_TWEEN, { Scale = 1 })
 		end
 	end
 
@@ -3980,26 +3989,28 @@ function Elements.Slider(section, cfg)
 		}),
 	}, fill)
 
-	-- Soft feathered bloom spilling from the luminous capsule outward along the dark track
+	-- Concentric full-pill trailing bloom (UIGradient.Offset tracks thumb — zero rounded-end overflow in Roblox)
 	local THUMB_W = 26
 	local trailGlow = create("Frame", {
 		Name = "TrailGlow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, THUMB_W * 0.5, 0.5, 0),
-		Size = UDim2.new(0, 94, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = C.pureWhite,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, track)
-	create("UIGradient", {
+	Util.corner(trailGlow, 99)
+	local trailGrad = create("UIGradient", {
 		Rotation = 0,
+		Offset = Vector2.new(-0.5, 0),
 		Color = ColorSequence.new(tone.glow),
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.28, 0.72),
-			NumberSequenceKeypoint.new(0.50, 0.22),
-			NumberSequenceKeypoint.new(0.72, 0.70),
+			NumberSequenceKeypoint.new(0.36, 1),
+			NumberSequenceKeypoint.new(0.45, 0.68),
+			NumberSequenceKeypoint.new(0.50, 0.16),
+			NumberSequenceKeypoint.new(0.55, 0.66),
+			NumberSequenceKeypoint.new(0.66, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	}, trailGlow)
@@ -4091,9 +4102,10 @@ function Elements.Slider(section, cfg)
 		local alpha = max == min and 0 or (object.Value - min) / (max - min)
 		local infoAnim = animate and T.Fast or nil
 		local pos = thumbPosFor(alpha)
+		fill.Visible = alpha > 0.005
 		tween(fill, infoAnim, { Size = UDim2.new(alpha, THUMB_W * (1 - alpha) * 0.45, 1, 0) })
 		tween(knob, infoAnim, { Position = pos })
-		tween(trailGlow, infoAnim, { Position = pos })
+		tween(trailGrad, infoAnim, { Offset = Vector2.new(alpha - 0.5, 0) })
 		tween(outerHalo, infoAnim, { Position = pos })
 		local str = string.format("%." .. decimals .. "f", object.Value) .. suffix
 		valueLabel.Text = str
@@ -9629,7 +9641,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.5.0"
+Library.Version = "3.5.1"
 
 local Window = {}
 Window.__index = Window
