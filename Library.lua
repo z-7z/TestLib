@@ -29,8 +29,556 @@ Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Streak = Streak
 Library.Sound = Util.Sound
-Library.Version = "3.10.0"
+Library.Version = "3.11.0"
 Library.ActiveWindows = {}
+
+-- Cross-executor safe clipboard helper
+function Library:CopyToClipboard(text)
+	local str = tostring(text or "")
+	local ok = false
+	if type(setclipboard) == "function" then
+		ok = pcall(setclipboard, str)
+	elseif type(toclipboard) == "function" then
+		ok = pcall(toclipboard, str)
+	elseif type(Clipboard) == "table" and type(Clipboard.set) == "function" then
+		ok = pcall(Clipboard.set, str)
+	end
+	return ok
+end
+
+-- Safe executor name detector
+function Library:GetExecutorName()
+	local name = nil
+	if type(identifyexecutor) == "function" then
+		local ok, res = pcall(identifyexecutor)
+		if ok and res and tostring(res) ~= "" then
+			name = tostring(res)
+		end
+	elseif type(getexecutorname) == "function" then
+		local ok, res = pcall(getexecutorname)
+		if ok and res and tostring(res) ~= "" then
+			name = tostring(res)
+		end
+	end
+	if not name then
+		local isStudio = false
+		pcall(function()
+			isStudio = RunService:IsStudio()
+		end)
+		name = isStudio and "Roblox Studio" or "Unknown"
+	end
+	return name
+end
+
+local function sanitizeKeyId(id)
+	local s = tostring(id or "default"):gsub("[^%w_%-]", "_")
+	return s == "" and "default" or s:sub(1, 64)
+end
+
+local function getKeyMemStore()
+	local env = nil
+	pcall(function()
+		if type(getgenv) == "function" then
+			env = getgenv()
+		end
+	end)
+	if type(env) == "table" then
+		env.__TestLibKeyStore = env.__TestLibKeyStore or {}
+		return env.__TestLibKeyStore
+	end
+	Library._keyMemStore = Library._keyMemStore or {}
+	return Library._keyMemStore
+end
+
+local function readSavedKey(id, folder)
+	local safe = sanitizeKeyId(id)
+	local dir = tostring(folder or "TestLibKeys")
+	local path = dir .. "/" .. safe .. ".txt"
+	local okFs, val = pcall(function()
+		if type(isfile) == "function" and type(readfile) == "function" and isfile(path) then
+			return readfile(path)
+		end
+		return nil
+	end)
+	if okFs and type(val) == "string" and val ~= "" then
+		return val
+	end
+	return getKeyMemStore()[safe]
+end
+
+local function writeSavedKey(id, keyStr, folder)
+	local safe = sanitizeKeyId(id)
+	getKeyMemStore()[safe] = tostring(keyStr)
+	local dir = tostring(folder or "TestLibKeys")
+	local path = dir .. "/" .. safe .. ".txt"
+	pcall(function()
+		if type(writefile) == "function" then
+			if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(dir) then
+				makefolder(dir)
+			end
+			writefile(path, tostring(keyStr))
+		end
+	end)
+end
+
+function Library:ClearSavedKey(id, folder)
+	local safe = sanitizeKeyId(id)
+	getKeyMemStore()[safe] = nil
+	local dir = tostring(folder or "TestLibKeys")
+	local path = dir .. "/" .. safe .. ".txt"
+	pcall(function()
+		if type(isfile) == "function" and type(delfile) == "function" and isfile(path) then
+			delfile(path)
+		end
+	end)
+end
+
+-- Built-in floating pure-OLED Key System / Access Gate overlay (zero app background wall!)
+function Library:PromptKey(cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	local storageId = cfg.Id or cfg.StorageKey or cfg.Title or "lunor_key"
+	local folder = cfg.Folder or "TestLibKeys"
+	local saveKey = cfg.SaveKey ~= false
+	local maxAttempts = tonumber(cfg.MaxAttempts) or 0
+	local accent = typeof(cfg.Accent) == "Color3" and cfg.Accent
+		or (type(cfg.Accent) == "string" and Color3.fromHex(cfg.Accent))
+		or C.violet
+
+	local function checkKey(candidate)
+		local trimmed = tostring(candidate or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if trimmed == "" then
+			return false, "Please enter your access key."
+		end
+		if type(cfg.Validate) == "function" then
+			local ok, valid, msg = pcall(cfg.Validate, trimmed)
+			if not ok then
+				return false, "Validation error: " .. tostring(valid)
+			end
+			return valid == true, msg
+		end
+		if type(cfg.Key) == "string" then
+			if trimmed == cfg.Key then
+				return true, "Access granted!"
+			end
+			return false, "Invalid key. Check spelling and try again."
+		end
+		if type(cfg.Keys) == "table" or type(cfg.Key) == "table" then
+			local list = cfg.Keys or cfg.Key
+			for _, k in ipairs(list) do
+				if trimmed == tostring(k) then
+					return true, "Access granted!"
+				end
+			end
+			return false, "Invalid key. Please try again."
+		end
+		return true, "Access granted!"
+	end
+
+	-- Auto-skip if a saved key is already valid (unless Force = true)
+	if saveKey and not cfg.Force then
+		local saved = readSavedKey(storageId, folder)
+		if saved and saved ~= "" then
+			local okSaved = checkKey(saved)
+			if okSaved then
+				if type(cfg.OnSuccess) == "function" then
+					task.spawn(cfg.OnSuccess, saved, true)
+				end
+				return nil, saved
+			end
+		end
+	end
+
+	local parent = cfg.Parent
+	if not parent then
+		pcall(function()
+			if type(gethui) == "function" then
+				parent = gethui()
+			end
+		end)
+	end
+	if not parent then
+		local lp = Players.LocalPlayer
+		if lp then
+			parent = lp:FindFirstChildOfClass("PlayerGui") or lp:WaitForChild("PlayerGui")
+		else
+			pcall(function()
+				parent = game:GetService("CoreGui")
+			end)
+		end
+	end
+	local existing = parent and parent:FindFirstChild(cfg.Name or "TestLibKeyGate")
+	if existing then
+		existing:Destroy()
+	end
+
+	local maid = Util.Maid.new()
+	local alive = true
+	local attempts = 0
+	local verified = false
+
+	local gui = create("ScreenGui", {
+		Name = cfg.Name or "TestLibKeyGate",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = cfg.DisplayOrder or 96,
+	}, parent)
+
+	local dim = create("TextButton", {
+		Name = "Dim",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#000000"),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, gui)
+	local targetDim = cfg.BackdropTransparency ~= nil and math.clamp(cfg.BackdropTransparency, 0, 1) or 0.72
+	tween(dim, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = targetDim })
+
+	local cardW = 368
+	local cardH = cfg.GetKeyUrl and 262 or 252
+	local shell = create("Frame", {
+		Name = "KeyCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 16),
+		Size = UDim2.fromOffset(cardW, cardH),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+	}, gui)
+	corner(shell, 22)
+	create("UIGradient", {
+		Name = "KeyCardGrad",
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#121212")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#090909")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#050505")),
+		}),
+	}, shell)
+	local shellStroke = stroke(shell, C.pureWhite, 1.15, 0.08)
+	create("UIGradient", {
+		Rotation = 25,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#4C4C4C")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#222222")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#3A3A3A")),
+		}),
+	}, shellStroke)
+
+	-- Soft feathered radial shadow under key card
+	local topRim = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 1),
+		Size = UDim2.new(0.76, 0, 0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, shell)
+	create("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.68),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, topRim)
+
+	local scale = create("UIScale", { Scale = 0.88 }, shell)
+	local function updateGateScale()
+		local cam = Workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local s = math.clamp(math.min((vp.X - 28) / cardW, (vp.Y - 28) / cardH, 1.06), 0.56, 1.06)
+		scale.Scale = s
+	end
+	updateGateScale()
+	local targetScale = scale.Scale
+	scale.Scale = targetScale * 0.86
+	tween(scale, T.Spring or TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale })
+	tween(shell, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) })
+	Util.playSound("open")
+
+	-- Close 'X' button (if Dismissible ~= false)
+	local handle = { Gui = gui, Closed = Util.Signal.new() }
+	function handle:IsOpen()
+		return alive
+	end
+	function handle:Close(instant, fromSuccess)
+		if not alive then
+			return
+		end
+		alive = false
+		maid:Destroy()
+		if not fromSuccess and type(cfg.OnCancel) == "function" then
+			task.spawn(cfg.OnCancel)
+		end
+		handle.Closed:Fire(verified)
+		if instant then
+			if gui.Parent then
+				gui:Destroy()
+			end
+		else
+			tween(dim, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 })
+			local tw = tween(scale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = targetScale * 0.88 })
+			if tw and tw.PlaybackState ~= Enum.PlaybackState.Completed then
+				tw.Completed:Once(function()
+					if gui.Parent then
+						gui:Destroy()
+					end
+				end)
+			else
+				if gui.Parent then
+					gui:Destroy()
+				end
+			end
+		end
+	end
+	function handle:Destroy()
+		self:Close(true, verified)
+	end
+
+	if cfg.Dismissible ~= false then
+		local xBtn = create("TextButton", {
+			Name = "CloseKeyGate",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -14, 0, 14),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = Color3.fromHex("#141414"),
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 14,
+		}, shell)
+		corner(xBtn, 99)
+		stroke(xBtn, Color3.fromHex("#2B2B2B"), 1)
+		Icons.create(xBtn, "close", 11, C.textSoft, UDim2.fromScale(0.5, 0.5), 15)
+		xBtn.MouseButton1Click:Connect(function()
+			Util.playSound("close")
+			handle:Close(false, false)
+		end)
+	end
+
+	-- Icon medallion
+	local medal = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 22),
+		Size = UDim2.fromOffset(46, 46),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, shell)
+	corner(medal, 14)
+	create("UIGradient", {
+		Rotation = 135,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#1E1E1E")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#0C0C0C")),
+		}),
+	}, medal)
+	local medalStroke = stroke(medal, accent:Lerp(C.pureWhite, 0.2), 1.15, 0.25)
+	Icons.create(medal, cfg.Icon or "key", 20, C.pureWhite, UDim2.fromScale(0.5, 0.5), 13)
+
+	label({
+		Position = UDim2.new(0, 22, 0, 78),
+		Size = UDim2.new(1, -44, 0, 22),
+		Text = tostring(cfg.Title or "Key Verification"),
+		TextSize = 15,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 12,
+	}, shell)
+	label({
+		Position = UDim2.new(0, 26, 0, 100),
+		Size = UDim2.new(1, -52, 0, 28),
+		Text = tostring(cfg.Subtitle or "Enter your daily access key to continue."),
+		TextSize = 11,
+		Font = F.Regular,
+		TextColor3 = Color3.fromHex("#9E9E9E"),
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 12,
+	}, shell)
+
+	-- Pure OLED input box
+	local inputWell = create("Frame", {
+		Name = "KeyInputWell",
+		Position = UDim2.new(0, 22, 0, 138),
+		Size = UDim2.new(1, -44, 0, 38),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, shell)
+	corner(inputWell, 11)
+	local inputStroke = stroke(inputWell, Color3.fromHex("#2A2A2A"), 1.1)
+
+	local submitFn
+	local keyBox = create("TextBox", {
+		Name = "KeyInput",
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		BackgroundTransparency = 1,
+		Text = tostring(cfg.Default or ""),
+		PlaceholderText = tostring(cfg.Placeholder or "Paste your key (e.g. LUNOR-2026)"),
+		PlaceholderColor3 = Color3.fromHex("#5C5C5C"),
+		TextColor3 = C.pureWhite,
+		TextSize = 12,
+		Font = Enum.Font.Code,
+		ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 13,
+	}, inputWell)
+	keyBox.Focused:Connect(function()
+		tween(inputStroke, T.Fast, { Color = accent:Lerp(C.pureWhite, 0.2) })
+	end)
+	keyBox.FocusLost:Connect(function(enterPressed)
+		tween(inputStroke, T.Fast, { Color = Color3.fromHex("#2A2A2A") })
+		if enterPressed and alive then
+			submitFn()
+		end
+	end)
+
+	local statusLbl = label({
+		Name = "KeyStatus",
+		Position = UDim2.new(0, 24, 0, 180),
+		Size = UDim2.new(1, -48, 0, 16),
+		Text = cfg.Note and tostring(cfg.Note) or "",
+		TextSize = 10,
+		Font = F.Medium,
+		TextColor3 = Color3.fromHex("#888888"),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 12,
+	}, shell)
+
+	-- Button row
+	local btnRow = create("Frame", {
+		Position = UDim2.new(0, 22, 1, -54),
+		Size = UDim2.new(1, -44, 0, 36),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	}, shell)
+
+	local hasGetKey = cfg.GetKeyUrl ~= nil and tostring(cfg.GetKeyUrl) ~= ""
+	if hasGetKey then
+		local getBtn = create("TextButton", {
+			Name = "GetKeyButton",
+			Position = UDim2.fromScale(0, 0),
+			Size = UDim2.new(0.42, -4, 1, 0),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			AutoButtonColor = false,
+			Text = tostring(cfg.GetKeyText or "Get Key"),
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#E0E0E0"),
+			BorderSizePixel = 0,
+			ZIndex = 13,
+		}, btnRow)
+		corner(getBtn, 99)
+		stroke(getBtn, Color3.fromHex("#303030"), 1)
+		getBtn.MouseButton1Click:Connect(function()
+			Util.playSound("click")
+			Library:CopyToClipboard(cfg.GetKeyUrl)
+			statusLbl.Text = "Key link copied to clipboard!"
+			statusLbl.TextColor3 = Color3.fromHex("#93C5FD")
+		end)
+	end
+
+	local verifyBtn = create("TextButton", {
+		Name = "VerifyKeyButton",
+		Position = hasGetKey and UDim2.new(0.42, 4, 0, 0) or UDim2.fromScale(0, 0),
+		Size = hasGetKey and UDim2.new(0.58, -4, 1, 0) or UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.pureWhite,
+		AutoButtonColor = false,
+		Text = tostring(cfg.VerifyText or "Verify Access"),
+		TextSize = 11,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 13,
+	}, btnRow)
+	corner(verifyBtn, 99)
+	create("UIGradient", {
+		Rotation = 18,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(C.pureWhite, 0.14)),
+			ColorSequenceKeypoint.new(1, accent:Lerp(Color3.fromHex("#000000"), 0.22)),
+		}),
+	}, verifyBtn)
+	stroke(verifyBtn, C.pureWhite, 1, 0.45)
+
+	local function shakeCard()
+		local offsets = { -9, 9, -6, 6, -3, 0 }
+		for i, ox in ipairs(offsets) do
+			task.delay((i - 1) * 0.04, function()
+				if alive and shell.Parent then
+					tween(shell, TweenInfo.new(0.038, Enum.EasingStyle.Sine), { Position = UDim2.new(0.5, ox, 0.5, 0) })
+				end
+			end)
+		end
+	end
+
+	submitFn = function()
+		if not alive or verified then
+			return
+		end
+		local candidate = keyBox.Text
+		local ok, msg = checkKey(candidate)
+		if ok then
+			verified = true
+			if saveKey then
+				writeSavedKey(storageId, candidate:gsub("^%s+", ""):gsub("%s+$", ""), folder)
+			end
+			Util.playSound("success")
+			statusLbl.Text = tostring(msg or "Access granted!")
+			statusLbl.TextColor3 = Color3.fromHex("#86EFAC")
+			tween(inputStroke, T.Fast, { Color = C.green })
+			tween(medalStroke, T.Fast, { Color = C.green })
+			if type(cfg.OnSuccess) == "function" then
+				task.spawn(cfg.OnSuccess, candidate:gsub("^%s+", ""):gsub("%s+$", ""), false)
+			end
+			task.delay(0.32, function()
+				if alive then
+					handle:Close(false, true)
+				end
+			end)
+		else
+			attempts += 1
+			Util.playSound("error")
+			local suffix = (maxAttempts > 0) and string.format(" (%d/%d)", attempts, maxAttempts) or ""
+			statusLbl.Text = tostring(msg or "Invalid key.") .. suffix
+			statusLbl.TextColor3 = Color3.fromHex("#FCA5A5")
+			tween(inputStroke, T.Fast, { Color = C.red })
+			shakeCard()
+			if maxAttempts > 0 and attempts >= maxAttempts then
+				task.delay(0.45, function()
+					if alive then
+						handle:Close(false, false)
+					end
+				end)
+			end
+		end
+	end
+
+	verifyBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
+		submitFn()
+	end)
+
+	maid:Give(UserInputService.InputBegan:Connect(function(inp, processed)
+		if processed or not alive then
+			return
+		end
+		if inp.KeyCode == Enum.KeyCode.Escape and cfg.Dismissible ~= false then
+			handle:Close(false, false)
+		end
+	end))
+
+	handle.Submit = submitFn
+	handle.Input = keyBox
+	return handle
+end
 
 function Library:ShowStreak(cfg)
 	return Streak.Show(cfg)
@@ -178,11 +726,25 @@ function Window.new(config)
 	self.Hover = Util.newHover()
 	self.TabChanged = Util.Signal.new()
 	self.NavChanged = Util.Signal.new()
+	self.VisibilityChanged = Util.Signal.new()
 	self.Flags = {}
 	self._flagListeners = {}
 	self._loops = {}
 	self._destroyed = false
+	self._locked = false
+	self._accentColor = typeof(config.AccentColor) == "Color3" and config.AccentColor
+		or (type(config.AccentColor) == "string" and Color3.fromHex(config.AccentColor))
+		or C.violet
 	self._floatingMode = config.FloatingButton == nil and "WhenHidden" or config.FloatingButton
+	self._floatingStyle = tostring(config.FloatingStyle or (config.FloatingCompact and "orb" or "island")):lower()
+	self._floatingSnap = config.FloatingSnap ~= false
+	self._floatingIcon = config.FloatingIcon or "lunor"
+	self._floatingText = config.FloatingText
+	self._floatingBadge = config.FloatingBadge
+	self._floatingShowKey = config.FloatingShowKey ~= false
+	self._floatingShowStreak = config.FloatingShowStreak ~= false
+	self._floatingCustomPos = config.FloatingPosition
+	self._savedContainerPos = UDim2.fromScale(0.5, 0.5)
 	self.navs = {}
 	self.navsById = {}
 	self.tabsById = {}
@@ -648,52 +1210,81 @@ function Window.new(config)
 		self:_togglePopover("profile")
 	end)
 
-	-- 1-tap Minimize circle button (pairs with draggable Floating Open Button on mobile & PC)
+	-- 1-tap sculpted OLED Hide/Minimize button (pairs with Dynamic Island / Orb / Pill / Notch floating dock)
 	if config.MinimizeButton ~= false then
 		local minBtn = create("TextButton", {
 			Name = "MinimizeButton",
 			LayoutOrder = 2,
 			Size = UDim2.fromOffset(36, 36),
-			BackgroundColor3 = C.card,
+			BackgroundColor3 = C.pureWhite,
 			AutoButtonColor = false,
 			Text = "",
 			BorderSizePixel = 0,
 			ZIndex = 12,
 		}, rightCluster)
 		corner(minBtn, R.Pill)
-		local minStroke = stroke(minBtn, C.border, 1)
-		local minScale = create("UIScale", { Scale = 1 }, minBtn)
-		local minBar = create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(11, 2),
-			BackgroundColor3 = C.textSoft,
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#181818")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#0E0E0E")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#080808")),
+			}),
+		}, minBtn)
+		local minStroke = stroke(minBtn, C.pureWhite, 1.05, 0.24)
+		create("UIGradient", {
+			Rotation = 32,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#525252")),
+				ColorSequenceKeypoint.new(0.5, Color3.fromHex("#222222")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#3A3A3A")),
+			}),
+		}, minStroke)
+		local minRim = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 1),
+			Size = UDim2.fromOffset(18, 1),
+			BackgroundColor3 = C.pureWhite,
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 			ZIndex = 13,
 		}, minBtn)
-		corner(minBar, 99)
+		create("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0.62),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, minRim)
+		local minScale = create("UIScale", { Scale = 1 }, minBtn)
+		local minIcon = Icons.create(minBtn, "minimize", 15, Color3.fromHex("#BDBDBD"), UDim2.fromScale(0.5, 0.5), 14)
+		self._minBtn = minBtn
 		bellBtn.LayoutOrder = 3
 		avatarBtn.LayoutOrder = 4
 
 		minBtn.MouseEnter:Connect(function()
 			Util.playSound("hover")
-			tween(minBtn, T.Fast, { BackgroundColor3 = C.cardHover })
-			tween(minStroke, T.Fast, { Color = C.borderFocus })
-			tween(minBar, T.Fast, { BackgroundColor3 = C.pureWhite })
+			tween(minStroke, T.Fast, { Transparency = 0.02 })
+			tween(minIcon.holder, T.Fast, { Position = UDim2.new(0.5, 0, 0.5, 1.5) })
+			minIcon.setColor(C.pureWhite, T.Fast)
+			local keyTxt = self.ToggleKey and ("  (" .. self.ToggleKey.Name .. ")") or ""
+			self:_showTooltip("Hide Window" .. keyTxt, minBtn)
 		end)
 		minBtn.MouseLeave:Connect(function()
-			tween(minBtn, T.Fast, { BackgroundColor3 = C.card })
-			tween(minStroke, T.Fast, { Color = C.border })
+			tween(minStroke, T.Fast, { Transparency = 0.24 })
 			tween(minScale, T.Fast, { Scale = 1 })
-			tween(minBar, T.Fast, { BackgroundColor3 = C.textSoft })
+			tween(minIcon.holder, T.Fast, { Position = UDim2.fromScale(0.5, 0.5) })
+			minIcon.setColor(Color3.fromHex("#BDBDBD"), T.Fast)
+			self:_hideTooltip(minBtn)
 		end)
 		minBtn.MouseButton1Down:Connect(function()
-			tween(minScale, T.Press, { Scale = 0.88 })
+			tween(minScale, T.Press, { Scale = 0.86 })
 		end)
 		minBtn.MouseButton1Up:Connect(function()
 			tween(minScale, T.Spring or T.Fast, { Scale = 1 })
 		end)
 		minBtn.MouseButton1Click:Connect(function()
+			self:_hideTooltip(minBtn)
 			Util.playSound("close")
 			self:SetVisible(false)
 		end)
@@ -765,13 +1356,11 @@ function Window.new(config)
 		end
 	end))
 
-	if config.ToggleKey then
-		self.maid:Give(UserInputService.InputBegan:Connect(function(input, processed)
-			if not processed and input.KeyCode == config.ToggleKey then
-				self:Toggle()
-			end
-		end))
-	end
+	self.maid:Give(UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and self.ToggleKey and input.KeyCode == self.ToggleKey then
+			self:Toggle()
+		end
+	end))
 
 	if config.CommandPalette ~= false then
 		local cmdKey = config.CommandKey or Enum.KeyCode.K
@@ -792,121 +1381,8 @@ function Window.new(config)
 		end))
 	end
 
-	-- Draggable pure-OLED-black Floating Open/Close button (essential for mobile & quick access)
-	local floatLabel = config.FloatingText or self.Title
-	local compactFloat = config.FloatingCompact == true
-	local floatW = compactFloat and 44 or math.clamp(#tostring(floatLabel) * 8.2 + 70, 118, 210)
-	local floatBtn = create("TextButton", {
-		Name = "FloatingToggle",
-		AnchorPoint = Vector2.new(0, 0),
-		Position = config.FloatingPosition or UDim2.new(0, 16, 0.5, -21),
-		Size = UDim2.fromOffset(floatW, 42),
-		BackgroundColor3 = C.pureWhite,
-		AutoButtonColor = false,
-		Text = "",
-		BorderSizePixel = 0,
-		Visible = self._floatingMode == "Always" or self._floatingMode == true,
-		ZIndex = 48,
-	}, self.Gui)
-	corner(floatBtn, compactFloat and 14 or 99)
-	create("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#161616")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#080808")),
-		}),
-	}, floatBtn)
-	local floatStroke = stroke(floatBtn, C.pureWhite, 1.1, 0.14)
-	create("UIGradient", {
-		Rotation = 18,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#4A4A4A")),
-			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#262626")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#3A3A3A")),
-		}),
-	}, floatStroke)
-	local floatScale = create("UIScale", { Scale = 1 }, floatBtn)
-	Icons.create(
-		floatBtn,
-		config.FloatingIcon or "lunor",
-		16,
-		C.pureWhite,
-		compactFloat and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 21, 0.5, 0),
-		49
-	)
-	local floatDot = create("Frame", {
-		Name = "StatusDot",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = compactFloat and UDim2.new(1, -6, 0, 8) or UDim2.new(1, -13, 0.5, 0),
-		Size = UDim2.fromOffset(6, 6),
-		BackgroundColor3 = C.green,
-		BorderSizePixel = 0,
-		ZIndex = 50,
-	}, floatBtn)
-	corner(floatDot, 99)
-	Util.pulseDot(floatDot, self.maid, 2.4)
-	if not compactFloat then
-		label({
-			Name = "Label",
-			Position = UDim2.fromOffset(36, 0),
-			Size = UDim2.new(1, -58, 1, 0),
-			Text = tostring(floatLabel),
-			TextSize = 11,
-			Font = F.Bold,
-			TextColor3 = C.pureWhite,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 49,
-		}, floatBtn)
-	end
-
-	-- Smart touch/mouse drag with 6px tap threshold + viewport bounds clamping
-	local fDragging, fMoved = false, false
-	local fStartPt, fStartPos = Vector2.zero, floatBtn.Position
-	floatBtn.InputBegan:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			fDragging = true
-			fMoved = false
-			fStartPt = Vector2.new(inp.Position.X, inp.Position.Y)
-			fStartPos = floatBtn.Position
-			tween(floatScale, T.Press, { Scale = 0.94 })
-		end
-	end)
-	self.maid:Give(UserInputService.InputChanged:Connect(function(inp)
-		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-			local delta = Vector2.new(inp.Position.X, inp.Position.Y) - fStartPt
-			if delta.Magnitude >= 6 then
-				fMoved = true
-			end
-			if fMoved then
-				local cam = Workspace.CurrentCamera
-				local vw = cam and cam.ViewportSize.X or 1280
-				local vh = cam and cam.ViewportSize.Y or 720
-				local nx = fStartPos.X.Scale * vw + fStartPos.X.Offset + delta.X
-				local ny = fStartPos.Y.Scale * vh + fStartPos.Y.Offset + delta.Y
-				floatBtn.Position = UDim2.fromOffset(
-					math.clamp(nx, 8, math.max(8, vw - floatW - 8)),
-					math.clamp(ny, 8, math.max(8, vh - 50))
-				)
-			end
-		end
-	end))
-	self.maid:Give(UserInputService.InputEnded:Connect(function(inp)
-		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
-			fDragging = false
-			tween(floatScale, T.Spring or T.Fast, { Scale = 1 })
-			if not fMoved then
-				Util.playSound("open")
-				self:Toggle()
-			end
-		end
-	end))
-	floatBtn.MouseEnter:Connect(function()
-		tween(floatStroke, T.Fast, { Transparency = 0 })
-	end)
-	floatBtn.MouseLeave:Connect(function()
-		tween(floatStroke, T.Fast, { Transparency = 0.14 })
-	end)
-	self.FloatingButton = floatBtn
+	-- Premium sculpted OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
+	self:_rebuildFloatingDock()
 
 	self:_updateBreadcrumb()
 
@@ -1666,6 +2142,7 @@ function Window:Center(instant)
 		return
 	end
 	local goal = UDim2.fromScale(0.5, 0.5)
+	self._savedContainerPos = goal
 	if instant then
 		self.Container.Position = goal
 	else
@@ -1676,11 +2153,8 @@ end
 function Window:SetTitle(newTitle, newSubtitle)
 	if newTitle ~= nil then
 		self.Title = tostring(newTitle)
-		if self.FloatingButton then
-			local lbl = self.FloatingButton:FindFirstChild("Label")
-			if lbl then
-				lbl.Text = self.Title
-			end
+		if self.FloatingButton and self._rebuildFloatingDock then
+			self:_rebuildFloatingDock()
 		end
 	end
 	if newSubtitle ~= nil then
@@ -2130,6 +2604,9 @@ function Window:Notify(cfg)
 end
 
 function Window:_emitFlag(flag, value)
+	if self._refreshFloatingStats then
+		self:_refreshFloatingStats()
+	end
 	local list = self._flagListeners and self._flagListeners[flag]
 	if not list then
 		return
@@ -3386,13 +3863,35 @@ function Window:OpenCommandPalette(initialQuery)
 		table.insert(pool, c)
 	end
 	local builtins = {
-		{ Title = "Minimize Window", Subtitle = "Hide panel & show floating dock pill", Icon = "sidebar", Category = "Window", Callback = function() win:SetVisible(false) end },
+		{ Title = "Hide / Minimize Window", Subtitle = "Collapse into sleek floating dock" .. (win.ToggleKey and (" (" .. win.ToggleKey.Name .. ")") or ""), Icon = "minimize", Category = "Window", Callback = function() win:SetVisible(false) end },
+		{ Title = "Cycle Hide Dock Style", Subtitle = "Switch island / orb / pill / notch", Icon = "dock", Category = "Window", Callback = function()
+			local order = { "island", "orb", "pill", "notch" }
+			local cur = win:GetFloatingStyle()
+			local nxt = order[1]
+			for i, k in ipairs(order) do
+				if k == cur then
+					nxt = order[(i % #order) + 1]
+					break
+				end
+			end
+			win:SetFloatingStyle(nxt)
+			win:Notify({ Title = "Hide Dock Style", Content = "Switched to: " .. nxt:upper(), Type = "info", Duration = 2 })
+		end },
 		{ Title = "Center Window", Subtitle = "Reset window position to screen center", Icon = "compass", Category = "Window", Callback = function() win:Center() end },
 		{ Title = "Toggle Sidebar", Subtitle = "Expand or collapse secondary tabs rail", Icon = "sidebar", Category = "Window", Callback = function() win:ToggleSidebar() end },
 		{ Title = "Toggle UI Sounds", Subtitle = "Mute or unmute hover & click audio", Icon = "volume", Category = "Audio", Callback = function() win:SetSoundsEnabled(not win:IsSoundsEnabled()) end },
 		{ Title = "Show Daily Streak", Subtitle = "Replay floating animated flame streak GUI", Icon = "flame", Category = "Streak", Callback = function() win:ShowStreak({ Force = true, AutoRecord = false }) end },
 		{ Title = "Reset All Flags", Subtitle = "Restore every control to default value", Icon = "refresh", Category = "Config", Callback = function() win:ResetConfig(false) end },
 	}
+	if self.StatusBar then
+		table.insert(builtins, {
+			Title = "Toggle Status Bar HUD",
+			Subtitle = "Show or hide compact telemetry bar",
+			Icon = "pulse",
+			Category = "HUD",
+			Callback = function() win.StatusBar:SetVisible(not win.StatusBar:IsVisible()) end,
+		})
+	end
 	if self.Watermark then
 		table.insert(builtins, {
 			Title = "Toggle Watermark HUD",
@@ -3702,23 +4201,1321 @@ function Window:RegisterConfigUI(section, cfg)
 	return { Manager = mgr, Input = nameInput, Dropdown = listDropdown, Buttons = buttons, Refresh = syncList }
 end
 
-function Window:_syncFloatingButton()
+local function formatShortKey(kc)
+	if not kc then
+		return nil
+	end
+	local n = typeof(kc) == "EnumItem" and kc.Name or tostring(kc)
+	local map = {
+		RightShift = "RShift",
+		LeftShift = "LShift",
+		RightControl = "RCtrl",
+		LeftControl = "LCtrl",
+		RightAlt = "RAlt",
+		LeftAlt = "LAlt",
+		Insert = "Ins",
+		Delete = "Del",
+		Backspace = "Bksp",
+		Escape = "Esc",
+	}
+	return map[n] or n
+end
+
+function Window:GetActiveToggleCount()
+	local count = 0
+	for _, obj in pairs(self.Flags) do
+		if type(obj) == "table" and (obj.Type == "Toggle" or obj.Type == "Checkbox") and type(obj.GetValue) == "function" then
+			local ok, v = pcall(obj.GetValue, obj)
+			if ok and v == true then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+function Window:_refreshFloatingStats()
+	if not self.FloatingButton or not self.FloatingButton.Parent then
+		return
+	end
+	local custom = self._floatingBadge
+	local activeCount = self:GetActiveToggleCount()
+	local badgeTxt = custom ~= nil and tostring(custom) or (activeCount > 0 and (tostring(activeCount) .. " ON") or "READY")
+	local badgeLbl = self.FloatingButton:FindFirstChild("BadgeLabel", true)
+	local badgePill = self.FloatingButton:FindFirstChild("BadgePill", true)
+	if badgeLbl then
+		if self._floatingStyle == "orb" then
+			local orbTxt = custom ~= nil and tostring(custom) or tostring(activeCount)
+			badgeLbl.Text = orbTxt
+			if badgePill then
+				badgePill.Visible = custom ~= nil or activeCount > 0
+				local ow = math.clamp(math.floor(#orbTxt * 6.2 + 10), 17, 42)
+				badgePill.Size = UDim2.fromOffset(ow, 17)
+			end
+		else
+			badgeLbl.Text = badgeTxt
+			local isLive = custom ~= nil or activeCount > 0
+			badgeLbl.TextColor3 = isLive and Color3.fromHex("#86EFAC") or Color3.fromHex("#A3A3A3")
+			if badgePill then
+				local pw = math.clamp(math.floor(#badgeTxt * 5.8 + 14), 38, 86)
+				badgePill.Size = UDim2.fromOffset(pw, 19)
+				local bs = badgePill:FindFirstChildOfClass("UIStroke")
+				if bs then
+					bs.Color = isLive and Color3.fromHex("#1F4D32") or Color3.fromHex("#2B2B2B")
+				end
+			end
+		end
+	end
+	local streakLbl = self.FloatingButton:FindFirstChild("StreakChipLabel", true)
+	local streakChip = self.FloatingButton:FindFirstChild("StreakChip", true)
+	if streakChip and streakLbl then
+		local sn = self.StreakInfo and tonumber(self.StreakInfo.Streak) or 0
+		if self._floatingShowStreak and sn > 0 then
+			streakChip.Visible = true
+			streakLbl.Text = tostring(sn)
+		else
+			streakChip.Visible = false
+		end
+	end
+	local keyLbl = self.FloatingButton:FindFirstChild("KeyChipLabel", true)
+	local keyChip = self.FloatingButton:FindFirstChild("KeyChip", true)
+	if keyChip and keyLbl then
+		local sk = self._floatingShowKey and formatShortKey(self.ToggleKey) or nil
+		if sk then
+			keyChip.Visible = true
+			keyLbl.Text = sk
+			keyChip.Size = UDim2.fromOffset(math.clamp(#sk * 6 + 12, 34, 62), 19)
+		else
+			keyChip.Visible = false
+		end
+	end
+end
+
+function Window:_spawnDockPulse()
+	local fb = self.FloatingButton
+	if not fb or not fb.Parent or not fb.Visible then
+		return
+	end
+	local ring = create("Frame", {
+		Name = "DockPulseRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 47,
+	}, fb)
+	corner(ring, 99)
+	local rs = stroke(ring, C.pureWhite, 1.4, 0.45)
+	local rsc = create("UIScale", { Scale = 1 }, ring)
+	tween(rsc, TweenInfo.new(0.48, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Scale = self._floatingStyle == "orb" and 1.42 or 1.14 })
+	local tw = tween(rs, TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 1, Thickness = 0.4 })
+	if tw and tw.PlaybackState ~= Enum.PlaybackState.Completed then
+		tw.Completed:Once(function()
+			if ring.Parent then
+				ring:Destroy()
+			end
+		end)
+	else
+		task.delay(0.5, function()
+			if ring.Parent then
+				ring:Destroy()
+			end
+		end)
+	end
+end
+
+-- Build / rebuild the sleek pure-OLED Floating Minimized Dock ("island" | "orb" | "pill" | "notch")
+function Window:_rebuildFloatingDock()
+	if self._dockMaid then
+		self._dockMaid:Destroy()
+	end
+	if self.FloatingButton and self.FloatingButton.Parent then
+		self.FloatingButton:Destroy()
+	end
+
+	local dMaid = Util.Maid.new()
+	self._dockMaid = dMaid
+
+	local style = tostring(self._floatingStyle or "island"):lower()
+	if style ~= "island" and style ~= "orb" and style ~= "pill" and style ~= "notch" then
+		style = "island"
+		self._floatingStyle = "island"
+	end
+
+	local titleStr = tostring(self._floatingText or self.Title or "Lunor UI")
+	local iconName = self._floatingIcon or "lunor"
+	local accent = self._accentColor or C.violet
+	local activeCount = self:GetActiveToggleCount()
+	local badgeTxt = self._floatingBadge ~= nil and tostring(self._floatingBadge)
+		or (activeCount > 0 and (tostring(activeCount) .. " ON") or "READY")
+	local badgeW = math.clamp(math.floor(#badgeTxt * 5.8 + 14), 38, 86)
+	local streakNum = self.StreakInfo and tonumber(self.StreakInfo.Streak) or 0
+	local hasStreak = self._floatingShowStreak and streakNum > 0
+	local shortKey = self._floatingShowKey and formatShortKey(self.ToggleKey) or nil
+	local keyW = shortKey and math.clamp(#shortKey * 6 + 12, 34, 62) or 0
+
+	local dockW, dockH, defaultPos, dockAnchor, dockRadius
+	local titleW = math.clamp(math.floor(#titleStr * 6.8 + 4), 48, 134)
+
+	if style == "orb" then
+		dockW, dockH = 52, 52
+		dockRadius = 99
+		dockAnchor = Vector2.new(0, 0)
+		defaultPos = UDim2.new(0, 18, 0.5, -26)
+	elseif style == "notch" then
+		dockW = math.clamp(titleW + 84, 138, 224)
+		dockH = 28
+		dockRadius = 99
+		dockAnchor = Vector2.new(0.5, 0)
+		defaultPos = UDim2.new(0.5, 0, 0, 8)
+	elseif style == "pill" then
+		dockW = 10 + 26 + 8 + titleW + 8 + (shortKey and (keyW + 8) or 0) + 22 + 8
+		dockW = math.clamp(dockW, 132, 290)
+		dockH = 38
+		dockRadius = 99
+		dockAnchor = Vector2.new(0, 0)
+		defaultPos = UDim2.new(0, 18, 0.5, -19)
+	else
+		-- "island": Dynamic Island floating dock (top-center, crisp sculpted OLED glass + quick actions!)
+		local streakW = hasStreak and 38 or 0
+		dockW = 8 + 28 + 9 + titleW + 7 + badgeW + (hasStreak and (5 + streakW) or 0) + 9 + 1 + 8 + 24 + 5 + 26 + 7
+		dockW = math.clamp(dockW, 214, 410)
+		dockH = 42
+		dockRadius = 99
+		dockAnchor = Vector2.new(0.5, 0)
+		defaultPos = UDim2.new(0.5, 0, 0, 14)
+	end
+
+	local initPos = self._floatingCustomPos or defaultPos
+	local shouldShow = (self._floatingMode == "Always" or self._floatingMode == true)
+		or (self._floatingMode ~= false and self._floatingMode ~= "Never" and self._visible == false)
+
+	local floatBtn = create("TextButton", {
+		Name = "FloatingToggle",
+		AnchorPoint = dockAnchor,
+		Position = initPos,
+		Size = UDim2.fromOffset(dockW, dockH),
+		BackgroundColor3 = C.pureWhite,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		Visible = shouldShow,
+		ZIndex = 48,
+	}, self.Gui)
+	corner(floatBtn, dockRadius)
+
+	-- Soft 4-layer feathered OLED drop halo behind the dock (zero hard shadow box!)
+	for si = 1, 4 do
+		local pad = si * 4
+		local sh = create("Frame", {
+			Name = "DockShadow_" .. si,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, si * 0.9),
+			Size = UDim2.new(1, pad * 2, 1, pad * 2),
+			BackgroundColor3 = Color3.fromHex("#000000"),
+			BackgroundTransparency = 0.80 + si * 0.042,
+			BorderSizePixel = 0,
+			ZIndex = 46,
+		}, floatBtn)
+		corner(sh, 99)
+	end
+
+	-- Pure neutral OLED black sculpted body gradient
+	create("UIGradient", {
+		Name = "DockSurfaceGrad",
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#161616")),
+			ColorSequenceKeypoint.new(0.48, Color3.fromHex("#0A0A0A")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#040404")),
+		}),
+	}, floatBtn)
+
+	-- Multi-stop metallic chrome bevel rim stroke
+	local floatStroke = stroke(floatBtn, C.pureWhite, 1.15, 0.14)
+	create("UIGradient", {
+		Rotation = 22,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#5A5A5A")),
+			ColorSequenceKeypoint.new(0.32, Color3.fromHex("#282828")),
+			ColorSequenceKeypoint.new(0.66, Color3.fromHex("#1C1C1C")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#464646")),
+		}),
+	}, floatStroke)
+
+	-- Crisp 1px top specular glass catchlight (fades gently at both sides)
+	local topSheen = create("Frame", {
+		Name = "TopSheen",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 1),
+		Size = UDim2.new(style == "orb" and 0.52 or 0.72, 0, 0, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 50,
+	}, floatBtn)
+	create("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.56),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, topSheen)
+
+	-- Subtle bottom hover aura hairline (neutral silver -> accent whisper on hover)
+	local botGleam = create("Frame", {
+		Name = "BottomGleam",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -1),
+		Size = UDim2.new(style == "orb" and 0.44 or 0.48, 0, 0, 1),
+		BackgroundColor3 = accent:Lerp(C.pureWhite, 0.35),
+		BackgroundTransparency = style == "notch" and 0.45 or 0.85,
+		BorderSizePixel = 0,
+		ZIndex = 50,
+	}, floatBtn)
+	create("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, botGleam)
+
+	local floatScale = create("UIScale", { Scale = 1 }, floatBtn)
+	self._floatScale = floatScale
+
+	-- Style-specific inner layout
+	local expandIconRef = nil
+	if style == "orb" then
+		-- Inner concentric metallic bezel ring
+		local innerOrb = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(38, 38),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 49,
+		}, floatBtn)
+		corner(innerOrb, 99)
+		create("UIGradient", {
+			Rotation = 135,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#1F1F1F")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#090909")),
+			}),
+		}, innerOrb)
+		stroke(innerOrb, Color3.fromHex("#2F2F2F"), 1, 0.15)
+		Icons.create(innerOrb, iconName, 19, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
+
+		-- Bottom-right live breathing status dot with dark ring cutout
+		local dot = create("Frame", {
+			Name = "StatusDot",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -4, 1, -4),
+			Size = UDim2.fromOffset(9, 9),
+			BackgroundColor3 = C.green,
+			BorderSizePixel = 0,
+			ZIndex = 52,
+		}, floatBtn)
+		corner(dot, 99)
+		stroke(dot, Color3.fromHex("#060606"), 2)
+		Util.pulseDot(dot, dMaid, 2.2)
+
+		-- Top-right active toggles count mini-badge
+		local orbTxt = self._floatingBadge ~= nil and tostring(self._floatingBadge) or tostring(activeCount)
+		local ow = math.clamp(math.floor(#orbTxt * 6.2 + 10), 17, 42)
+		local bPill = create("Frame", {
+			Name = "BadgePill",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 2, 0, -2),
+			Size = UDim2.fromOffset(ow, 17),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			BorderSizePixel = 0,
+			Visible = self._floatingBadge ~= nil or activeCount > 0,
+			ZIndex = 53,
+		}, floatBtn)
+		corner(bPill, 99)
+		stroke(bPill, Color3.fromHex("#4A4A4A"), 1)
+		label({
+			Name = "BadgeLabel",
+			Size = UDim2.fromScale(1, 1),
+			Text = orbTxt,
+			TextSize = 9,
+			Font = F.Bold,
+			TextColor3 = C.pureWhite,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, bPill)
+
+	elseif style == "notch" then
+		-- Ultra-stealth slim top handle bar
+		local dot = create("Frame", {
+			Name = "StatusDot",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = C.green,
+			BorderSizePixel = 0,
+			ZIndex = 50,
+		}, floatBtn)
+		corner(dot, 99)
+		Util.pulseDot(dot, dMaid, 2.4)
+
+		Icons.create(floatBtn, iconName, 12, C.pureWhite, UDim2.new(0, 29, 0.5, 0), 50)
+		label({
+			Name = "Label",
+			Position = UDim2.fromOffset(40, 0),
+			Size = UDim2.new(1, -68, 1, 0),
+			Text = titleStr,
+			TextSize = 10,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#EFEFEF"),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 50,
+		}, floatBtn)
+		expandIconRef = Icons.create(floatBtn, "chevdown", 11, Color3.fromHex("#9E9E9E"), UDim2.new(1, -15, 0.5, 0), 50)
+
+	elseif style == "pill" then
+		-- Sculpted logo coin
+		local coin = create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 6, 0.5, 0),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 49,
+		}, floatBtn)
+		corner(coin, 99)
+		create("UIGradient", {
+			Rotation = 135,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#222222")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0D0D")),
+			}),
+		}, coin)
+		stroke(coin, Color3.fromHex("#363636"), 1)
+		Icons.create(coin, iconName, 13, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
+
+		local dot = create("Frame", {
+			Name = "StatusDot",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, 1, 1, 1),
+			Size = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = C.green,
+			BorderSizePixel = 0,
+			ZIndex = 52,
+		}, coin)
+		corner(dot, 99)
+		stroke(dot, Color3.fromHex("#070707"), 1.6)
+		Util.pulseDot(dot, dMaid, 2.3)
+
+		local rx = 40
+		label({
+			Name = "Label",
+			Position = UDim2.fromOffset(rx, 0),
+			Size = UDim2.fromOffset(titleW, dockH),
+			Text = titleStr,
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = C.pureWhite,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 50,
+		}, floatBtn)
+
+		-- Hotkey chip (e.g. RShift)
+		local kChip = create("Frame", {
+			Name = "KeyChip",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -30, 0.5, 0),
+			Size = UDim2.fromOffset(math.max(34, keyW), 19),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			BorderSizePixel = 0,
+			Visible = shortKey ~= nil,
+			ZIndex = 50,
+		}, floatBtn)
+		corner(kChip, 6)
+		stroke(kChip, Color3.fromHex("#2D2D2D"), 1)
+		label({
+			Name = "KeyChipLabel",
+			Size = UDim2.fromScale(1, 1),
+			Text = shortKey or "",
+			TextSize = 9,
+			Font = Enum.Font.Code,
+			TextColor3 = Color3.fromHex("#9E9E9E"),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 51,
+		}, kChip)
+
+		expandIconRef = Icons.create(floatBtn, "expand", 11, Color3.fromHex("#BFBFBF"), UDim2.new(1, -16, 0.5, 0), 50)
+
+	else
+		-- "island": Premium Dynamic Island floating dock
+		local coin = create("Frame", {
+			Name = "LogoCoin",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 7, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 49,
+		}, floatBtn)
+		corner(coin, 99)
+		create("UIGradient", {
+			Rotation = 135,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#252525")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0D0D")),
+			}),
+		}, coin)
+		stroke(coin, Color3.fromHex("#3C3C3C"), 1)
+		Icons.create(coin, iconName, 14, C.pureWhite, UDim2.fromScale(0.5, 0.5), 50)
+
+		-- Breathing emerald live status dot pinned to logo corner
+		local dot = create("Frame", {
+			Name = "StatusDot",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, 1, 1, 1),
+			Size = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = C.green,
+			BorderSizePixel = 0,
+			ZIndex = 52,
+		}, coin)
+		corner(dot, 99)
+		stroke(dot, Color3.fromHex("#070707"), 1.6)
+		Util.pulseDot(dot, dMaid, 2.2)
+
+		local cx = 44
+		label({
+			Name = "Label",
+			Position = UDim2.fromOffset(cx, 0),
+			Size = UDim2.fromOffset(titleW, dockH),
+			Text = titleStr,
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#F5F5F5"),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 50,
+		}, floatBtn)
+		cx += titleW + 7
+
+		-- Live active toggles badge pill (e.g. "3 ON" / "READY" / custom)
+		local bPill = create("Frame", {
+			Name = "BadgePill",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, cx, 0.5, 0),
+			Size = UDim2.fromOffset(badgeW, 19),
+			BackgroundColor3 = Color3.fromHex("#101010"),
+			BorderSizePixel = 0,
+			ZIndex = 50,
+		}, floatBtn)
+		corner(bPill, 99)
+		stroke(bPill, activeCount > 0 and Color3.fromHex("#1F4D32") or Color3.fromHex("#2B2B2B"), 1)
+		label({
+			Name = "BadgeLabel",
+			Size = UDim2.fromScale(1, 1),
+			Text = badgeTxt,
+			TextSize = 9,
+			Font = F.Bold,
+			TextColor3 = activeCount > 0 and Color3.fromHex("#86EFAC") or Color3.fromHex("#A3A3A3"),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 51,
+		}, bPill)
+		cx += badgeW + 5
+
+		-- Optional mini flame streak chip (auto-shown when daily streak exists!)
+		local sChip = create("TextButton", {
+			Name = "StreakChip",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, cx, 0.5, 0),
+			Size = UDim2.fromOffset(38, 19),
+			BackgroundColor3 = Color3.fromHex("#120D0A"),
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			Visible = hasStreak,
+			ZIndex = 51,
+		}, floatBtn)
+		corner(sChip, 99)
+		stroke(sChip, Color3.fromHex("#592A14"), 1)
+		Icons.create(sChip, "flame", 10, Color3.fromHex("#FF7A2F"), UDim2.new(0, 10, 0.5, 0), 52)
+		label({
+			Name = "StreakChipLabel",
+			Position = UDim2.fromOffset(17, 0),
+			Size = UDim2.new(1, -20, 1, 0),
+			Text = tostring(streakNum),
+			TextSize = 9,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#FFB07C"),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 52,
+		}, sChip)
+		sChip.MouseButton1Click:Connect(function()
+			Util.playSound("click")
+			self:ShowStreak({ Force = true, AutoRecord = false })
+		end)
+
+		-- Right quick action cluster: hairline divider + Ctrl+K Search micro button + Sculpted Expand Open button
+		local vDiv = create("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -69, 0.5, 0),
+			Size = UDim2.fromOffset(1, 16),
+			BackgroundColor3 = Color3.fromHex("#282828"),
+			BorderSizePixel = 0,
+			ZIndex = 50,
+		}, floatBtn)
+		local _ = vDiv
+
+		local qSearch = create("TextButton", {
+			Name = "QuickSearch",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -38, 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 52,
+		}, floatBtn)
+		corner(qSearch, 99)
+		local qsStroke = stroke(qSearch, Color3.fromHex("#2B2B2B"), 1)
+		local qsIcon = Icons.create(qSearch, "search", 11, Color3.fromHex("#A3A3A3"), UDim2.fromScale(0.5, 0.5), 53)
+		qSearch.MouseEnter:Connect(function()
+			tween(qsStroke, T.Fast, { Color = Color3.fromHex("#4D4D4D") })
+			qsIcon.setColor(C.pureWhite, T.Fast)
+		end)
+		qSearch.MouseLeave:Connect(function()
+			tween(qsStroke, T.Fast, { Color = Color3.fromHex("#2B2B2B") })
+			qsIcon.setColor(Color3.fromHex("#A3A3A3"), T.Fast)
+		end)
+		qSearch.MouseButton1Click:Connect(function()
+			Util.playSound("open")
+			self:SetVisible(true)
+			task.delay(0.08, function()
+				if not self._destroyed and self.OpenCommandPalette then
+					self:OpenCommandPalette()
+				end
+			end)
+		end)
+
+		local openChip = create("Frame", {
+			Name = "OpenChip",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -7, 0.5, 0),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 50,
+		}, floatBtn)
+		corner(openChip, 99)
+		create("UIGradient", {
+			Rotation = 135,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#282828")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#111111")),
+			}),
+		}, openChip)
+		stroke(openChip, Color3.fromHex("#4A4A4A"), 1)
+		expandIconRef = Icons.create(openChip, "expand", 11, C.pureWhite, UDim2.fromScale(0.5, 0.5), 51)
+	end
+
+	-- Smart touch/mouse drag (6px tap threshold) + smooth magnetic edge snap
+	local fDragging, fMoved = false, false
+	local fStartPt, fStartPos = Vector2.zero, floatBtn.Position
+	floatBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			fDragging = true
+			fMoved = false
+			fStartPt = Vector2.new(inp.Position.X, inp.Position.Y)
+			fStartPos = floatBtn.Position
+			tween(floatScale, T.Press, { Scale = 0.93 })
+		end
+	end)
+	dMaid:Give(UserInputService.InputChanged:Connect(function(inp)
+		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local delta = Vector2.new(inp.Position.X, inp.Position.Y) - fStartPt
+			if delta.Magnitude >= 6 then
+				fMoved = true
+			end
+			if fMoved then
+				local cam = Workspace.CurrentCamera
+				local vw = cam and cam.ViewportSize.X or 1280
+				local vh = cam and cam.ViewportSize.Y or 720
+				local baseLeft = fStartPos.X.Scale * vw + fStartPos.X.Offset - dockAnchor.X * dockW
+				local baseTop = fStartPos.Y.Scale * vh + fStartPos.Y.Offset - dockAnchor.Y * dockH
+				local nx = math.clamp(baseLeft + delta.X, 8, math.max(8, vw - dockW - 8))
+				local ny = math.clamp(baseTop + delta.Y, 8, math.max(8, vh - dockH - 8))
+				floatBtn.AnchorPoint = Vector2.zero
+				dockAnchor = Vector2.zero
+				floatBtn.Position = UDim2.fromOffset(nx, ny)
+			end
+		end
+	end))
+	dMaid:Give(UserInputService.InputEnded:Connect(function(inp)
+		if fDragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			fDragging = false
+			tween(floatScale, T.Spring or T.Fast, { Scale = 1 })
+			if fMoved then
+				local cam = Workspace.CurrentCamera
+				local vw = cam and cam.ViewportSize.X or 1280
+				local vh = cam and cam.ViewportSize.Y or 720
+				local curX = floatBtn.Position.X.Scale * vw + floatBtn.Position.X.Offset
+				local curY = floatBtn.Position.Y.Scale * vh + floatBtn.Position.Y.Offset
+				if self._floatingSnap then
+					if style == "orb" or style == "pill" then
+						-- Magnetic snap to nearest left/right screen edge
+						local snapX = (curX + dockW * 0.5) < (vw * 0.5) and 14 or math.max(14, vw - dockW - 14)
+						local goal = UDim2.fromOffset(snapX, math.clamp(curY, 12, math.max(12, vh - dockH - 12)))
+						self._floatingCustomPos = goal
+						tween(floatBtn, T.Spring or T.Smooth, { Position = goal })
+					else
+						-- Snap cleanly to center if dropped near horizontal center
+						if math.abs((curX + dockW * 0.5) - vw * 0.5) < 56 then
+							local snapY = curY < 48 and (style == "notch" and 8 or 14) or (curY > vh - dockH - 48 and (vh - dockH - 14) or curY)
+							local goal = UDim2.fromOffset(math.floor((vw - dockW) * 0.5), snapY)
+							self._floatingCustomPos = goal
+							tween(floatBtn, T.Spring or T.Smooth, { Position = goal })
+						else
+							self._floatingCustomPos = floatBtn.Position
+						end
+					end
+				else
+					self._floatingCustomPos = floatBtn.Position
+				end
+			else
+				Util.playSound("open")
+				self:Toggle()
+			end
+		end
+	end))
+	floatBtn.MouseEnter:Connect(function()
+		Util.playSound("hover")
+		tween(floatStroke, T.Fast, { Transparency = 0 })
+		tween(botGleam, T.Fast, { BackgroundTransparency = 0.25 })
+		tween(floatScale, T.Fast, { Scale = 1.035 })
+		if expandIconRef then
+			expandIconRef.setColor(C.pureWhite, T.Fast)
+		end
+	end)
+	floatBtn.MouseLeave:Connect(function()
+		tween(floatStroke, T.Fast, { Transparency = 0.14 })
+		tween(botGleam, T.Fast, { BackgroundTransparency = style == "notch" and 0.45 or 0.85 })
+		tween(floatScale, T.Fast, { Scale = 1 })
+	end)
+
+	self.FloatingButton = floatBtn
+	self._floatAnchor = dockAnchor
+	self.maid:Give(dMaid)
+	return floatBtn
+end
+
+function Window:_syncFloatingButton(animateIn)
 	if not self.FloatingButton then
 		return
 	end
+	local want
 	if self._floatingMode == false or self._floatingMode == "Never" then
-		self.FloatingButton.Visible = false
+		want = false
 	elseif self._floatingMode == true or self._floatingMode == "Always" then
-		self.FloatingButton.Visible = true
+		want = true
 	else
-		-- Default "WhenHidden": show floating button whenever main window is minimized
-		self.FloatingButton.Visible = not self._visible
+		want = not self._visible
+	end
+	local wasVisible = self.FloatingButton.Visible
+	self.FloatingButton.Visible = want
+	if want then
+		self:_refreshFloatingStats()
+		if animateIn and not wasVisible and self._floatScale then
+			self._floatScale.Scale = 0.76
+			tween(self._floatScale, T.Spring or TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			self:_spawnDockPulse()
+		end
 	end
 end
 
 function Window:SetFloatingButton(mode)
 	self._floatingMode = mode
-	self:_syncFloatingButton()
+	self:_syncFloatingButton(true)
+end
+
+function Window:SetFloatingStyle(style)
+	self._floatingStyle = tostring(style or "island"):lower()
+	self._floatingCustomPos = nil
+	self:_rebuildFloatingDock()
+	self:_syncFloatingButton(true)
+	return self
+end
+
+function Window:GetFloatingStyle()
+	return self._floatingStyle or "island"
+end
+
+function Window:SetFloatingSnap(enabled)
+	self._floatingSnap = enabled == true
+	return self
+end
+
+function Window:SetFloatingBadge(textOrNil)
+	self._floatingBadge = textOrNil
+	self:_refreshFloatingStats()
+	return self
+end
+
+function Window:SetFloatingIcon(iconName)
+	self._floatingIcon = tostring(iconName or "lunor")
+	self:_rebuildFloatingDock()
+	return self
+end
+
+function Window:SetHideKeyHint(show)
+	self._floatingShowKey = show == true
+	self:_refreshFloatingStats()
+	return self
+end
+
+function Window:SetToggleKey(keyCodeOrNil)
+	self.ToggleKey = keyCodeOrNil
+	self:_refreshFloatingStats()
+	return self
+end
+
+function Window:GetToggleKey()
+	return self.ToggleKey
+end
+
+function Window:OnVisibilityChanged(callback)
+	return self.VisibilityChanged:Connect(callback)
+end
+
+function Window:OnTabChanged(callback)
+	return self.TabChanged:Connect(callback)
+end
+
+function Window:SetAccentColor(col)
+	if typeof(col) == "Color3" then
+		self._accentColor = col
+	elseif type(col) == "string" then
+		self._accentColor = Color3.fromHex(col)
+	end
+	if self.FloatingButton and self.FloatingButton.Parent then
+		local gleam = self.FloatingButton:FindFirstChild("BottomGleam")
+		if gleam then
+			tween(gleam, T.Fast, { BackgroundColor3 = self._accentColor:Lerp(C.pureWhite, 0.35) })
+		end
+	end
+	return self
+end
+
+function Window:GetAccentColor()
+	return self._accentColor or C.violet
+end
+
+-- Lock / Unlock window body with a sleek pure-OLED frosted overlay sheet
+function Window:IsLocked()
+	return self._locked == true
+end
+
+function Window:Lock(reason, iconName)
+	self._locked = true
+	if self._lockOverlay and self._lockOverlay.Parent then
+		local rl = self._lockOverlay:FindFirstChild("LockReason", true)
+		if rl then
+			rl.Text = tostring(reason or "Window is temporarily locked.")
+		end
+		self._lockOverlay.Visible = true
+		return self
+	end
+	local ov = create("TextButton", {
+		Name = "LockOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#040404"),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 80,
+	}, self.Container)
+	corner(ov, R.Window or 18)
+	tween(ov, T.Fast, { BackgroundTransparency = 0.24 })
+
+	local box = create("Frame", {
+		Name = "LockCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(296, 134),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 81,
+	}, ov)
+	corner(box, 18)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#141414")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#060606")),
+		}),
+	}, box)
+	stroke(box, Color3.fromHex("#363636"), 1.1)
+	local bSc = create("UIScale", { Scale = 0.88 }, box)
+	tween(bSc, T.Spring or T.Fast, { Scale = 1 })
+
+	local coin = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 20),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundColor3 = Color3.fromHex("#181818"),
+		BorderSizePixel = 0,
+		ZIndex = 82,
+	}, box)
+	corner(coin, 12)
+	stroke(coin, Color3.fromHex("#3A3A3A"), 1)
+	Icons.create(coin, iconName or "lock", 18, C.pureWhite, UDim2.fromScale(0.5, 0.5), 83)
+
+	label({
+		Position = UDim2.new(0, 18, 0, 70),
+		Size = UDim2.new(1, -36, 0, 18),
+		Text = "Interface Locked",
+		TextSize = 13,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 82,
+	}, box)
+	label({
+		Name = "LockReason",
+		Position = UDim2.new(0, 18, 0, 90),
+		Size = UDim2.new(1, -36, 0, 28),
+		Text = tostring(reason or "Window is temporarily locked."),
+		TextSize = 10,
+		Font = F.Regular,
+		TextColor3 = Color3.fromHex("#9E9E9E"),
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 82,
+	}, box)
+	self._lockOverlay = ov
+	return self
+end
+
+function Window:Unlock()
+	self._locked = false
+	if self._lockOverlay and self._lockOverlay.Parent then
+		local ov = self._lockOverlay
+		self._lockOverlay = nil
+		local tw = tween(ov, T.Fast, { BackgroundTransparency = 1 })
+		if tw and tw.PlaybackState ~= Enum.PlaybackState.Completed then
+			tw.Completed:Once(function()
+				if ov.Parent then
+					ov:Destroy()
+				end
+			end)
+		else
+			ov:Destroy()
+		end
+	end
+	return self
+end
+
+-- Quick 1-liner Confirm modal helper
+function Window:Confirm(cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	return self:Dialog({
+		Title = cfg.Title or "Confirm Action",
+		Content = cfg.Message or cfg.Content or "Are you sure you want to continue?",
+		Icon = cfg.Icon or (cfg.Danger and "alert" or "shield"),
+		Buttons = {
+			{
+				Text = cfg.CancelText or "Cancel",
+				Style = "cancel",
+				Callback = cfg.OnCancel,
+			},
+			{
+				Text = cfg.ConfirmText or "Confirm",
+				Style = cfg.Danger and "danger" or "primary",
+				Callback = cfg.OnConfirm,
+			},
+		},
+	})
+end
+
+-- Quick 1-liner Pure-OLED Text Input Prompt modal with live validation
+function Window:Prompt(cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	local maid = Util.Maid.new()
+	local alive = true
+	local accent = self._accentColor or C.violet
+
+	local ov = create("TextButton", {
+		Name = "PromptOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#000000"),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 85,
+	}, self.Gui)
+	tween(ov, T.Fast, { BackgroundTransparency = 0.62 })
+
+	local card = create("Frame", {
+		Name = "PromptCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 10),
+		Size = UDim2.fromOffset(352, 198),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 86,
+	}, ov)
+	corner(card, 18)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#131313")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#060606")),
+		}),
+	}, card)
+	stroke(card, Color3.fromHex("#3C3C3C"), 1.1)
+	local sc = create("UIScale", { Scale = 0.90 }, card)
+	tween(sc, T.Spring or T.Fast, { Scale = 1 })
+	tween(card, T.Fast, { Position = UDim2.fromScale(0.5, 0.5) })
+
+	label({
+		Position = UDim2.new(0, 20, 0, 18),
+		Size = UDim2.new(1, -40, 0, 20),
+		Text = tostring(cfg.Title or "Enter Value"),
+		TextSize = 14,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		ZIndex = 87,
+	}, card)
+	label({
+		Position = UDim2.new(0, 20, 0, 40),
+		Size = UDim2.new(1, -40, 0, 26),
+		Text = tostring(cfg.Message or cfg.Content or ""),
+		TextSize = 11,
+		Font = F.Regular,
+		TextColor3 = Color3.fromHex("#9E9E9E"),
+		TextWrapped = true,
+		ZIndex = 87,
+	}, card)
+
+	local well = create("Frame", {
+		Position = UDim2.new(0, 20, 0, 78),
+		Size = UDim2.new(1, -40, 0, 36),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 87,
+	}, card)
+	corner(well, 10)
+	local wellStroke = stroke(well, Color3.fromHex("#2C2C2C"), 1.1)
+
+	local submitPrompt
+	local box = create("TextBox", {
+		Name = "PromptInput",
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		BackgroundTransparency = 1,
+		Text = tostring(cfg.Default or ""),
+		PlaceholderText = tostring(cfg.Placeholder or "Type here..."),
+		PlaceholderColor3 = Color3.fromHex("#5A5A5A"),
+		TextColor3 = C.pureWhite,
+		TextSize = 12,
+		Font = F.Regular,
+		ClearTextOnFocus = false,
+		ZIndex = 88,
+	}, well)
+	box.Focused:Connect(function()
+		tween(wellStroke, T.Fast, { Color = accent:Lerp(C.pureWhite, 0.2) })
+	end)
+	box.FocusLost:Connect(function(enter)
+		tween(wellStroke, T.Fast, { Color = Color3.fromHex("#2C2C2C") })
+		if enter and alive then
+			submitPrompt()
+		end
+	end)
+
+	local errLbl = label({
+		Name = "PromptError",
+		Position = UDim2.new(0, 22, 0, 118),
+		Size = UDim2.new(1, -44, 0, 16),
+		Text = "",
+		TextSize = 10,
+		Font = F.Medium,
+		TextColor3 = Color3.fromHex("#FCA5A5"),
+		ZIndex = 87,
+	}, card)
+
+	local pHandle = { Instance = ov, Input = box }
+	function pHandle:Close(fireCancel)
+		if not alive then
+			return
+		end
+		alive = false
+		maid:Destroy()
+		if fireCancel and type(cfg.OnCancel) == "function" then
+			task.spawn(cfg.OnCancel)
+		end
+		if ov.Parent then
+			ov:Destroy()
+		end
+	end
+	function pHandle:IsOpen()
+		return alive
+	end
+
+	local cancelBtn = create("TextButton", {
+		Name = "PromptCancel",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 20, 1, -18),
+		Size = UDim2.new(0.45, -4, 0, 34),
+		BackgroundColor3 = Color3.fromHex("#111111"),
+		AutoButtonColor = false,
+		Text = tostring(cfg.CancelText or "Cancel"),
+		TextSize = 11,
+		Font = F.Bold,
+		TextColor3 = Color3.fromHex("#D4D4D4"),
+		BorderSizePixel = 0,
+		ZIndex = 87,
+	}, card)
+	corner(cancelBtn, 99)
+	stroke(cancelBtn, Color3.fromHex("#2F2F2F"), 1)
+	cancelBtn.MouseButton1Click:Connect(function()
+		Util.playSound("close")
+		pHandle:Close(true)
+	end)
+
+	local okBtn = create("TextButton", {
+		Name = "PromptSubmit",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -18),
+		Size = UDim2.new(0.55, -4, 0, 34),
+		BackgroundColor3 = C.pureWhite,
+		AutoButtonColor = false,
+		Text = tostring(cfg.ConfirmText or "Submit"),
+		TextSize = 11,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 87,
+	}, card)
+	corner(okBtn, 99)
+	create("UIGradient", {
+		Rotation = 18,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(C.pureWhite, 0.14)),
+			ColorSequenceKeypoint.new(1, accent:Lerp(Color3.fromHex("#000000"), 0.22)),
+		}),
+	}, okBtn)
+
+	submitPrompt = function()
+		if not alive then
+			return
+		end
+		local txt = box.Text
+		if type(cfg.Validator) == "function" then
+			local ok, valid, msg = pcall(cfg.Validator, txt)
+			if not ok or valid ~= true then
+				Util.playSound("error")
+				errLbl.Text = tostring(msg or (not ok and valid) or "Invalid input.")
+				tween(wellStroke, T.Fast, { Color = C.red })
+				return
+			end
+		end
+		Util.playSound("success")
+		pHandle:Close(false)
+		if type(cfg.OnSubmit) == "function" then
+			task.spawn(cfg.OnSubmit, txt)
+		end
+	end
+	okBtn.MouseButton1Click:Connect(submitPrompt)
+	pHandle.Submit = submitPrompt
+
+	maid:Give(UserInputService.InputBegan:Connect(function(inp, processed)
+		if not processed and alive and inp.KeyCode == Enum.KeyCode.Escape then
+			pHandle:Close(true)
+		end
+	end))
+	self.maid:Give(maid)
+	return pHandle
+end
+
+-- Draggable pure-OLED floating multi-chip Status Bar HUD
+function Window:CreateStatusBar(cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	if self.StatusBar and self.StatusBar.Destroy then
+		self.StatusBar:Destroy()
+	end
+	local sMaid = Util.Maid.new()
+	local anchorBottom = cfg.Position == nil and (cfg.Anchor ~= "Top")
+	local bar = create("Frame", {
+		Name = "StatusBarHUD",
+		AnchorPoint = Vector2.new(0.5, anchorBottom and 1 or 0),
+		Position = cfg.Position or (anchorBottom and UDim2.new(0.5, 0, 1, -14) or UDim2.new(0.5, 0, 0, 64)),
+		Size = UDim2.fromOffset(180, 32),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		Visible = cfg.Visible ~= false,
+		ZIndex = 45,
+	}, self.Gui)
+	corner(bar, 99)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#131313")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#050505")),
+		}),
+	}, bar)
+	stroke(bar, Color3.fromHex("#323232"), 1, 0.14)
+
+	local chipsHolder = create("Frame", {
+		Name = "Chips",
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 46,
+	}, bar)
+	local layout = create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, chipsHolder)
+	local _ = layout
+
+	local chips = {}
+	local orderIdx = 0
+	local function recalcWidth()
+		local total, n = 22, 0
+		for _, ch in pairs(chips) do
+			if ch.frame.Parent then
+				total += ch.width
+				n += 1
+			end
+		end
+		if n > 1 then
+			total += (n - 1) * 8
+		end
+		bar.Size = UDim2.fromOffset(math.clamp(total, 110, 680), 32)
+	end
+
+	-- Draggable HUD bar
+	if cfg.Draggable ~= false then
+		local drag, sp, spos = false, Vector2.zero, bar.Position
+		bar.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				drag = true
+				sp = Vector2.new(inp.Position.X, inp.Position.Y)
+				spos = bar.Position
+			end
+		end)
+		sMaid:Give(UserInputService.InputChanged:Connect(function(inp)
+			if drag and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+				local d = Vector2.new(inp.Position.X, inp.Position.Y) - sp
+				bar.Position = UDim2.new(spos.X.Scale, spos.X.Offset + d.X, spos.Y.Scale, spos.Y.Offset + d.Y)
+			end
+		end))
+		sMaid:Give(UserInputService.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				drag = false
+			end
+		end))
+	end
+
+	local win = self
+	local sb = { Instance = bar }
+	function sb:SetChip(id, chipLabel, chipValue, dotColor)
+		local key = tostring(id)
+		local lStr = tostring(chipLabel or key)
+		local vStr = tostring(chipValue or "")
+		local col = typeof(dotColor) == "Color3" and dotColor
+			or (type(dotColor) == "string" and Color3.fromHex(dotColor))
+			or C.green
+		local hasDot = dotColor ~= false
+		local textStr = vStr ~= "" and (lStr .. "  " .. vStr) or lStr
+		local w = math.clamp(math.floor(#textStr * 5.9 + (hasDot and 24 or 14)), 48, 200)
+		local entry = chips[key]
+		if not entry then
+			orderIdx += 1
+			local f = create("Frame", {
+				Name = "Chip_" .. key,
+				LayoutOrder = orderIdx,
+				Size = UDim2.fromOffset(w, 20),
+				BackgroundColor3 = Color3.fromHex("#0B0B0B"),
+				BorderSizePixel = 0,
+				ZIndex = 47,
+			}, chipsHolder)
+			corner(f, 99)
+			stroke(f, Color3.fromHex("#252525"), 1)
+			local d = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 7, 0.5, 0),
+				Size = UDim2.fromOffset(5, 5),
+				BackgroundColor3 = col,
+				Visible = hasDot,
+				BorderSizePixel = 0,
+				ZIndex = 48,
+			}, f)
+			corner(d, 99)
+			local lbl = label({
+				Position = UDim2.fromOffset(hasDot and 16 or 7, 0),
+				Size = UDim2.new(1, -(hasDot and 22 or 14), 1, 0),
+				Text = textStr,
+				TextSize = 10,
+				Font = Enum.Font.Code,
+				TextColor3 = Color3.fromHex("#E5E5E5"),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 48,
+			}, f)
+			entry = { frame = f, dot = d, lbl = lbl, width = w }
+			chips[key] = entry
+		else
+			entry.width = w
+			entry.frame.Size = UDim2.fromOffset(w, 20)
+			entry.lbl.Text = textStr
+			entry.dot.Visible = hasDot
+			entry.dot.BackgroundColor3 = col
+		end
+		recalcWidth()
+		return self
+	end
+	function sb:RemoveChip(id)
+		local key = tostring(id)
+		local entry = chips[key]
+		if entry then
+			if entry.frame.Parent then
+				entry.frame:Destroy()
+			end
+			chips[key] = nil
+			recalcWidth()
+		end
+		return self
+	end
+	function sb:SetVisible(v)
+		bar.Visible = v == true
+		return self
+	end
+	function sb:IsVisible()
+		return bar.Visible == true
+	end
+	function sb:Destroy()
+		sMaid:Destroy()
+		if bar.Parent then
+			bar:Destroy()
+		end
+		if win.StatusBar == sb then
+			win.StatusBar = nil
+		end
+	end
+
+	if type(cfg.Chips) == "table" then
+		for _, ch in ipairs(cfg.Chips) do
+			sb:SetChip(ch.Id or ch.Label, ch.Label, ch.Value, ch.Color)
+		end
+	end
+	self.StatusBar = sb
+	self.maid:Give(sMaid)
+	return sb
 end
 
 function Window:IsVisible()
@@ -3727,38 +5524,55 @@ end
 
 function Window:SetVisible(visible, instant)
 	visible = visible == true
+	local changed = self._visible ~= visible
 	self._visible = visible
 	self.Gui.Enabled = true
+	local slideOffset = (self._floatingStyle == "island" or self._floatingStyle == "notch") and -20 or 16
 	if visible then
 		self.Container.Visible = true
 		local target = self._baseScale or 1
+		local restPos = self._savedContainerPos or UDim2.fromScale(0.5, 0.5)
 		if instant then
 			self.UIScale.Scale = target
+			self.Container.Position = restPos
 		else
-			self.UIScale.Scale = target * 0.93
+			self.UIScale.Scale = target * 0.90
+			self.Container.Position = UDim2.new(restPos.X.Scale, restPos.X.Offset, restPos.Y.Scale, restPos.Y.Offset + slideOffset)
 			tween(self.UIScale, T.Spring or T.Smooth, { Scale = target })
+			tween(self.Container, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = restPos })
 		end
-		self:_syncFloatingButton()
+		self:_syncFloatingButton(false)
 		task.defer(function()
 			self.Hover:Refresh()
 		end)
 	else
 		self:_closePopovers()
-		self:_syncFloatingButton()
+		if self.Container and self.Container.Visible then
+			self._savedContainerPos = self.Container.Position
+		end
+		local restPos = self._savedContainerPos or UDim2.fromScale(0.5, 0.5)
+		self:_syncFloatingButton(not instant)
 		if instant then
 			self.Container.Visible = false
 		else
-			local t = tween(self.UIScale, T.Fast, { Scale = (self._baseScale or 1) * 0.93 })
+			local goalPos = UDim2.new(restPos.X.Scale, restPos.X.Offset, restPos.Y.Scale, restPos.Y.Offset + slideOffset)
+			tween(self.Container, TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = goalPos })
+			local t = tween(self.UIScale, TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = (self._baseScale or 1) * 0.89 })
 			if t and t.PlaybackState ~= Enum.PlaybackState.Completed then
 				t.Completed:Once(function()
 					if not self._visible and self.Container and self.Container.Parent then
 						self.Container.Visible = false
+						self.Container.Position = restPos
 					end
 				end)
 			else
 				self.Container.Visible = false
+				self.Container.Position = restPos
 			end
 		end
+	end
+	if changed and self.VisibilityChanged then
+		self.VisibilityChanged:Fire(visible)
 	end
 end
 
@@ -3772,6 +5586,11 @@ function Window:ShowStreak(cfg)
 	scfg.Parent = scfg.Parent or (self.Gui and self.Gui.Parent)
 	local handle, info = Streak.Show(scfg)
 	self.StreakInfo = info
+	if self._floatingStyle == "island" and self._rebuildFloatingDock then
+		self:_rebuildFloatingDock()
+	elseif self._refreshFloatingStats then
+		self:_refreshFloatingStats()
+	end
 	if handle then
 		self.ActiveStreak = handle
 		self.maid:Give(handle)
@@ -4634,6 +6453,20 @@ function Section:AddConsole(cfg)
 		self.Window:_registerSearch("Log", cfg.Name, self.Tab.Name, self.Tab)
 	end
 	return Elements.Console(self, cfg)
+end
+
+function Section:AddCheckbox(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Checkbox", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.Checkbox(self, cfg)
+end
+
+function Section:AddStatusBadge(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Status", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.StatusBadge(self, cfg)
 end
 
 -- Auto-syncing live Player selector dropdown (updates automatically on PlayerAdded / PlayerRemoving)
