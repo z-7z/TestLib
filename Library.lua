@@ -8,18 +8,25 @@ local Util = require(script.Util)
 local Icons = require(script.Icons)
 local TabsBar = require(script.TabsBar)
 local Elements = require(script.Elements)
+local Charts = require(script.Charts)
+local Widgets = require(script.Widgets)
 
 local C = Theme.Colors
+local F = Theme.Fonts
 local T = Theme.Tween
 local S = Theme.Sizes
+local R = Theme.Radius
 
-local create, tween, label = Util.create, Util.tween, Util.label
+local create, tween, label, corner, stroke, padding =
+	Util.create, Util.tween, Util.label, Util.corner, Util.stroke, Util.padding
 
 local Library = {}
 Library.Icons = Icons
 Library.Theme = Theme
 Library.TabsBar = TabsBar
-Library.Version = "2.1.0"
+Library.Charts = Charts
+Library.Widgets = Widgets
+Library.Version = "3.0.0"
 
 local Window = {}
 Window.__index = Window
@@ -68,7 +75,7 @@ local function createFadeGroup(parent, name)
 	return group
 end
 
-local function createScroller(parent, padding)
+local function createScroller(parent, pad)
 	local scroller = create("ScrollingFrame", {
 		Name = "Scroller",
 		Size = UDim2.fromScale(1, 1),
@@ -82,7 +89,7 @@ local function createScroller(parent, padding)
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ClipsDescendants = true,
 	}, parent)
-	Util.padding(scroller, padding[1], padding[2], padding[3], padding[4])
+	padding(scroller, pad[1], pad[2], pad[3], pad[4])
 	return scroller
 end
 
@@ -100,8 +107,14 @@ function Window.new(config)
 	end
 
 	local self = setmetatable({}, Window)
-	self.Title = config.Title or "Window"
-	self.Size = config.Size or Vector2.new(920, 640)
+	local lp = Players.LocalPlayer
+	local displayName = (lp and (lp.DisplayName or lp.Name)) or "Developer"
+
+	self.Title = config.Title or "Lunor UI"
+	self.Greeting = config.Greeting or ("Welcome Back, " .. displayName)
+	self.Size = config.Size or Vector2.new(1180, 760)
+	self.ToggleKey = config.ToggleKey
+	self.sidebarOpen = config.SidebarOpen ~= false
 	self.maid = Util.Maid.new()
 	self.Hover = Util.newHover()
 	self.TabChanged = Util.Signal.new()
@@ -110,12 +123,16 @@ function Window.new(config)
 	self.navs = {}
 	self.navsById = {}
 	self.tabsById = {}
+	self.searchIndex = {}
+	self.notifHistory = {}
+	self.unreadNotifs = 0
 	self.tabCounter = 0
 	self.notifyCounter = 0
 	self.activeNav = nil
+	self.activePopover = nil
 
-	local parent = config.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
-	local name = config.Name or "UILibrary"
+	local parent = config.Parent or lp:WaitForChild("PlayerGui")
+	local name = config.Name or "LunorUILibrary"
 	local old = parent:FindFirstChild(name)
 	if old then
 		old:Destroy()
@@ -137,12 +154,12 @@ function Window.new(config)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(self.Size.X, self.Size.Y),
-		BackgroundColor3 = C.background,
+		BackgroundColor3 = C.window,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, self.Gui)
-	Util.corner(container, 16)
-	Util.stroke(container, C.border, 1)
+	corner(container, R.Window)
+	stroke(container, C.border, 1)
 	self.Container = container
 
 	local uiScale = create("UIScale", { Scale = 1 }, container)
@@ -152,7 +169,7 @@ function Window.new(config)
 			return
 		end
 		local viewport = cam.ViewportSize
-		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.35)
+		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.25)
 		uiScale.Scale = math.max(scale, 0.35)
 	end
 	updateScale()
@@ -161,13 +178,14 @@ function Window.new(config)
 	end
 	self.UIScale = uiScale
 
+	-- Toast notification stack
 	self.NotifyHolder = create("Frame", {
 		Name = "Notifications",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 16),
-		Size = UDim2.new(0, 280, 1, -32),
+		Position = UDim2.new(1, -18, 0, 18),
+		Size = UDim2.new(0, 290, 1, -36),
 		BackgroundTransparency = 1,
-		ZIndex = 20,
+		ZIndex = 40,
 	}, self.Gui)
 	create("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -181,16 +199,17 @@ function Window.new(config)
 		if not cam then
 			return
 		end
-		local viewport = cam.ViewportSize
-		notifyScale.Scale = math.clamp((viewport.X - 16) / 312, 0.6, 1)
+		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 16) / 322, 0.6, 1)
 	end
 	updateNotifyScale()
 	if Workspace.CurrentCamera then
 		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
 	end
 
-	-- Mount the custom TabsBar (NavigationBar 76px + Divider + Logo + TabsSidebar 260px)
+	-- Mount custom 2-column TabsBar (NavigationBar capsule + TabsSidebar card)
 	local shell = TabsBar.mountShell(container, {
+		OuterPad = S.OuterPad,
+		Gap = S.Gap,
 		NavWidth = config.NavWidth or S.Nav,
 		SidebarWidth = config.SidebarWidth or S.Sidebar,
 		Logo = config.Logo,
@@ -203,45 +222,253 @@ function Window.new(config)
 	self.BottomNavList = shell.BottomNavList
 	self.SidebarHolder = shell.SidebarHolder
 
-	local contentOffset = shell.TotalWidth
+	-- Main right-hand workspace area (Header + transparent PageHolder for sleek cards)
+	local contentX = self.sidebarOpen and shell.TotalWidth or shell.CollapsedWidth
+	shell.SidebarHolder.Visible = self.sidebarOpen
+
 	local content = create("Frame", {
 		Name = "Content",
-		Position = UDim2.new(0, contentOffset, 0, 8),
-		Size = UDim2.new(1, -(contentOffset + 8), 1, -16),
-		BackgroundColor3 = C.panel,
+		Position = UDim2.fromOffset(contentX, S.OuterPad),
+		Size = UDim2.new(1, -(contentX + S.OuterPad), 1, -(S.OuterPad * 2)),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
+		ClipsDescendants = false,
 	}, container)
-	Util.corner(content, 14)
-	Util.stroke(content, C.border, 1)
 	self.ContentFrame = content
+
+	-- Top Header Bar matching the modern Lunor design
+	local header = create("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, S.Topbar),
+		BackgroundTransparency = 1,
+		ZIndex = 10,
+	}, content)
+	self.Header = header
+
+	local dragHandle = create("TextButton", {
+		Name = "DragBar",
+		Size = UDim2.new(1, -310, 1, 0),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 9,
+	}, header)
+
+	-- Sidebar collapse/expand button
+	local sbBtn = create("TextButton", {
+		Name = "SidebarToggle",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = C.card,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, header)
+	corner(sbBtn, 10)
+	local sbStroke = stroke(sbBtn, C.border, 1)
+	local sbIcon = Icons.create(sbBtn, "sidebar", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+	sbBtn.MouseEnter:Connect(function()
+		tween(sbBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+		tween(sbStroke, T.Fast, { Color = C.borderFocus })
+		sbIcon.setColor(C.text, T.Fast)
+	end)
+	sbBtn.MouseLeave:Connect(function()
+		tween(sbBtn, T.Fast, { BackgroundColor3 = C.card })
+		tween(sbStroke, T.Fast, { Color = C.border })
+		sbIcon.setColor(C.textSoft, T.Fast)
+	end)
+	sbBtn.MouseButton1Click:Connect(function()
+		self:ToggleSidebar()
+	end)
 
 	self.Breadcrumb = label({
 		Name = "Breadcrumb",
-		Position = UDim2.fromOffset(24, 0),
-		Size = UDim2.new(1, -48, 0, S.Topbar),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 44, 0.5, 0),
+		Size = UDim2.new(1, -366, 0, 32),
 		Text = "",
-		TextSize = 13,
+		TextSize = 18,
+		Font = F.Medium,
 		RichText = true,
-		TextColor3 = C.secondary,
-	}, content)
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 11,
+	}, header)
 
-	create("Frame", {
-		Name = "TopbarDivider",
-		Position = UDim2.new(0, 0, 0, S.Topbar),
-		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = C.border,
+	-- Right header cluster: Pill Search + Bell button + User avatar circle
+	local rightCluster = create("Frame", {
+		Name = "HeaderControls",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(312, 38),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	}, header)
+	Util.hlist(rightCluster, 10, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+	local searchPill = create("Frame", {
+		Name = "SearchPill",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(216, 38),
+		BackgroundColor3 = C.card,
 		BorderSizePixel = 0,
-	}, content)
+		ZIndex = 12,
+	}, rightCluster)
+	corner(searchPill, R.Pill)
+	local searchStroke = stroke(searchPill, C.border, 1)
+	Icons.create(searchPill, "search", 14, C.secondary, UDim2.new(0, 18, 0.5, 0), 13)
 
+	local searchBox = create("TextBox", {
+		Name = "SearchInput",
+		Position = UDim2.fromOffset(34, 0),
+		Size = UDim2.new(1, -46, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Text = "",
+		PlaceholderText = config.SearchPlaceholder or "Search",
+		PlaceholderColor3 = C.muted,
+		TextColor3 = C.text,
+		TextSize = 12,
+		Font = F.Regular,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
+		ZIndex = 13,
+	}, searchPill)
+	self.SearchBox = searchBox
+
+	-- Notification bell circle button
+	local bellBtn = create("TextButton", {
+		Name = "NotificationsButton",
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = C.card,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, rightCluster)
+	corner(bellBtn, R.Pill)
+	local bellStroke = stroke(bellBtn, C.border, 1)
+	Icons.create(bellBtn, "bell", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+
+	local bellDot = create("Frame", {
+		Name = "UnreadDot",
+		Position = UDim2.new(1, -11, 0, 7),
+		Size = UDim2.fromOffset(7, 7),
+		BackgroundColor3 = C.blue,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 14,
+	}, bellBtn)
+	corner(bellDot, R.Pill)
+	stroke(bellDot, C.card, 1.5)
+	self._bellDot = bellDot
+
+	bellBtn.MouseEnter:Connect(function()
+		tween(bellBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+		tween(bellStroke, T.Fast, { Color = C.borderFocus })
+	end)
+	bellBtn.MouseLeave:Connect(function()
+		tween(bellBtn, T.Fast, { BackgroundColor3 = C.card })
+		tween(bellStroke, T.Fast, { Color = C.border })
+	end)
+
+	-- User profile avatar circle button
+	local avatarBtn = create("TextButton", {
+		Name = "AvatarButton",
+		LayoutOrder = 3,
+		Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = Color3.fromHex("#1F2937"),
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 12,
+	}, rightCluster)
+	corner(avatarBtn, R.Pill)
+	stroke(avatarBtn, C.textSoft, 1.4, 0.15)
+
+	local avatarInitial = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = string.upper(string.sub(displayName, 1, 1)),
+		TextSize = 14,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 13,
+	}, avatarBtn)
+
+	if lp and lp.UserId and lp.UserId > 0 then
+		local avatarImg = create("ImageLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = "",
+			Visible = false,
+			ZIndex = 14,
+		}, avatarBtn)
+		corner(avatarImg, R.Pill)
+		task.spawn(function()
+			local ok, url, ready = pcall(
+				Players.GetUserThumbnailAsync,
+				Players,
+				lp.UserId,
+				Enum.ThumbnailType.HeadShot,
+				Enum.ThumbnailSize.Size100x100
+			)
+			if ok and ready and url and url ~= "" and avatarImg.Parent then
+				avatarImg.Image = url
+				avatarImg.Visible = true
+				avatarInitial.Visible = false
+			end
+		end)
+	end
+
+	-- PageHost (below Header)
 	self.PageHolder = create("Frame", {
 		Name = "PageHolder",
-		Position = UDim2.new(0, 0, 0, S.Topbar + 1),
-		Size = UDim2.new(1, 0, 1, -(S.Topbar + 1)),
+		Position = UDim2.fromOffset(0, S.Topbar + 10),
+		Size = UDim2.new(1, 0, 1, -(S.Topbar + 10)),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 	}, content)
 
+	-- Build interactive popovers (Search results, Notification log, Profile menu)
+	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
+
+	searchBox.Focused:Connect(function()
+		tween(searchStroke, T.Fast, { Color = C.blue })
+		if searchBox.Text ~= "" then
+			self:_showSearchResults(searchBox.Text)
+		end
+	end)
+	searchBox.FocusLost:Connect(function()
+		tween(searchStroke, T.Fast, { Color = C.border })
+	end)
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local q = searchBox.Text
+		if q == "" then
+			if self.activePopover == "search" then
+				self:_closePopovers()
+			end
+		else
+			self:_showSearchResults(q)
+		end
+	end)
+
+	bellBtn.MouseButton1Click:Connect(function()
+		self.unreadNotifs = 0
+		bellDot.Visible = false
+		self:_rebuildNotifPopover()
+		self:_togglePopover("notif")
+	end)
+
+	avatarBtn.MouseButton1Click:Connect(function()
+		self:_togglePopover("profile")
+	end)
+
+	-- Window dragging (header + sidebar top title strip)
 	if config.Draggable ~= false then
 		local function bindDrag(target)
 			local dragging = false
@@ -287,23 +514,15 @@ function Window.new(config)
 			end))
 		end
 
-		local dragBar = create("TextButton", {
-			Name = "DragBar",
-			Size = UDim2.new(1, 0, 0, S.Topbar),
-			BackgroundTransparency = 1,
-			AutoButtonColor = false,
-			Text = "",
-		}, content)
-		bindDrag(dragBar)
-
-		local sidebarDrag = create("TextButton", {
+		bindDrag(dragHandle)
+		local sbDrag = create("TextButton", {
 			Name = "SidebarDragBar",
-			Size = UDim2.new(1, 0, 0, 62),
+			Size = UDim2.new(1, 0, 0, 52),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
 			Text = "",
 		}, shell.SidebarHolder)
-		bindDrag(sidebarDrag)
+		bindDrag(sbDrag)
 	end
 
 	self.maid:Give(UserInputService.InputChanged:Connect(function(input)
@@ -327,25 +546,413 @@ function Window.new(config)
 	return self
 end
 
+function Window:_buildPopovers(container, displayName, userName)
+	local backdrop = create("TextButton", {
+		Name = "PopoverBackdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 48,
+	}, container)
+	backdrop.MouseButton1Click:Connect(function()
+		self:_closePopovers()
+	end)
+	self._popoverBackdrop = backdrop
+	self._popovers = {}
+
+	-- Search popover
+	local sPop = Util.card(container, {
+		Name = "SearchPopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -110, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(290, 236),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(sPop, 10, 10, 10, 10)
+	local sList = create("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = C.selected,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 53,
+	}, sPop)
+	Util.list(sList, 4)
+	self._searchList = sList
+	self._popovers.search = sPop
+
+	-- Notifications popover
+	local nPop = Util.card(container, {
+		Name = "NotifPopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -62, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(286, 250),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(nPop, 12, 12, 12, 12)
+	label({
+		Size = UDim2.new(1, -60, 0, 20),
+		Text = "Notifications",
+		TextSize = 13,
+		Font = F.Bold,
+		TextColor3 = C.text,
+		ZIndex = 53,
+	}, nPop)
+	local clearBtn = create("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(48, 20),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "Clear",
+		TextSize = 11,
+		Font = F.Medium,
+		TextColor3 = C.blue,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 53,
+	}, nPop)
+	clearBtn.MouseButton1Click:Connect(function()
+		table.clear(self.notifHistory)
+		self:_rebuildNotifPopover()
+	end)
+	local nList = create("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 28),
+		Size = UDim2.new(1, 0, 1, -28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = C.selected,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 53,
+	}, nPop)
+	Util.list(nList, 6)
+	self._notifList = nList
+	self._popovers.notif = nPop
+
+	-- Profile popover
+	local pPop = Util.card(container, {
+		Name = "ProfilePopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -S.OuterPad, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(224, 158),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(pPop, 12, 12, 12, 12)
+	Util.list(pPop, 6)
+	label({
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 18),
+		Text = displayName,
+		TextSize = 13,
+		Font = F.Bold,
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 53,
+	}, pPop)
+	label({
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "@" .. userName .. " • " .. self.Title,
+		TextSize = 10,
+		Font = F.Regular,
+		TextColor3 = C.secondary,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 53,
+	}, pPop)
+	create("Frame", {
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = C.border,
+		BorderSizePixel = 0,
+		ZIndex = 53,
+	}, pPop)
+
+	local function menuItem(order, text, iconKey, fn)
+		local b = create("TextButton", {
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundColor3 = C.cardHover,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 53,
+		}, pPop)
+		corner(b, 8)
+		Icons.create(b, iconKey, 13, C.textSoft, UDim2.new(0, 14, 0.5, 0), 54)
+		label({
+			Position = UDim2.fromOffset(30, 0),
+			Size = UDim2.new(1, -36, 1, 0),
+			Text = text,
+			TextSize = 11,
+			Font = F.Medium,
+			TextColor3 = C.textSoft,
+			ZIndex = 54,
+		}, b)
+		b.MouseEnter:Connect(function()
+			tween(b, T.Fast, { BackgroundTransparency = 0 })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, T.Fast, { BackgroundTransparency = 1 })
+		end)
+		b.MouseButton1Click:Connect(function()
+			self:_closePopovers()
+			fn()
+		end)
+	end
+
+	menuItem(4, "Toggle Tabs Sidebar", "sidebar", function()
+		self:ToggleSidebar()
+	end)
+	menuItem(5, "Print Config JSON", "save", function()
+		print(self:SaveConfig())
+		self:Notify({ Title = "Config Exported", Content = "Printed JSON snapshot to output.", Type = "success", Duration = 2.5 })
+	end)
+	menuItem(6, "Hide Window" .. (self.ToggleKey and (" (" .. self.ToggleKey.Name .. ")") or ""), "close", function()
+		self:SetVisible(false)
+	end)
+
+	self._popovers.profile = pPop
+end
+
+function Window:_closePopovers()
+	self.activePopover = nil
+	if self._popoverBackdrop then
+		self._popoverBackdrop.Visible = false
+	end
+	for _, pop in self._popovers do
+		pop.Visible = false
+	end
+end
+
+function Window:_togglePopover(key)
+	if self.activePopover == key then
+		self:_closePopovers()
+		return
+	end
+	self:_closePopovers()
+	local pop = self._popovers[key]
+	if pop then
+		self.activePopover = key
+		self._popoverBackdrop.Visible = true
+		pop.Visible = true
+	end
+end
+
+function Window:_rebuildNotifPopover()
+	Util.clearChildren(self._notifList, true)
+	if #self.notifHistory == 0 then
+		label({
+			Size = UDim2.new(1, 0, 0, 56),
+			Text = "No notifications yet.",
+			TextSize = 11,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, self._notifList)
+		return
+	end
+	for idx = #self.notifHistory, 1, -1 do
+		local n = self.notifHistory[idx]
+		local card = create("Frame", {
+			LayoutOrder = #self.notifHistory - idx + 1,
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = C.card,
+			BorderSizePixel = 0,
+			ZIndex = 54,
+		}, self._notifList)
+		corner(card, 10)
+		stroke(card, C.borderSubtle, 1)
+		local dot = create("Frame", {
+			Position = UDim2.fromOffset(10, 12),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = n.color,
+			BorderSizePixel = 0,
+			ZIndex = 55,
+		}, card)
+		corner(dot, R.Pill)
+		label({
+			Position = UDim2.fromOffset(22, 7),
+			Size = UDim2.new(1, -74, 0, 15),
+			Text = n.title,
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = C.text,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 55,
+		}, card)
+		label({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 8),
+			Size = UDim2.fromOffset(48, 13),
+			Text = n.time,
+			TextSize = 9,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 55,
+		}, card)
+		label({
+			Position = UDim2.fromOffset(22, 23),
+			Size = UDim2.new(1, -30, 0, 14),
+			Text = n.content ~= "" and n.content or "Notification",
+			TextSize = 10,
+			Font = F.Regular,
+			TextColor3 = C.secondary,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 55,
+		}, card)
+	end
+end
+
+function Window:_registerSearch(kind, name, subtitle, tab)
+	table.insert(self.searchIndex, {
+		kind = kind,
+		name = tostring(name or ""),
+		subtitle = tostring(subtitle or ""),
+		tab = tab,
+	})
+end
+
+function Window:_showSearchResults(query)
+	query = string.lower(tostring(query or ""))
+	Util.clearChildren(self._searchList, true)
+	local hits = {}
+	for _, tab in self.tabsById do
+		if not tab.destroyed then
+			local hay = string.lower(tab.Name .. " " .. tab.Nav.Title)
+			if string.find(hay, query, 1, true) then
+				table.insert(hits, {
+					title = tab.Name,
+					sub = "Tab • " .. tab.Nav.Title,
+					icon = tab.IconKey,
+					tab = tab,
+				})
+			end
+		end
+	end
+	for _, entry in self.searchIndex do
+		if entry.tab and not entry.tab.destroyed then
+			if string.find(string.lower(entry.name), query, 1, true) then
+				table.insert(hits, {
+					title = entry.name,
+					sub = entry.kind .. " • " .. entry.tab.Name,
+					icon = "layers",
+					tab = entry.tab,
+				})
+			end
+		end
+	end
+	if #hits == 0 then
+		label({
+			Size = UDim2.new(1, 0, 0, 48),
+			Text = 'No matches for "' .. query .. '"',
+			TextSize = 11,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, self._searchList)
+	else
+		for i = 1, math.min(#hits, 14) do
+			local h = hits[i]
+			local row = create("TextButton", {
+				LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, 38),
+				BackgroundColor3 = C.card,
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+				ZIndex = 54,
+			}, self._searchList)
+			corner(row, 9)
+			Icons.create(row, h.icon or "dot", 14, C.blue, UDim2.new(0, 16, 0.5, 0), 55)
+			label({
+				Position = UDim2.fromOffset(32, 6),
+				Size = UDim2.new(1, -40, 0, 14),
+				Text = h.title,
+				TextSize = 11,
+				Font = F.Medium,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 55,
+			}, row)
+			label({
+				Position = UDim2.fromOffset(32, 20),
+				Size = UDim2.new(1, -40, 0, 12),
+				Text = h.sub,
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 55,
+			}, row)
+			row.MouseEnter:Connect(function()
+				tween(row, T.Fast, { BackgroundColor3 = C.cardHover })
+			end)
+			row.MouseLeave:Connect(function()
+				tween(row, T.Fast, { BackgroundColor3 = C.card })
+			end)
+			row.MouseButton1Click:Connect(function()
+				self:_closePopovers()
+				self.SearchBox.Text = ""
+				h.tab:Select()
+			end)
+		end
+	end
+	self.activePopover = "search"
+	self._popoverBackdrop.Visible = true
+	self._popovers.search.Visible = true
+end
+
+function Window:SetSidebarOpen(open, instant)
+	open = open == true
+	if self.sidebarOpen == open then
+		return
+	end
+	self.sidebarOpen = open
+	local shell = self.Shell
+	local info = not instant and T.Slow or nil
+	local targetX = open and shell.TotalWidth or shell.CollapsedWidth
+	shell.SidebarHolder.Visible = open
+	tween(self.ContentFrame, info, {
+		Position = UDim2.fromOffset(targetX, shell.OuterPad),
+		Size = UDim2.new(1, -(targetX + shell.OuterPad), 1, -(shell.OuterPad * 2)),
+	})
+	task.defer(function()
+		self.Hover:Refresh()
+	end)
+end
+
+function Window:ToggleSidebar()
+	self:SetSidebarOpen(not self.sidebarOpen)
+end
+
 function Window:_updateBreadcrumb()
 	local nav = self.activeNav
 	local tab = nav and nav.activeTab
-	local root = string.format('<font color="#%s">%s</font>', C.secondary:ToHex(), Util.escape(self.Title))
-	if nav and tab then
+	local root = string.format('<font color="#%s">%s</font>', C.text:ToHex(), Util.escape(self.Greeting))
+	if tab and not tab.HideBreadcrumb then
 		self.Breadcrumb.Text = string.format(
-			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
+			'%s  <font color="#%s" size="13">/</font>  <font color="#%s" size="13">%s</font>',
 			root,
 			C.muted:ToHex(),
-			C.text:ToHex(),
+			C.secondary:ToHex(),
 			Util.escape(tab.Name)
-		)
-	elseif nav then
-		self.Breadcrumb.Text = string.format(
-			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
-			root,
-			C.muted:ToHex(),
-			C.text:ToHex(),
-			Util.escape(nav.Title)
 		)
 	else
 		self.Breadcrumb.Text = root
@@ -389,7 +996,7 @@ function Window:_activate(nav, tab)
 	end
 
 	if target then
-		setShown(target.Page, true, 10)
+		setShown(target.Page, true, 8)
 	end
 
 	self:_updateBreadcrumb()
@@ -405,6 +1012,7 @@ function Window:AddNav(cfg)
 		Window = self,
 		Id = id,
 		Title = cfg.Title or id,
+		Subtitle = cfg.Subtitle,
 		groups = {},
 		activeTab = nil,
 		hovered = false,
@@ -413,13 +1021,15 @@ function Window:AddNav(cfg)
 	local navHost = cfg.Bottom and self.BottomNavList or self.NavList
 	local btnState = TabsBar.createNavButton(navHost, {
 		Id = id,
+		Title = nav.Title,
 		Icon = cfg.Icon or "dot",
 		Badge = cfg.Badge,
+		BadgeColor = cfg.BadgeColor,
 	}, #self.navs + 1, self.Hover, self.maid, function()
 		return self.activeNav == nav
 	end, function()
 		self:_activate(nav)
-	end)
+	end, self.Shell)
 
 	nav._btnState = btnState
 	nav.Wrapper = btnState.Wrapper
@@ -429,7 +1039,7 @@ function Window:AddNav(cfg)
 	nav.BadgeLabel = btnState.BadgeLabel
 
 	nav.Sidebar = createFadeGroup(self.SidebarHolder, id)
-	nav.Scroller, nav.TitleLabel = TabsBar.createSidebarPanel(nav.Sidebar, nav.Title, self.Hover, self.maid)
+	nav.Scroller, nav.TitleLabel = TabsBar.createSidebarPanel(nav.Sidebar, nav.Title, self.Hover, self.maid, nav.Subtitle)
 
 	table.insert(self.navs, nav)
 	self.navsById[id] = nav
@@ -462,35 +1072,54 @@ end
 
 function Window:Notify(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
-	self.notifyCounter = self.notifyCounter + 1
+	self.notifyCounter += 1
 	local duration = cfg.Duration or 4
-	local tone = C.accent
+	local tone = C.blue
 	if cfg.Type == "error" then
-		tone = C.danger
+		tone = C.red
 	elseif cfg.Type == "success" then
-		tone = C.success
+		tone = C.green
+	elseif cfg.Type == "warning" then
+		tone = C.yellow
+	end
+
+	-- Save in notification history log
+	table.insert(self.notifHistory, {
+		title = cfg.Title or "Notification",
+		content = cfg.Content or "",
+		color = tone,
+		time = Util.formatClock(),
+	})
+	if #self.notifHistory > 25 then
+		table.remove(self.notifHistory, 1)
+	end
+	if self.activePopover ~= "notif" then
+		self.unreadNotifs += 1
+		self._bellDot.Visible = true
+	else
+		self:_rebuildNotifPopover()
 	end
 
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(280, 0),
+		Size = UDim2.fromOffset(290, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
 
 	local card = create("Frame", {
 		Name = "Card",
-		Position = UDim2.fromOffset(320, 0),
+		Position = UDim2.fromOffset(330, 0),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.card,
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
-	Util.corner(card, 10)
-	Util.stroke(card, C.border, 1)
-	Util.padding(card, 12, 14, 14, 14)
+	corner(card, 12)
+	stroke(card, C.border, 1)
+	padding(card, 12, 14, 14, 14)
 	Util.list(card, 3)
 
 	label({
@@ -499,8 +1128,8 @@ function Window:Notify(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cfg.Title or "Notification",
-		TextSize = 13,
-		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		Font = F.Bold,
 		TextColor3 = C.text,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -513,7 +1142,8 @@ function Window:Notify(cfg)
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = cfg.Content,
-			TextSize = 12,
+			TextSize = 11,
+			Font = F.Regular,
 			TextColor3 = C.secondary,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
@@ -538,7 +1168,7 @@ function Window:Notify(cfg)
 			return
 		end
 		closed = true
-		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(320, 0) })
+		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(330, 0) })
 		t.Completed:Once(function()
 			wrapper:Destroy()
 		end)
@@ -711,7 +1341,7 @@ end
 function Group:AddTab(cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or cfg or {}
 	local window, nav = self.Window, self.Nav
-	window.tabCounter = window.tabCounter + 1
+	window.tabCounter += 1
 
 	local id = cfg.Id or ("tab_" .. window.tabCounter)
 	if window.tabsById[id] then
@@ -731,6 +1361,7 @@ function Group:AddTab(cfg)
 		Count = cfg.Count,
 		Locked = locked,
 		Pinned = locked,
+		HideBreadcrumb = cfg.HideBreadcrumb == true,
 		sectionCounter = 0,
 		maid = Util.Maid.new(),
 		Destroyed = Util.Signal.new(),
@@ -767,8 +1398,8 @@ function Group:AddTab(cfg)
 	tab.Actions = rowObj.Actions
 
 	tab.Page = createFadeGroup(window.PageHolder, id)
-	tab.Scroller = createScroller(tab.Page, { 24, 24, 24, 24 })
-	Util.list(tab.Scroller, 14)
+	tab.Scroller = createScroller(tab.Page, { 2, 4, 14, 0 })
+	Util.list(tab.Scroller, 12)
 
 	local header = create("Frame", {
 		Name = "Header",
@@ -776,15 +1407,17 @@ function Group:AddTab(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		Visible = cfg.HideHeader ~= true,
 	}, tab.Scroller)
+	padding(header, 2, 4, 4, 2)
 	Util.list(header, 4)
 	tab.PageTitle = label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 28),
 		Text = cfg.Title or tab.Name,
-		TextSize = 26,
-		Font = Enum.Font.GothamBold,
+		TextSize = 21,
+		Font = F.Bold,
 		TextColor3 = C.text,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, header)
@@ -794,7 +1427,8 @@ function Group:AddTab(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cfg.Description or "",
-		TextSize = 13,
+		TextSize = 12,
+		Font = F.Regular,
 		TextColor3 = C.secondary,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -895,22 +1529,43 @@ function Tab:Destroy()
 	end
 end
 
+-- General-purpose modern dashboard widgets on Tab
+function Tab:AddStatRow(cards, height)
+	return Widgets.StatRow(self, cards, height)
+end
+
+function Tab:AddChartRow(cards, height)
+	return Widgets.ChartRow(self, cards, height)
+end
+
+function Tab:AddQuickActions(cfg)
+	return Widgets.QuickActions(self, cfg)
+end
+
+function Tab:AddTable(cfg)
+	return Widgets.Table(self, cfg)
+end
+
+function Tab:AddDashboardGrid(cfg)
+	return Widgets.DashboardGrid(self, cfg)
+end
+
+function Tab:AddCardStrip(cfg)
+	return Widgets.CardStrip(self, cfg)
+end
+
 function Tab:AddSection(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
-	self.sectionCounter = self.sectionCounter + 1
+	self.sectionCounter += 1
 
-	local card = create("Frame", {
+	local card = Util.card(self.Scroller, {
 		Name = "Section",
 		LayoutOrder = self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.card,
-		BorderSizePixel = 0,
-	}, self.Scroller)
-	Util.corner(card, 12)
-	Util.stroke(card, C.border, 1)
-	Util.padding(card, 8, 8, 8, 8)
-	Util.list(card, 2)
+	}, R.Card)
+	padding(card, 12, 12, 12, 12)
+	Util.list(card, 4)
 
 	local section = setmetatable({
 		Window = self.Window,
@@ -925,14 +1580,15 @@ function Tab:AddSection(cfg)
 		local title = label({
 			Name = "Title",
 			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 26),
 			Text = cfg.Title,
 			TextSize = 13,
-			Font = Enum.Font.GothamBold,
+			Font = F.Bold,
 			TextColor3 = C.text,
 		}, card)
-		Util.padding(title, 0, 0, 0, 6)
+		padding(title, 0, 0, 0, 8)
 		section.TitleLabel = title
+		self.Window:_registerSearch("Section", cfg.Title, self.Name, self)
 	end
 
 	section.Body = create("Frame", {
@@ -949,10 +1605,16 @@ function Tab:AddSection(cfg)
 end
 
 function Section:AddButton(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Button", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Button(self, cfg)
 end
 
 function Section:AddToggle(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Toggle", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Toggle(self, cfg)
 end
 
@@ -960,19 +1622,35 @@ function Section:AddLabel(cfg)
 	return Elements.Label(self, cfg)
 end
 
+function Section:AddParagraph(cfg)
+	return Elements.Paragraph(self, cfg)
+end
+
 function Section:AddSlider(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Slider", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Slider(self, cfg)
 end
 
 function Section:AddDropdown(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Dropdown", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Dropdown(self, cfg)
 end
 
 function Section:AddInput(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Input", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Input(self, cfg)
 end
 
 function Section:AddKeybind(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Keybind", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Keybind(self, cfg)
 end
 

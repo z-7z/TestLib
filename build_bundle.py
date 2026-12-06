@@ -36,15 +36,19 @@ DEFAULT_OUTPUT = "Bundle.lua"
 #   ├── Theme (Theme.lua)
 #   ├── Util (Util.lua)
 #   ├── Icons (Icons.lua)
+#   ├── Charts (Charts.lua)
 #   ├── TabsBar (TabsBar.lua)
-#   └── Elements (Elements.lua)
+#   ├── Elements (Elements.lua)
+#   └── Widgets (Widgets.lua)
 MODULE_SPECS: tuple[ModuleSpec, ...] = (
     ModuleSpec(module_id="Library", name="Library", filename="Library.lua", parent_id=None),
     ModuleSpec(module_id="Library.Theme", name="Theme", filename="Theme.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Util", name="Util", filename="Util.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Icons", name="Icons", filename="Icons.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Charts", name="Charts", filename="Charts.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.TabsBar", name="TabsBar", filename="TabsBar.lua", parent_id="Library"),
     ModuleSpec(module_id="Library.Elements", name="Elements", filename="Elements.lua", parent_id="Library"),
+    ModuleSpec(module_id="Library.Widgets", name="Widgets", filename="Widgets.lua", parent_id="Library"),
 )
 
 _REQUIRE_START_RE = re.compile(r"\brequire\s*\(")

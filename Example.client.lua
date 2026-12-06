@@ -264,172 +264,611 @@ else
 	Library = result
 end
 
--- Create the open-source UI library window with the custom TabsBar (NavigationBar + TabsSidebar).
+-- Create the open-source Lunor UI window with the custom 2-column TabsBar (NavigationBar + TabsSidebar).
 -- For a standalone 336x640 TabsBar without the content panel, use Library:CreateTabsBar({ ... }).
+local C = Library.Theme.Colors
+
 local Window = Library:CreateWindow({
-	Title = "St. Aurelia General",
+	Title = "Lunor UI",
 	ToggleKey = Enum.KeyCode.RightShift,
+	SidebarOpen = true,
 })
 
-local Home = Window:AddNav({ Id = "home", Icon = "home", Title = "Home" })
-local Overview = Home:AddTab({
+-- ============================================================================
+-- 1. Dashboard Nav (Default) — Modern dark KPI, Charts, QuickActions, Table & Strip
+-- ============================================================================
+local Dashboard = Window:AddNav({
+	Id = "dashboard",
+	Icon = "grid",
+	Title = "Dashboard",
+	Subtitle = "Overview & workspaces",
+	Default = true,
+})
+
+local MainGroup = Dashboard:AddGroup({ Id = "main", Title = "Main" })
+local Overview = MainGroup:AddTab({
 	Id = "overview",
 	Name = "Overview",
-	Icon = "list",
-	Description = "Quick controls for the whole system.",
+	Icon = "home",
+	Count = 4,
+	Pinned = true,
+	HideHeader = true,
+	HideBreadcrumb = true,
+	Default = true,
 })
 
-local General = Overview:AddSection("General")
-General:AddToggle({
-	Name = "Notifications",
-	Description = "Show alerts when a case changes status.",
-	Default = true,
-	Flag = "Notifications",
-	Callback = function(value)
-		print("Notifications:", value)
+local stats = Overview:AddStatRow({
+	{
+		Title = "Active Players",
+		Icon = "users",
+		Value = "1,284",
+		Subtitle = "+14.2% vs yesterday",
+		Chart = "blue",
+		Ratio = 0.74,
+	},
+	{
+		Title = "Server Health",
+		Icon = "pulse",
+		Caption = "Global uptime SLA",
+		Value = "99.4",
+		Suffix = "%",
+		Chart = "green",
+		Ratio = 0.88,
+		Tiers = { "Low", "Good", "Peak" },
+		ActiveTier = 3,
+	},
+	{
+		Title = "Memory Usage",
+		Icon = "database",
+		Chart = "segments",
+		Metrics = {
+			{ Label = "Assets", Value = "412", Unit = "MB" },
+			{ Label = "Physics", Value = "168", Unit = "MB" },
+			{ Label = "Scripts", Value = "94", Unit = "MB" },
+		},
+		Weights = { 0.56, 0.28, 0.16 },
+	},
+	{
+		Title = "Match Modes",
+		Icon = "pie",
+		Value = "84%",
+		Chart = "donut",
+		BannerTitle = "All regions optimal",
+		Segments = {
+			{ ratio = 52, color = C.green },
+			{ ratio = 32, color = C.blue },
+			{ ratio = 16, color = C.yellow },
+		},
+		Legend = {
+			{ Text = "Ranked • 52%", Tone = "green" },
+			{ Text = "Casual • 32%", Tone = "blue" },
+			{ Text = "Co-op • 16%", Tone = "yellow" },
+		},
+	},
+}, 172)
+
+local serverRows = {
+	{
+		Title = "US East — Virginia",
+		Subtitle = "node-us-01 • v3.0",
+		Badge = "US",
+		Tone = "green",
+		Values = { "482 / 600", "28 ms" },
+		Status = "Optimal",
+		StatusTone = "green",
+	},
+	{
+		Title = "EU Central — Frankfurt",
+		Subtitle = "node-eu-04 • v3.0",
+		Badge = "EU",
+		Tone = "blue",
+		Values = { "364 / 500", "41 ms" },
+		Status = "Healthy",
+		StatusTone = "blue",
+	},
+	{
+		Title = "Middle East — Jeddah",
+		Subtitle = "node-me-02 • v3.0",
+		Badge = "ME",
+		Tone = "yellow",
+		Values = { "296 / 350", "52 ms" },
+		Status = "Busy",
+		StatusTone = "yellow",
+	},
+	{
+		Title = "Asia Pacific — Tokyo",
+		Subtitle = "node-ap-07 • v2.9",
+		Badge = "AP",
+		Tone = "red",
+		Values = { "142 / 400", "89 ms" },
+		Status = "Updating",
+		StatusTone = "red",
+	},
+}
+
+local refreshTick = 0
+local grid
+grid = Overview:AddDashboardGrid({
+	Height = 268,
+	Charts = {
+		{
+			Title = "Frame Rate",
+			Icon = "pulse",
+			Value = "60 FPS",
+			Subtitle = "16.4 ms avg",
+			Kind = "wave",
+		},
+		{
+			Title = "Requests / min",
+			Icon = "analytics",
+			Value = "342",
+			Subtitle = "Last 12 checks",
+			Kind = "bars",
+			Values = { 5, 8, 11, 9, 13, 10, 7, 12, 14, 11, 9, 13 },
+		},
+	},
+	QuickActions = {
+		Title = "Quick Actions",
+		Actions = {
+			{
+				Name = "Refresh Metrics",
+				Icon = "refresh",
+				Callback = function()
+					refreshTick += 1
+					local players = 1240 + (refreshTick * 37) % 240
+					local formatted = string.format("%d,%03d", math.floor(players / 1000), players % 1000)
+					local ratio = math.clamp(players / 1600, 0.35, 0.96)
+					stats[1]:SetValue(formatted)
+					stats[1]:SetRatio(ratio, true)
+					stats[2]:SetRatio(0.84 + (refreshTick % 4) * 0.03, true)
+					grid.Charts[2]:SetValue(tostring(310 + (refreshTick * 29) % 140))
+					grid.Charts[2]:SetValues({
+						6 + refreshTick % 4,
+						9,
+						12 - refreshTick % 3,
+						10,
+						14,
+						11,
+						8 + refreshTick % 5,
+						13,
+						12,
+						10,
+						11,
+						14 - refreshTick % 4,
+					})
+					Window:Notify({
+						Title = "Metrics Refreshed",
+						Content = "Updated KPI cards and live chart series.",
+						Type = "success",
+						Duration = 2.5,
+					})
+				end,
+			},
+			{
+				Name = "Add Server Row",
+				Icon = "plus",
+				Callback = function()
+					local n = #serverRows + 1
+					local entry = {
+						Title = "Region Node #" .. n,
+						Subtitle = "auto-scaled • v3.0",
+						Badge = "N" .. n,
+						Tone = "blue",
+						Values = { "64 / 250", "34 ms" },
+						Status = "Healthy",
+						StatusTone = "blue",
+					}
+					table.insert(serverRows, entry)
+					grid.Table:SetRows(serverRows)
+					Window:Notify({
+						Title = "Row Added",
+						Content = entry.Title .. " appended to table.",
+						Type = "info",
+						Duration = 2.5,
+					})
+				end,
+			},
+			{
+				Name = "Toggle Sidebar",
+				Icon = "sidebar",
+				Callback = function()
+					Window:ToggleSidebar()
+				end,
+			},
+			{
+				Name = "Export Config",
+				Icon = "save",
+				Callback = function()
+					print(Window:SaveConfig())
+					Window:Notify({
+						Title = "Config Saved",
+						Content = "Exported JSON snapshot to output.",
+						Type = "success",
+						Duration = 2.5,
+					})
+				end,
+			},
+		},
+	},
+	Table = {
+		Title = "Active Servers",
+		Columns = { "Region", "Players", "Ping", "Status" },
+		Rows = serverRows,
+		OnRowClick = function(row)
+			Window:Notify({
+				Title = row.Title,
+				Content = "Status: " .. tostring(row.Status) .. " • " .. tostring(row.Subtitle or ""),
+				Duration = 2.5,
+			})
+		end,
+	},
+})
+
+local moduleItems = {
+	{ Title = "Matchmaking", Subtitle = "Enabled • 24 queues", Icon = "users", Tone = "blue", Active = true },
+	{ Title = "Live Telemetry", Subtitle = "Streaming metrics", Icon = "analytics", Tone = "green", Active = true },
+	{ Title = "Inventory Sync", Subtitle = "DataStore v2 ready", Icon = "database", Tone = "yellow", Active = true },
+	{ Title = "Seasonal Event", Subtitle = "Standby mode", Icon = "star", Tone = "red", Active = false },
+}
+
+local strip
+local function renderStrip()
+	for _, item in moduleItems do
+		item.Callback = function()
+			item.Active = not item.Active
+			item.Subtitle = item.Active and "Enabled • active" or "Paused • standby"
+			renderStrip()
+			Window:Notify({
+				Title = item.Title,
+				Content = item.Active and "Module enabled." or "Module paused.",
+				Type = item.Active and "success" or "warning",
+				Duration = 2,
+			})
+		end
+	end
+	strip:SetItems(moduleItems)
+end
+
+strip = Overview:AddCardStrip({
+	Title = "Feature Modules",
+	ActionLabel = "Add Module",
+	Footer = { "Pure Luau Instances", "Collapsible TabsBar + Widgets", "TestLib v" .. Library.Version },
+	Items = moduleItems,
+	OnAction = function()
+		local idx = #moduleItems + 1
+		table.insert(moduleItems, {
+			Title = "Module #" .. idx,
+			Subtitle = "Enabled • custom",
+			Icon = "layers",
+			Tone = "blue",
+			Active = true,
+		})
+		renderStrip()
+		Window:Notify({ Title = "Module Added", Content = "Added Module #" .. idx .. " to strip.", Type = "success" })
 	end,
 })
-General:AddSlider({
-	Name = "Refresh interval",
-	Description = "Seconds between automatic refreshes.",
+renderStrip()
+
+-- Secondary tab under Dashboard > Main
+local AnalyticsTab = MainGroup:AddTab({
+	Id = "analytics",
+	Name = "Analytics",
+	Icon = "analytics",
+	Count = 3,
+	Pinned = true,
+	Description = "Standalone KPI cards, dual charts, and event table widgets.",
+})
+
+AnalyticsTab:AddStatRow({
+	{ Title = "Daily Sessions", Icon = "users", Value = "18.4K", Subtitle = "+8.6% this week", Chart = "blue", Ratio = 0.81 },
+	{ Title = "Retention (D7)", Icon = "heart", Value = "46.2", Suffix = "%", Chart = "green", Ratio = 0.64 },
+	{ Title = "Avg. Ping", Icon = "pulse", Value = "38", Suffix = "ms", Subtitle = "Across 4 regions" },
+}, 148)
+
+AnalyticsTab:AddChartRow({
+	{
+		Title = "Bandwidth Trend",
+		Icon = "wave",
+		Value = "142 KB/s",
+		Subtitle = "Downstream waveform",
+		Kind = "wave",
+	},
+	{
+		Title = "Hourly Signups",
+		Icon = "analytics",
+		Value = "612",
+		Subtitle = "Peak at 21:00 UTC",
+		Kind = "bars",
+		Values = { 3, 5, 4, 8, 12, 15, 13, 9, 11, 14, 16, 12 },
+	},
+}, 138)
+
+AnalyticsTab:AddTable({
+	Title = "Recent Events",
+	Columns = { "Event", "Source", "Latency", "Result" },
+	Rows = {
+		{ Title = "Profile Save", Subtitle = "DataService", Badge = "DB", Tone = "green", Values = { "Server #2", "18 ms" }, Status = "OK", StatusTone = "green" },
+		{ Title = "Purchase Receipt", Subtitle = "Marketplace", Badge = "MK", Tone = "blue", Values = { "Server #1", "44 ms" }, Status = "Verified", StatusTone = "blue" },
+		{ Title = "Queue Rebalance", Subtitle = "Matchmaker", Badge = "MM", Tone = "yellow", Values = { "Global", "92 ms" }, Status = "Queued", StatusTone = "yellow" },
+	},
+})
+
+-- Editable & Reorderable group showcasing the user's custom TabsBar actions
+local Workspaces = Dashboard:AddGroup({
+	Id = "workspaces",
+	Title = "Workspaces",
+	Prefix = "Workspace",
+	Editable = true,
+	Addable = true,
+	AddLabel = "Add workspace",
+	OnAdd = function(group)
+		local num = #group.tabs + 1
+		local newTab = group:AddTab({
+			Name = "Workspace " .. num,
+			Icon = "folder",
+			Count = 0,
+			Description = "Dynamically created editable tab. Hover its row in the sidebar to reorder or remove.",
+		})
+		local sec = newTab:AddSection("Workspace Settings")
+		sec:AddParagraph({
+			Title = "Editable TabsBar Demo",
+			Content = "This tab was added from the sidebar footer button. Hover the row to move it up/down or delete it.",
+		})
+		sec:AddToggle({ Name = "Pinned to quick list", Default = false })
+		sec:AddButton({
+			Name = "Increment tab counter",
+			Callback = function()
+				newTab:SetCount((newTab.Count or 0) + 1)
+			end,
+		})
+		newTab:Select()
+	end,
+})
+
+local function makeWorkspaceTab(id, name, icon, count, note)
+	local t = Workspaces:AddTab({
+		Id = id,
+		Name = name,
+		Icon = icon,
+		Count = count,
+		Description = note,
+	})
+	local s = t:AddSection("Details")
+	s:AddParagraph({ Title = name, Content = note })
+	s:AddToggle({ Name = "Auto-sync layout", Default = true })
+	s:AddButton({
+		Name = "Bump badge count",
+		Callback = function()
+			t:SetCount((t.Count or 0) + 1)
+		end,
+	})
+	return t
+end
+
+makeWorkspaceTab("lobby_ui", "Lobby HUD", "layers", 6, "Hover this row in the sidebar to reorder (▲/▼) or remove (×).")
+makeWorkspaceTab("shop_ui", "Item Shop", "star", 12, "Catalog interface cards, pricing tiers, and bundle previews.")
+makeWorkspaceTab("notes_ui", "Release Notes", "file", 3, "Changelog checklists and rollout switches for upcoming builds.")
+
+-- ============================================================================
+-- 2. Components Nav — Full Elements.lua showcase
+-- ============================================================================
+local Components = Window:AddNav({
+	Id = "components",
+	Icon = "layers",
+	Title = "Components",
+	Subtitle = "Interactive UI controls",
+	Badge = 8,
+})
+
+local InputsGroup = Components:AddGroup({ Id = "inputs", Title = "Controls" })
+local BasicControls = InputsGroup:AddTab({
+	Id = "basic_controls",
+	Name = "Input Controls",
+	Icon = "edit",
+	Count = 8,
+	Pinned = true,
+	Description = "Every standard form control included in Elements.lua with Flag-based JSON config export.",
+})
+
+local FormSec = BasicControls:AddSection("General Inputs")
+FormSec:AddParagraph({
+	Title = "Open-Source Component Kit",
+	Content = "All controls support live callbacks, Flag identifiers for Window:SaveConfig() / LoadConfig(), and instant search from the header bar.",
+})
+FormSec:AddToggle({
+	Name = "Enable Notifications",
+	Description = "Display slide-in toast alerts and log them in the header bell popover.",
+	Default = true,
+	Flag = "Notifications",
+})
+FormSec:AddSlider({
+	Name = "Refresh Interval",
+	Description = "Seconds between automatic background updates.",
 	Min = 1,
 	Max = 60,
 	Default = 15,
 	Increment = 1,
 	Suffix = "s",
 	Flag = "RefreshInterval",
-	Callback = function(value)
-		print("Interval:", value)
-	end,
 })
-General:AddDropdown({
-	Name = "Sort by",
-	Options = { "Newest", "Oldest", "Priority", "Department" },
-	Default = "Newest",
-	Flag = "SortBy",
-	Callback = function(value)
-		print("Sort:", value)
-	end,
+FormSec:AddDropdown({
+	Name = "Default Region",
+	Options = { "US East", "EU Central", "Middle East", "Asia Pacific" },
+	Default = "Middle East",
+	Flag = "DefaultRegion",
 })
-General:AddDropdown({
-	Name = "Visible columns",
-	Options = { "Name", "Room", "Doctor", "Status" },
-	Default = { "Name", "Status" },
+FormSec:AddDropdown({
+	Name = "Visible Columns",
+	Options = { "Region", "Players", "Ping", "Status" },
+	Default = { "Region", "Players", "Status" },
 	Multi = true,
-	Flag = "Columns",
-	Callback = function(values)
-		print("Columns:", table.concat(values, ", "))
-	end,
+	Flag = "VisibleColumns",
 })
-General:AddInput({
-	Name = "Workspace name",
-	Placeholder = "Type here",
-	Default = "St. Aurelia",
-	Flag = "WorkspaceName",
-	Callback = function(text, enterPressed)
-		print("Name:", text, enterPressed)
-	end,
+FormSec:AddInput({
+	Name = "Project Name",
+	Placeholder = "Enter title...",
+	Default = "Lunor UI",
+	Flag = "ProjectName",
 })
-General:AddKeybind({
-	Name = "Quick search",
+FormSec:AddKeybind({
+	Name = "Quick Action Key",
 	Default = Enum.KeyCode.F,
-	Flag = "SearchKey",
+	Flag = "QuickActionKey",
 	Callback = function()
-		Window:Notify({ Title = "Search", Content = "Quick search triggered.", Duration = 3 })
+		Window:Notify({ Title = "Keybind Pressed", Content = "Quick Action hotkey triggered.", Duration = 2.5 })
 	end,
 })
+FormSec:AddLabel("Tip: Try searching any control name in the top-right Search bar.")
 
-local Actions = Overview:AddSection("Actions")
-Actions:AddButton({
-	Name = "Show notification",
-	Description = "Test the toast notification system.",
-	Callback = function()
-		Window:Notify({ Title = "Saved", Content = "Your changes were applied.", Type = "success" })
-	end,
-})
-Actions:AddButton({
-	Name = "Save config",
-	Description = "Print the current settings as JSON.",
-	Callback = function()
-		print(Window:SaveConfig())
-		Window:Notify({ Title = "Config saved", Type = "success", Duration = 2 })
-	end,
-})
-
-Window:AddNav({ Id = "agents", Icon = "bot", Title = "Agents" })
-Window:AddNav({ Id = "inbox", Icon = "inbox", Title = "Inbox" })
-Window:AddNav({ Id = "beds", Icon = "bed", Title = "Beds" })
-Window:AddNav({ Id = "approvals", Icon = "shield", Title = "Approvals", Badge = 8 })
-
-local Cases = Window:AddNav({ Id = "discharge", Icon = "exit", Title = "Cases", Default = true })
-
-local Main = Cases:AddGroup({ Id = "main" })
-local All = Main:AddTab({
-	Id = "all",
-	Name = "All",
-	Icon = "list",
-	Count = 60,
+local NotifTab = InputsGroup:AddTab({
+	Id = "notifications",
+	Name = "Notifications",
+	Icon = "bell",
+	Count = 4,
 	Pinned = true,
-	Description = "Every case across all departments.",
+	Description = "Trigger styled toast alerts and inspect history inside the top-right bell menu.",
 })
-Main:AddTab({ Id = "archived", Name = "Archived", Icon = "archive", Count = 0, Pinned = true })
 
-local Display = All:AddSection("Display")
-Display:AddToggle({ Name = "Compact rows", Default = false, Flag = "CompactRows" })
-Display:AddToggle({
-	Name = "Show archived",
-	Description = "Include archived cases in the list.",
-	Default = false,
-})
-Display:AddLabel("Changes apply immediately.")
-
-local Status = Cases:AddGroup({
-	Id = "status",
-	Title = "Status",
-	Prefix = "Status",
-	Editable = true,
-	Addable = true,
-	AddLabel = "Add Status",
-})
-Status:AddTab({ Id = "new", Name = "New", Icon = "circle", Count = 11 })
-local Open = Status:AddTab({
-	Id = "open",
-	Name = "Open",
-	Icon = "half",
-	Count = 31,
-	Default = true,
-	Description = "Cases currently being worked on.",
-})
-Status:AddTab({ Id = "approval", Name = "Needs approval", Icon = "shield", Count = 7 })
-Status:AddTab({ Id = "solved", Name = "Solved", Icon = "checkcircle", Count = 11 })
-
-local OpenActions = Open:AddSection("Actions")
-OpenActions:AddButton({
-	Name = "Assign all",
-	Description = "Assign every open case to the on-call team.",
+local ToastSec = NotifTab:AddSection("Toast Variants")
+ToastSec:AddButton({
+	Name = "Info Toast",
+	Description = "Default blue accent indicator bar.",
 	Callback = function()
-		Window:Notify({ Title = "Assigned", Content = "31 cases assigned.", Type = "success" })
+		Window:Notify({ Title = "Information", Content = "Background sync completed normally.", Type = "info" })
 	end,
 })
-OpenActions:AddToggle({ Name = "Auto assign", Default = true, Flag = "AutoAssign" })
+ToastSec:AddButton({
+	Name = "Success Toast",
+	Description = "Green accent confirmation bar.",
+	Callback = function()
+		Window:Notify({ Title = "Saved", Content = "All changes were persisted cleanly.", Type = "success" })
+	end,
+})
+ToastSec:AddButton({
+	Name = "Warning Toast",
+	Description = "Yellow accent alert bar.",
+	Callback = function()
+		Window:Notify({ Title = "High Load", Content = "Region queue reached 85% capacity.", Type = "warning" })
+	end,
+})
+ToastSec:AddButton({
+	Name = "Error Toast",
+	Description = "Red accent failure bar.",
+	Callback = function()
+		Window:Notify({ Title = "Connection Lost", Content = "Retrying endpoint in 5 seconds.", Type = "error" })
+	end,
+})
 
-local Department = Cases:AddGroup({
-	Id = "department",
-	Title = "Department",
-	Prefix = "Department",
+-- ============================================================================
+-- 3. Directory Nav — Team & Moderation views
+-- ============================================================================
+local Directory = Window:AddNav({
+	Id = "directory",
+	Icon = "users",
+	Title = "Directory",
+	Subtitle = "Roles & audit logs",
+})
+
+local TeamGroup = Directory:AddGroup({
+	Id = "team_views",
+	Title = "Views",
+	Prefix = "View",
 	Editable = true,
 	Addable = true,
-	AddLabel = "Add Department",
+	AddLabel = "Add view",
 })
-Department:AddTab({ Id = "ed", Name = "ED", Icon = "alert", Count = 12 })
-Department:AddTab({ Id = "icu", Name = "ICU", Icon = "pulse", Count = 17 })
-Department:AddTab({ Id = "surgery", Name = "Surgery", Icon = "scissors", Count = 17 })
-Department:AddTab({ Id = "pediatrics", Name = "Pediatrics", Icon = "smile", Count = 14 })
-Department:AddTab({ Id = "pharmacy", Name = "Pharmacy", Icon = "pill", Count = 2 })
 
-Window:AddNav({ Id = "history", Icon = "history", Title = "History" })
-Window:AddNav({ Id = "library", Icon = "books", Title = "Library" })
-Window:AddNav({ Id = "team", Icon = "users", Title = "Team" })
+local MembersTab = TeamGroup:AddTab({
+	Id = "members",
+	Name = "Members",
+	Icon = "shield",
+	Count = 4,
+	Pinned = true,
+	Description = "Sample directory table with initials badges and status pills.",
+})
+
+MembersTab:AddTable({
+	Title = "Project Contributors",
+	Columns = { "Member", "Role", "Last Active", "Status" },
+	Rows = {
+		{ Title = "Sami Al-Harbi", Subtitle = "@sami_dev", Badge = "SA", Tone = "blue", Values = { "Lead UI", "Just now" }, Status = "Online", StatusTone = "green" },
+		{ Title = "Nadia Mansour", Subtitle = "@nadia_lua", Badge = "NM", Tone = "green", Values = { "Systems", "12m ago" }, Status = "Online", StatusTone = "green" },
+		{ Title = "Omar Khalid", Subtitle = "@omark", Badge = "OK", Tone = "yellow", Values = { "QA Tester", "2h ago" }, Status = "Away", StatusTone = "yellow" },
+		{ Title = "Lina Tarek", Subtitle = "@linat", Badge = "LT", Tone = "red", Values = { "Audio", "1d ago" }, Status = "Offline", StatusTone = "red" },
+	},
+})
+
+-- ============================================================================
+-- 4. Bottom Settings Nav — Window preferences, Config JSON, About
+-- ============================================================================
+local SettingsNav = Window:AddNav({
+	Id = "settings",
+	Icon = "settings",
+	Title = "Settings",
+	Subtitle = "Library configuration",
+	Bottom = true,
+})
+
+local PrefGroup = SettingsNav:AddGroup({ Id = "prefs", Title = "Preferences" })
+local AppearanceTab = PrefGroup:AddTab({
+	Id = "appearance",
+	Name = "Appearance",
+	Icon = "settings",
+	Pinned = true,
+	Description = "Window layout controls and JSON configuration snapshots.",
+})
+
+local LayoutSec = AppearanceTab:AddSection("Window & Config")
+LayoutSec:AddToggle({
+	Name = "Show Tabs Sidebar",
+	Description = "Collapse the secondary sidebar for a wide full-canvas view.",
+	Default = true,
+	Flag = "SidebarOpen",
+	Callback = function(open)
+		Window:SetSidebarOpen(open)
+	end,
+})
+
+local savedSnapshot = nil
+LayoutSec:AddButton({
+	Name = "Save Config Snapshot",
+	Description = "Store current Flag values using Window:SaveConfig().",
+	Callback = function()
+		savedSnapshot = Window:SaveConfig()
+		print("[TestLib Config]", savedSnapshot)
+		Window:Notify({ Title = "Snapshot Saved", Content = "JSON config captured.", Type = "success" })
+	end,
+})
+LayoutSec:AddButton({
+	Name = "Restore Config Snapshot",
+	Description = "Re-apply the last saved JSON snapshot via Window:LoadConfig().",
+	Callback = function()
+		if not savedSnapshot then
+			Window:Notify({ Title = "No Snapshot", Content = "Save a snapshot first.", Type = "warning" })
+			return
+		end
+		Window:LoadConfig(savedSnapshot)
+		Window:Notify({ Title = "Config Restored", Content = "Flags updated from JSON.", Type = "success" })
+	end,
+})
+
+local AboutTab = PrefGroup:AddTab({
+	Id = "about",
+	Name = "About",
+	Icon = "books",
+	Pinned = true,
+	Description = "Architecture and standalone TabsBar usage.",
+})
+
+local AboutSec = AboutTab:AddSection("TestLib v" .. Library.Version)
+AboutSec:AddParagraph({
+	Title = "Modular & Standalone",
+	Content = "8 clean pure-Instance Luau modules (Theme, Util, Icons, Charts, TabsBar, Elements, Widgets, Library) bundled deterministically into Bundle.lua via build_bundle.py.",
+})
+AboutSec:AddParagraph({
+	Title = "Standalone TabsBar",
+	Content = "Need only the 2-column collapsible navigation & editable tabs sidebar? Call Library:CreateTabsBar({ Navs = { ... } }) to mount it standalone without a content pane.",
+})
 
 Window.NavChanged:Connect(function(id)
 	print("Nav:", id)
@@ -439,4 +878,9 @@ Window.TabChanged:Connect(function(id)
 	print("Tab:", id)
 end)
 
-Window:Notify({ Title = "Ready", Content = "Library loaded.", Type = "success" })
+Window:Notify({
+	Title = "Lunor UI Ready",
+	Content = "Press RightShift to toggle the window.",
+	Type = "success",
+	Duration = 3.5,
+})

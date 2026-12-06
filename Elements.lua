@@ -635,8 +635,8 @@ function Elements.Input(section, cfg)
 		Name = "Box",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(134, 28),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(152, 30),
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		Text = cfg.Default and tostring(cfg.Default) or "",
@@ -649,7 +649,7 @@ function Elements.Input(section, cfg)
 		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
-	Util.corner(box, 7)
+	Util.corner(box, 8)
 	Util.padding(box, 0, 8, 0, 8)
 	local stroke = Util.stroke(box, C.border, 1)
 
@@ -699,14 +699,14 @@ function Elements.Keybind(section, cfg)
 		Name = "Key",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(80, 26),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(88, 28),
+		BackgroundColor3 = C.cardSecondary,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(button, 7)
+	Util.corner(button, 8)
 	local stroke = Util.stroke(button, C.border, 1)
 
 	local text = label({
@@ -783,6 +783,68 @@ function Elements.Keybind(section, cfg)
 	hoverRow(section, row)
 
 	return finish(section, cfg, object, row, title, detail)
+end
+
+function Elements.Paragraph(section, cfg)
+	cfg = type(cfg) == "string" and { Title = "Info", Content = cfg } or cfg or {}
+	section.counter = section.counter + 1
+
+	local row = create("Frame", {
+		Name = "Paragraph",
+		LayoutOrder = section.counter,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.cardSecondary,
+		BorderSizePixel = 0,
+	}, section.Body)
+	Util.corner(row, 10)
+	Util.stroke(row, C.borderSubtle or C.border, 1)
+	Util.padding(row, 11, 14, 11, 14)
+	Util.list(row, 4)
+
+	local title = label({
+		Name = "Title",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = cfg.Title or "",
+		TextSize = 13,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.text,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Visible = cfg.Title ~= nil and cfg.Title ~= "",
+	}, row)
+
+	local body = label({
+		Name = "Content",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = cfg.Content or "",
+		TextSize = 12,
+		Font = Enum.Font.Gotham,
+		TextColor3 = C.secondary,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	}, row)
+
+	local object = { Instance = row, Type = "Paragraph" }
+	function object:SetTitle(text)
+		title.Text = tostring(text or "")
+		title.Visible = title.Text ~= ""
+	end
+	function object:SetContent(text)
+		body.Text = tostring(text or "")
+	end
+	function object:SetVisible(visible)
+		row.Visible = visible
+	end
+	function object:Destroy()
+		row:Destroy()
+	end
+	section.maid:Give(row)
+	return object
 end
 
 return Elements
