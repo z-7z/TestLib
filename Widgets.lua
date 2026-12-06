@@ -3676,6 +3676,7 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				end
 
 				local function trigger()
+					Util.playSound(it.Toggleable and (state.active and "toggleOff" or "toggleOn") or "click")
 					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
 					Util.ripple(tile, fg, 0.86, 0.36)
 					if it.Toggleable then

@@ -1,5 +1,11 @@
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local okSoundService, SoundService = pcall(function()
+	return game:GetService("SoundService")
+end)
+if not okSoundService then
+	SoundService = nil
+end
 
 local Theme = require(script.Parent.Theme)
 
@@ -708,5 +714,222 @@ function Util.shimmer(parent, maid, color, peakTrans, interval)
 	task.delay(1.0, tickShimmer)
 	return overlay
 end
+
+-- ============================================================================
+-- Subtle UI Sound Engine (Modern public SFX + guaranteed local client fallback)
+-- ============================================================================
+local SOUND_PRESETS = {
+	Modern = {
+		click = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.14, fbPitch = 1.65 },
+		hover = { id = "rbxassetid://10066931761", vol = 0.12, pitch = 1.16, fb = "rbxasset://sounds/switch.wav", fbVol = 0.04, fbPitch = 2.15, throttle = 0.065, skipTouch = true },
+		toggleOn = { id = "rbxassetid://6895079853", vol = 0.38, pitch = 1.28, fb = "rbxasset://sounds/switch.wav", fbVol = 0.16, fbPitch = 1.88 },
+		toggleOff = { id = "rbxassetid://6895079853", vol = 0.30, pitch = 0.84, fb = "rbxasset://sounds/switch.wav", fbVol = 0.13, fbPitch = 1.24 },
+		tab = { id = "rbxassetid://10066936758", vol = 0.24, pitch = 1.05, fb = "rbxasset://sounds/switch.wav", fbVol = 0.11, fbPitch = 1.48 },
+		slider = { id = "rbxassetid://6895079853", vol = 0.15, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.06, fbPitch = 1.6, throttle = 0.055 },
+		dropdown = { id = "rbxassetid://6895079853", vol = 0.26, pitch = 1.12, fb = "rbxasset://sounds/switch.wav", fbVol = 0.11, fbPitch = 1.56 },
+		open = { id = "rbxassetid://9125397583", vol = 0.22, pitch = 1.08, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.11, fbPitch = 1.32 },
+		close = { id = "rbxassetid://9125397583", vol = 0.18, pitch = 0.86, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.09, fbPitch = 0.96 },
+		notify = { id = "rbxassetid://10066936758", vol = 0.28, pitch = 1.02, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.11, fbPitch = 1.36 },
+		success = { id = "rbxassetid://10066936758", vol = 0.30, pitch = 1.26, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.12, fbPitch = 1.58 },
+		warning = { id = "rbxassetid://10066936758", vol = 0.28, pitch = 0.88, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.11, fbPitch = 1.05 },
+		error = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 0.64, fb = "rbxasset://sounds/button.wav", fbVol = 0.12, fbPitch = 0.72 },
+	},
+	Soft = {
+		click = { id = "rbxassetid://10066931761", vol = 0.22, pitch = 1.05, fb = "rbxasset://sounds/switch.wav", fbVol = 0.08, fbPitch = 1.85 },
+		hover = { id = "rbxassetid://10066931761", vol = 0.07, pitch = 1.32, fb = "rbxasset://sounds/switch.wav", fbVol = 0.025, fbPitch = 2.35, throttle = 0.08, skipTouch = true },
+		toggleOn = { id = "rbxassetid://10066931761", vol = 0.24, pitch = 1.30, fb = "rbxasset://sounds/switch.wav", fbVol = 0.09, fbPitch = 2.0 },
+		toggleOff = { id = "rbxassetid://10066931761", vol = 0.18, pitch = 0.88, fb = "rbxasset://sounds/switch.wav", fbVol = 0.07, fbPitch = 1.35 },
+		tab = { id = "rbxassetid://10066931761", vol = 0.16, pitch = 1.15, fb = "rbxasset://sounds/switch.wav", fbVol = 0.06, fbPitch = 1.7 },
+		slider = { id = "rbxassetid://10066931761", vol = 0.10, pitch = 1.12, fb = "rbxasset://sounds/switch.wav", fbVol = 0.035, fbPitch = 1.9, throttle = 0.065 },
+		dropdown = { id = "rbxassetid://10066931761", vol = 0.18, pitch = 1.18, fb = "rbxasset://sounds/switch.wav", fbVol = 0.07, fbPitch = 1.75 },
+		open = { id = "rbxassetid://10066936758", vol = 0.14, pitch = 1.12, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.06, fbPitch = 1.45 },
+		close = { id = "rbxassetid://10066936758", vol = 0.11, pitch = 0.90, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.05, fbPitch = 1.05 },
+		notify = { id = "rbxassetid://10066936758", vol = 0.18, pitch = 1.08, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.06, fbPitch = 1.45 },
+		success = { id = "rbxassetid://10066936758", vol = 0.20, pitch = 1.32, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.07, fbPitch = 1.65 },
+		warning = { id = "rbxassetid://10066936758", vol = 0.18, pitch = 0.92, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.06, fbPitch = 1.12 },
+		error = { id = "rbxassetid://10066931761", vol = 0.22, pitch = 0.68, fb = "rbxasset://sounds/button.wav", fbVol = 0.07, fbPitch = 0.8 },
+	},
+	Classic = {
+		click = { id = "rbxasset://sounds/switch.wav", vol = 0.22, pitch = 1.55 },
+		hover = { id = "rbxasset://sounds/switch.wav", vol = 0.07, pitch = 2.15, throttle = 0.07, skipTouch = true },
+		toggleOn = { id = "rbxasset://sounds/switch.wav", vol = 0.25, pitch = 1.85 },
+		toggleOff = { id = "rbxasset://sounds/switch.wav", vol = 0.20, pitch = 1.22 },
+		tab = { id = "rbxasset://sounds/switch.wav", vol = 0.16, pitch = 1.42 },
+		slider = { id = "rbxasset://sounds/switch.wav", vol = 0.10, pitch = 1.55, throttle = 0.06 },
+		dropdown = { id = "rbxasset://sounds/switch.wav", vol = 0.18, pitch = 1.50 },
+		open = { id = "rbxasset://sounds/snap.mp3", vol = 0.18, pitch = 1.28 },
+		close = { id = "rbxasset://sounds/snap.mp3", vol = 0.14, pitch = 0.94 },
+		notify = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.16, pitch = 1.34 },
+		success = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.18, pitch = 1.58 },
+		warning = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.16, pitch = 1.04 },
+		error = { id = "rbxasset://sounds/button.wav", vol = 0.18, pitch = 0.72 },
+	},
+}
+
+local Sound = {
+	Enabled = true,
+	Volume = 0.65,
+	Preset = "Modern",
+	Overrides = {},
+	Presets = { "Modern", "Soft", "Classic" },
+}
+local soundFolder = nil
+local lastPlayedAt = {}
+local failedIds = {}
+
+local function normalizeSoundId(val)
+	if type(val) == "number" then
+		return "rbxassetid://" .. tostring(val)
+	elseif type(val) == "string" then
+		if string.match(val, "^%d+$") then
+			return "rbxassetid://" .. val
+		end
+		return val
+	end
+	return nil
+end
+
+local function getSoundFolder()
+	if soundFolder and soundFolder.Parent then
+		return soundFolder
+	end
+	if not SoundService then
+		return nil
+	end
+	local ok, folder = pcall(function()
+		local existing = SoundService:FindFirstChild("LunorUISounds")
+		if existing then
+			return existing
+		end
+		local f = Instance.new("Folder")
+		f.Name = "LunorUISounds"
+		f.Parent = SoundService
+		return f
+	end)
+	if ok then
+		soundFolder = folder
+		return folder
+	end
+	return nil
+end
+
+function Sound.setEnabled(enabled)
+	Sound.Enabled = enabled == true
+end
+
+function Sound.setVolume(vol)
+	Sound.Volume = math.clamp(tonumber(vol) or 0.65, 0, 1)
+end
+
+function Sound.setPreset(name)
+	if SOUND_PRESETS[name] then
+		Sound.Preset = name
+	end
+end
+
+function Sound.setOverrides(map)
+	if type(map) ~= "table" then
+		return
+	end
+	for k, v in map do
+		if type(v) == "table" then
+			local id = normalizeSoundId(v.id or v.SoundId or v[1])
+			if id then
+				Sound.Overrides[k] = {
+					id = id,
+					vol = v.vol or v.volume or v.Volume or 0.3,
+					pitch = v.pitch or v.PlaybackSpeed or 1.0,
+					throttle = v.throttle,
+					skipTouch = v.skipTouch,
+				}
+			end
+		elseif v == false then
+			Sound.Overrides[k] = false
+		else
+			local id = normalizeSoundId(v)
+			if id then
+				Sound.Overrides[k] = { id = id, vol = 0.32, pitch = 1.0 }
+			end
+		end
+	end
+end
+
+function Sound.play(name, pitchScale)
+	if not Sound.Enabled or Sound.Volume <= 0.001 then
+		return
+	end
+	local ov = Sound.Overrides[name]
+	if ov == false then
+		return
+	end
+	local pack = SOUND_PRESETS[Sound.Preset] or SOUND_PRESETS.Modern
+	local spec = ov or pack[name] or pack.click
+	if not spec then
+		return
+	end
+	if spec.skipTouch and Util.TouchOnly then
+		return
+	end
+	local now = os.clock and os.clock() or 0
+	if spec.throttle and lastPlayedAt[name] and (now - lastPlayedAt[name]) < spec.throttle then
+		return
+	end
+	lastPlayedAt[name] = now
+
+	local folder = getSoundFolder()
+	if not folder then
+		return
+	end
+
+	local useFallback = spec.fb ~= nil and failedIds[spec.id] == true
+	local sid = useFallback and spec.fb or spec.id
+	local vol = (useFallback and (spec.fbVol or spec.vol) or (spec.vol or 0.3)) * Sound.Volume
+	local pitch = (useFallback and (spec.fbPitch or spec.pitch) or (spec.pitch or 1.0)) * (pitchScale or 1.0)
+
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.Name = "SFX_" .. tostring(name)
+		s.SoundId = sid
+		s.Volume = math.clamp(vol, 0, 1.5)
+		s.PlaybackSpeed = math.clamp(pitch, 0.25, 3.0)
+		s.PlayOnRemove = false
+		s.Parent = folder
+
+		local cleaned = false
+		local function cleanup()
+			if cleaned then
+				return
+			end
+			cleaned = true
+			if s.Parent then
+				s:Destroy()
+			end
+		end
+
+		if s.Ended then
+			s.Ended:Once(cleanup)
+		end
+
+		s:Play()
+
+		-- If a remote rbxassetid fails to stream in restricted networks, remember & switch to built-in client sound
+		if not useFallback and spec.fb and string.sub(sid, 1, 13) == "rbxassetid://" then
+			task.delay(0.45, function()
+				if not cleaned and s.Parent and not s.IsLoaded and s.TimeLength == 0 then
+					failedIds[sid] = true
+					s.SoundId = spec.fb
+					s.Volume = math.clamp((spec.fbVol or 0.12) * Sound.Volume, 0, 1.5)
+					s.PlaybackSpeed = math.clamp((spec.fbPitch or 1.4) * (pitchScale or 1.0), 0.25, 3.0)
+					s:Play()
+				end
+			end)
+		end
+
+		task.delay(2.5, cleanup)
+	end)
+end
+
+Util.Sound = Sound
+Util.playSound = Sound.play
 
 return Util

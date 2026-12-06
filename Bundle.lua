@@ -21,13 +21,13 @@
 
 	Topological module order:
 		1. Theme (Theme.lua) [sha256:357540d016ce] — deps: none
-		2. Util (Util.lua) [sha256:022ab0042c3a] — deps: Theme
-		3. Icons (Icons.lua) [sha256:a085f8aa8219] — deps: Util
-		4. TabsBar (TabsBar.lua) [sha256:a76743154450] — deps: Theme, Util, Icons
-		5. Elements (Elements.lua) [sha256:45bc3577c4a0] — deps: Util, Theme, Icons
+		2. Util (Util.lua) [sha256:e4951bfcbc62] — deps: Theme
+		3. Icons (Icons.lua) [sha256:8ccc51329c0e] — deps: Util
+		4. TabsBar (TabsBar.lua) [sha256:e9ee1b9c4e46] — deps: Theme, Util, Icons
+		5. Elements (Elements.lua) [sha256:8d5c96913d1e] — deps: Util, Theme, Icons
 		6. Charts (Charts.lua) [sha256:a7d4148eff68] — deps: Theme, Util
-		7. Widgets (Widgets.lua) [sha256:bc6f0d4c6884] — deps: Theme, Util, Icons, Charts
-		8. Library (Library.lua) [sha256:7dcffa057bb1] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
+		7. Widgets (Widgets.lua) [sha256:4e81b75cb36d] — deps: Theme, Util, Icons, Charts
+		8. Library (Library.lua) [sha256:cd95c6420bae] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
 ]]
 
 local __nativeRequire = require
@@ -291,6 +291,12 @@ end)
 __register("Library.Util", function(script, require)
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local okSoundService, SoundService = pcall(function()
+	return game:GetService("SoundService")
+end)
+if not okSoundService then
+	SoundService = nil
+end
 
 local Theme = require(script.Parent.Theme)
 
@@ -1000,6 +1006,223 @@ function Util.shimmer(parent, maid, color, peakTrans, interval)
 	return overlay
 end
 
+-- ============================================================================
+-- Subtle UI Sound Engine (Modern public SFX + guaranteed local client fallback)
+-- ============================================================================
+local SOUND_PRESETS = {
+	Modern = {
+		click = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.14, fbPitch = 1.65 },
+		hover = { id = "rbxassetid://10066931761", vol = 0.12, pitch = 1.16, fb = "rbxasset://sounds/switch.wav", fbVol = 0.04, fbPitch = 2.15, throttle = 0.065, skipTouch = true },
+		toggleOn = { id = "rbxassetid://6895079853", vol = 0.38, pitch = 1.28, fb = "rbxasset://sounds/switch.wav", fbVol = 0.16, fbPitch = 1.88 },
+		toggleOff = { id = "rbxassetid://6895079853", vol = 0.30, pitch = 0.84, fb = "rbxasset://sounds/switch.wav", fbVol = 0.13, fbPitch = 1.24 },
+		tab = { id = "rbxassetid://10066936758", vol = 0.24, pitch = 1.05, fb = "rbxasset://sounds/switch.wav", fbVol = 0.11, fbPitch = 1.48 },
+		slider = { id = "rbxassetid://6895079853", vol = 0.15, pitch = 1.0, fb = "rbxasset://sounds/switch.wav", fbVol = 0.06, fbPitch = 1.6, throttle = 0.055 },
+		dropdown = { id = "rbxassetid://6895079853", vol = 0.26, pitch = 1.12, fb = "rbxasset://sounds/switch.wav", fbVol = 0.11, fbPitch = 1.56 },
+		open = { id = "rbxassetid://9125397583", vol = 0.22, pitch = 1.08, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.11, fbPitch = 1.32 },
+		close = { id = "rbxassetid://9125397583", vol = 0.18, pitch = 0.86, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.09, fbPitch = 0.96 },
+		notify = { id = "rbxassetid://10066936758", vol = 0.28, pitch = 1.02, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.11, fbPitch = 1.36 },
+		success = { id = "rbxassetid://10066936758", vol = 0.30, pitch = 1.26, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.12, fbPitch = 1.58 },
+		warning = { id = "rbxassetid://10066936758", vol = 0.28, pitch = 0.88, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.11, fbPitch = 1.05 },
+		error = { id = "rbxassetid://6895079853", vol = 0.34, pitch = 0.64, fb = "rbxasset://sounds/button.wav", fbVol = 0.12, fbPitch = 0.72 },
+	},
+	Soft = {
+		click = { id = "rbxassetid://10066931761", vol = 0.22, pitch = 1.05, fb = "rbxasset://sounds/switch.wav", fbVol = 0.08, fbPitch = 1.85 },
+		hover = { id = "rbxassetid://10066931761", vol = 0.07, pitch = 1.32, fb = "rbxasset://sounds/switch.wav", fbVol = 0.025, fbPitch = 2.35, throttle = 0.08, skipTouch = true },
+		toggleOn = { id = "rbxassetid://10066931761", vol = 0.24, pitch = 1.30, fb = "rbxasset://sounds/switch.wav", fbVol = 0.09, fbPitch = 2.0 },
+		toggleOff = { id = "rbxassetid://10066931761", vol = 0.18, pitch = 0.88, fb = "rbxasset://sounds/switch.wav", fbVol = 0.07, fbPitch = 1.35 },
+		tab = { id = "rbxassetid://10066931761", vol = 0.16, pitch = 1.15, fb = "rbxasset://sounds/switch.wav", fbVol = 0.06, fbPitch = 1.7 },
+		slider = { id = "rbxassetid://10066931761", vol = 0.10, pitch = 1.12, fb = "rbxasset://sounds/switch.wav", fbVol = 0.035, fbPitch = 1.9, throttle = 0.065 },
+		dropdown = { id = "rbxassetid://10066931761", vol = 0.18, pitch = 1.18, fb = "rbxasset://sounds/switch.wav", fbVol = 0.07, fbPitch = 1.75 },
+		open = { id = "rbxassetid://10066936758", vol = 0.14, pitch = 1.12, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.06, fbPitch = 1.45 },
+		close = { id = "rbxassetid://10066936758", vol = 0.11, pitch = 0.90, fb = "rbxasset://sounds/snap.mp3", fbVol = 0.05, fbPitch = 1.05 },
+		notify = { id = "rbxassetid://10066936758", vol = 0.18, pitch = 1.08, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.06, fbPitch = 1.45 },
+		success = { id = "rbxassetid://10066936758", vol = 0.20, pitch = 1.32, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.07, fbPitch = 1.65 },
+		warning = { id = "rbxassetid://10066936758", vol = 0.18, pitch = 0.92, fb = "rbxasset://sounds/electronicpingshort.wav", fbVol = 0.06, fbPitch = 1.12 },
+		error = { id = "rbxassetid://10066931761", vol = 0.22, pitch = 0.68, fb = "rbxasset://sounds/button.wav", fbVol = 0.07, fbPitch = 0.8 },
+	},
+	Classic = {
+		click = { id = "rbxasset://sounds/switch.wav", vol = 0.22, pitch = 1.55 },
+		hover = { id = "rbxasset://sounds/switch.wav", vol = 0.07, pitch = 2.15, throttle = 0.07, skipTouch = true },
+		toggleOn = { id = "rbxasset://sounds/switch.wav", vol = 0.25, pitch = 1.85 },
+		toggleOff = { id = "rbxasset://sounds/switch.wav", vol = 0.20, pitch = 1.22 },
+		tab = { id = "rbxasset://sounds/switch.wav", vol = 0.16, pitch = 1.42 },
+		slider = { id = "rbxasset://sounds/switch.wav", vol = 0.10, pitch = 1.55, throttle = 0.06 },
+		dropdown = { id = "rbxasset://sounds/switch.wav", vol = 0.18, pitch = 1.50 },
+		open = { id = "rbxasset://sounds/snap.mp3", vol = 0.18, pitch = 1.28 },
+		close = { id = "rbxasset://sounds/snap.mp3", vol = 0.14, pitch = 0.94 },
+		notify = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.16, pitch = 1.34 },
+		success = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.18, pitch = 1.58 },
+		warning = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.16, pitch = 1.04 },
+		error = { id = "rbxasset://sounds/button.wav", vol = 0.18, pitch = 0.72 },
+	},
+}
+
+local Sound = {
+	Enabled = true,
+	Volume = 0.65,
+	Preset = "Modern",
+	Overrides = {},
+	Presets = { "Modern", "Soft", "Classic" },
+}
+local soundFolder = nil
+local lastPlayedAt = {}
+local failedIds = {}
+
+local function normalizeSoundId(val)
+	if type(val) == "number" then
+		return "rbxassetid://" .. tostring(val)
+	elseif type(val) == "string" then
+		if string.match(val, "^%d+$") then
+			return "rbxassetid://" .. val
+		end
+		return val
+	end
+	return nil
+end
+
+local function getSoundFolder()
+	if soundFolder and soundFolder.Parent then
+		return soundFolder
+	end
+	if not SoundService then
+		return nil
+	end
+	local ok, folder = pcall(function()
+		local existing = SoundService:FindFirstChild("LunorUISounds")
+		if existing then
+			return existing
+		end
+		local f = Instance.new("Folder")
+		f.Name = "LunorUISounds"
+		f.Parent = SoundService
+		return f
+	end)
+	if ok then
+		soundFolder = folder
+		return folder
+	end
+	return nil
+end
+
+function Sound.setEnabled(enabled)
+	Sound.Enabled = enabled == true
+end
+
+function Sound.setVolume(vol)
+	Sound.Volume = math.clamp(tonumber(vol) or 0.65, 0, 1)
+end
+
+function Sound.setPreset(name)
+	if SOUND_PRESETS[name] then
+		Sound.Preset = name
+	end
+end
+
+function Sound.setOverrides(map)
+	if type(map) ~= "table" then
+		return
+	end
+	for k, v in map do
+		if type(v) == "table" then
+			local id = normalizeSoundId(v.id or v.SoundId or v[1])
+			if id then
+				Sound.Overrides[k] = {
+					id = id,
+					vol = v.vol or v.volume or v.Volume or 0.3,
+					pitch = v.pitch or v.PlaybackSpeed or 1.0,
+					throttle = v.throttle,
+					skipTouch = v.skipTouch,
+				}
+			end
+		elseif v == false then
+			Sound.Overrides[k] = false
+		else
+			local id = normalizeSoundId(v)
+			if id then
+				Sound.Overrides[k] = { id = id, vol = 0.32, pitch = 1.0 }
+			end
+		end
+	end
+end
+
+function Sound.play(name, pitchScale)
+	if not Sound.Enabled or Sound.Volume <= 0.001 then
+		return
+	end
+	local ov = Sound.Overrides[name]
+	if ov == false then
+		return
+	end
+	local pack = SOUND_PRESETS[Sound.Preset] or SOUND_PRESETS.Modern
+	local spec = ov or pack[name] or pack.click
+	if not spec then
+		return
+	end
+	if spec.skipTouch and Util.TouchOnly then
+		return
+	end
+	local now = os.clock and os.clock() or 0
+	if spec.throttle and lastPlayedAt[name] and (now - lastPlayedAt[name]) < spec.throttle then
+		return
+	end
+	lastPlayedAt[name] = now
+
+	local folder = getSoundFolder()
+	if not folder then
+		return
+	end
+
+	local useFallback = spec.fb ~= nil and failedIds[spec.id] == true
+	local sid = useFallback and spec.fb or spec.id
+	local vol = (useFallback and (spec.fbVol or spec.vol) or (spec.vol or 0.3)) * Sound.Volume
+	local pitch = (useFallback and (spec.fbPitch or spec.pitch) or (spec.pitch or 1.0)) * (pitchScale or 1.0)
+
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.Name = "SFX_" .. tostring(name)
+		s.SoundId = sid
+		s.Volume = math.clamp(vol, 0, 1.5)
+		s.PlaybackSpeed = math.clamp(pitch, 0.25, 3.0)
+		s.PlayOnRemove = false
+		s.Parent = folder
+
+		local cleaned = false
+		local function cleanup()
+			if cleaned then
+				return
+			end
+			cleaned = true
+			if s.Parent then
+				s:Destroy()
+			end
+		end
+
+		if s.Ended then
+			s.Ended:Once(cleanup)
+		end
+
+		s:Play()
+
+		-- If a remote rbxassetid fails to stream in restricted networks, remember & switch to built-in client sound
+		if not useFallback and spec.fb and string.sub(sid, 1, 13) == "rbxassetid://" then
+			task.delay(0.45, function()
+				if not cleaned and s.Parent and not s.IsLoaded and s.TimeLength == 0 then
+					failedIds[sid] = true
+					s.SoundId = spec.fb
+					s.Volume = math.clamp((spec.fbVol or 0.12) * Sound.Volume, 0, 1.5)
+					s.PlaybackSpeed = math.clamp((spec.fbPitch or 1.4) * (pitchScale or 1.0), 0.25, 3.0)
+					s:Play()
+				end
+			end)
+		end
+
+		task.delay(2.5, cleanup)
+	end)
+end
+
+Util.Sound = Sound
+Util.playSound = Sound.play
+
 return Util
 end)
 
@@ -1331,6 +1554,25 @@ Icons.Shapes = {
 		{ 9.2, 7.8, 5.2, 1.8, "f", 0.6, -55 },
 		{ 10.0, 10.0, 6.2, 1.8, "f", 0.6, 0 },
 		{ 10.8, 12.2, 5.2, 1.8, "f", 0.6, -55 },
+	},
+	send = {
+		{ 9.8, 7.6, 11.4, 1.8, "f", 0.7, -24 },
+		{ 12.6, 10.4, 11.2, 1.8, "f", 0.7, -66 },
+		{ 8.0, 10.4, 5.4, 1.6, "f", 0.6, 18 },
+		{ 9.8, 12.2, 5.4, 1.6, "f", 0.6, 72 },
+		{ 11.6, 8.6, 6.0, 1.6, "f", 0.6, -45 },
+	},
+	volume = {
+		{ 5.6, 10.0, 3.4, 5.2, "f", 0.9 },
+		{ 8.4, 10.0, 4.2, 8.6, "f", 1.2 },
+		{ 13.0, 10.0, 1.6, 5.6, "f", 0.8 },
+		{ 15.8, 10.0, 1.6, 10.0, "f", 0.8 },
+	},
+	mute = {
+		{ 5.6, 10.0, 3.4, 5.2, "f", 0.9 },
+		{ 8.4, 10.0, 4.2, 8.6, "f", 1.2 },
+		{ 14.4, 10.0, 5.6, 1.6, "f", 0.8, 45 },
+		{ 14.4, 10.0, 5.6, 1.6, "f", 0.8, -45 },
 	},
 }
 
@@ -1743,6 +1985,7 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	end))
 
 	button.MouseButton1Click:Connect(function()
+		Util.playSound("tab")
 		Util.pop(icon.holder, 1.18)
 		if onClick then
 			onClick()
@@ -1934,6 +2177,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		end))
 
 		hit.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			collapsed = not collapsed
 			items.Visible = not collapsed
 			tween(arrow.holder, T.Spring or T.Slow, { Rotation = collapsed and -90 or 0 })
@@ -2010,6 +2254,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			tween(addScale, T.Fast, { Scale = 1 })
 		end)
 		hit.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			tween(addScale, T.Spring or T.Fast, { Scale = 1 })
 			Util.ripple(addFrame, C.pureWhite, 0.88, 0.32)
 			if onAdd then
@@ -2233,6 +2478,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		tween(rowScale, T.Fast, { Scale = 1 })
 	end)
 	hit.MouseButton1Click:Connect(function()
+		Util.playSound("tab")
 		tween(rowScale, T.Spring or T.Fast, { Scale = 1 })
 		Util.ripple(row, C.pureWhite, 0.90, 0.32)
 		if callbacks.onSelect then
@@ -2770,98 +3016,374 @@ local function normalize(cfg, key)
 	return cfg or {}
 end
 
+-- Aurora mesh & iridescent-outline pill button styles (inspired by soft glass capsule buttons)
+local BUTTON_STYLES = {
+	-- Dark obsidian capsule with iridescent lavender-to-azure hairline stroke
+	default = {
+		baseBg = Color3.fromHex("#0B0B10"),
+		hoverBg = Color3.fromHex("#13131C"),
+		strokeGrad = {
+			{ 0, Color3.fromHex("#D7B6FF") },
+			{ 0.45, Color3.fromHex("#5A6074") },
+			{ 1, Color3.fromHex("#46A0FF") },
+		},
+		strokeRot = 12,
+		strokeTrans = 0.08,
+		hoverGlow = Color3.fromHex("#7FA8FF"),
+		text = Color3.fromHex("#F2F3F7"),
+		hoverText = C.pureWhite,
+		ripple = Color3.fromHex("#9AB8FF"),
+		wash = {
+			colors = { Color3.fromHex("#7D5CFF"), Color3.fromHex("#0B0B10"), Color3.fromHex("#2589FF") },
+			trans = { 0.86, 0.98, 0.85 },
+			rot = 18,
+		},
+	},
+	-- Dark obsidian capsule with pastel mint-butter-rose gradient border
+	rose_prism = {
+		baseBg = Color3.fromHex("#0C0B0F"),
+		hoverBg = Color3.fromHex("#151218"),
+		strokeGrad = {
+			{ 0, Color3.fromHex("#80FFE4") },
+			{ 0.36, Color3.fromHex("#E6F29E") },
+			{ 0.72, Color3.fromHex("#F5A6B8") },
+			{ 1, Color3.fromHex("#F06B98") },
+		},
+		strokeRot = 8,
+		strokeTrans = 0.05,
+		hoverGlow = Color3.fromHex("#F59BB8"),
+		text = Color3.fromHex("#F5F5F7"),
+		hoverText = C.pureWhite,
+		ripple = Color3.fromHex("#F5A6C8"),
+		wash = {
+			colors = { Color3.fromHex("#2B4F46"), Color3.fromHex("#4F2C24"), Color3.fromHex("#2C1A28") },
+			trans = { 0.84, 0.78, 0.88 },
+			rot = -12,
+		},
+	},
+	-- Smoky frosted glass capsule with subtle sage, copper & plum bloom
+	smoky = {
+		baseBg = Color3.fromHex("#14151A"),
+		hoverBg = Color3.fromHex("#1C1D24"),
+		strokeGrad = {
+			{ 0, Color3.fromHex("#5A6660") },
+			{ 0.5, Color3.fromHex("#9A7460") },
+			{ 1, Color3.fromHex("#665B78") },
+		},
+		strokeRot = 0,
+		strokeTrans = 0.25,
+		hoverGlow = Color3.fromHex("#C89068"),
+		text = C.pureWhite,
+		hoverText = C.pureWhite,
+		ripple = Color3.fromHex("#E5A87E"),
+		mesh = {
+			{ 0, Color3.fromHex("#273B2E") },
+			{ 0.42, Color3.fromHex("#5C3732") },
+			{ 0.68, Color3.fromHex("#8F5538") },
+			{ 1, Color3.fromHex("#3B334D") },
+		},
+		meshRot = 14,
+		bloom = Color3.fromHex("#E09458"),
+		bloomTrans = 0.62,
+	},
+	-- Luminous pearlescent pastel aurora mesh capsule (dark crisp text)
+	primary = {
+		baseBg = C.pureWhite,
+		hoverBg = C.pureWhite,
+		strokeGrad = {
+			{ 0, Color3.fromHex("#B4F8FF") },
+			{ 0.5, Color3.fromHex("#FFFFFF") },
+			{ 1, Color3.fromHex("#F6C0FF") },
+		},
+		strokeRot = 15,
+		strokeTrans = 0.1,
+		hoverGlow = Color3.fromHex("#E6B8FF"),
+		text = Color3.fromHex("#090A0F"),
+		hoverText = Color3.fromHex("#050508"),
+		ripple = C.pureWhite,
+		mesh = {
+			{ 0, Color3.fromHex("#A8F7FF") },
+			{ 0.36, Color3.fromHex("#E8FBFF") },
+			{ 0.68, Color3.fromHex("#F6EEFA") },
+			{ 1, Color3.fromHex("#F0AEFF") },
+		},
+		meshRot = 12,
+		bloom = C.pureWhite,
+		bloomTrans = 0.22,
+		bold = true,
+	},
+	-- Vivid electric sky-blue to icy white & warm champagne cream mesh capsule
+	ice = {
+		baseBg = C.pureWhite,
+		hoverBg = C.pureWhite,
+		strokeGrad = {
+			{ 0, Color3.fromHex("#7EC2FF") },
+			{ 0.55, Color3.fromHex("#F4FBFF") },
+			{ 1, Color3.fromHex("#F2E4D4") },
+		},
+		strokeRot = 0,
+		strokeTrans = 0.1,
+		hoverGlow = Color3.fromHex("#5EB3FF"),
+		text = Color3.fromHex("#080B12"),
+		hoverText = Color3.fromHex("#04060A"),
+		ripple = Color3.fromHex("#7EC2FF"),
+		mesh = {
+			{ 0, Color3.fromHex("#1982FF") },
+			{ 0.34, Color3.fromHex("#5AB3FF") },
+			{ 0.68, Color3.fromHex("#DCF2FF") },
+			{ 1, Color3.fromHex("#EFE3D5") },
+		},
+		meshRot = -10,
+		bloom = Color3.fromHex("#DFFAFF"),
+		bloomTrans = 0.28,
+		bold = true,
+	},
+	-- Electric aqua-mint to pastel orchid-pink luminous capsule
+	mint = {
+		baseBg = C.pureWhite,
+		hoverBg = C.pureWhite,
+		strokeGrad = {
+			{ 0, Color3.fromHex("#9EFFF9") },
+			{ 0.5, Color3.fromHex("#D6FFE8") },
+			{ 1, Color3.fromHex("#F7B8FF") },
+		},
+		strokeRot = 6,
+		strokeTrans = 0.08,
+		hoverGlow = Color3.fromHex("#78F7E8"),
+		text = Color3.fromHex("#080B10"),
+		hoverText = Color3.fromHex("#040508"),
+		ripple = Color3.fromHex("#80FFEE"),
+		mesh = {
+			{ 0, Color3.fromHex("#69F5F2") },
+			{ 0.42, Color3.fromHex("#9DFFDA") },
+			{ 0.74, Color3.fromHex("#DDF7F6") },
+			{ 1, Color3.fromHex("#EE96FF") },
+		},
+		meshRot = 8,
+		bloom = C.pureWhite,
+		bloomTrans = 0.20,
+		bold = true,
+	},
+	-- Aurora teal + electric violet + deep obsidian cyber mesh capsule
+	accent = {
+		baseBg = C.pureWhite,
+		hoverBg = C.pureWhite,
+		strokeGrad = {
+			{ 0, Color3.fromHex("#64F0DC") },
+			{ 0.48, Color3.fromHex("#A98AFF") },
+			{ 1, Color3.fromHex("#56708A") },
+		},
+		strokeRot = 10,
+		strokeTrans = 0.14,
+		hoverGlow = Color3.fromHex("#9E7BFF"),
+		text = C.pureWhite,
+		hoverText = C.pureWhite,
+		ripple = C.accentLight,
+		mesh = {
+			{ 0, Color3.fromHex("#2BC9B6") },
+			{ 0.34, Color3.fromHex("#4659D6") },
+			{ 0.62, Color3.fromHex("#8648FF") },
+			{ 0.86, Color3.fromHex("#192638") },
+			{ 1, Color3.fromHex("#1F474C") },
+		},
+		meshRot = 16,
+		bloom = Color3.fromHex("#965EFF"),
+		bloomTrans = 0.42,
+		bold = true,
+	},
+	-- Deep obsidian emerald capsule with glowing mint-emerald border & wash
+	green = {
+		baseBg = Color3.fromHex("#08140F"),
+		hoverBg = Color3.fromHex("#0D2118"),
+		strokeGrad = {
+			{ 0, Color3.fromHex("#5CF2A9") },
+			{ 0.5, Color3.fromHex("#1CB86E") },
+			{ 1, Color3.fromHex("#7EF7E2") },
+		},
+		strokeRot = 10,
+		strokeTrans = 0.14,
+		hoverGlow = C.green,
+		text = Color3.fromHex("#62F5AC"),
+		hoverText = Color3.fromHex("#A2FFD0"),
+		ripple = C.green,
+		wash = {
+			colors = { Color3.fromHex("#19B86B"), Color3.fromHex("#08140F"), Color3.fromHex("#2CE0C8") },
+			trans = { 0.80, 0.96, 0.82 },
+			rot = -14,
+		},
+		bold = true,
+	},
+}
+BUTTON_STYLES.prism = BUTTON_STYLES.default
+BUTTON_STYLES.outline = BUTTON_STYLES.rose_prism
+BUTTON_STYLES.aurora = BUTTON_STYLES.primary
+BUTTON_STYLES.sky = BUTTON_STYLES.ice
+BUTTON_STYLES.violet = BUTTON_STYLES.accent
+BUTTON_STYLES.cyber = BUTTON_STYLES.accent
+BUTTON_STYLES.success = BUTTON_STYLES.green
+
+local function makeColorSeq(stops)
+	local kps = {}
+	for i, s in ipairs(stops) do
+		kps[i] = ColorSequenceKeypoint.new(s[1], s[2])
+	end
+	return ColorSequence.new(kps)
+end
+
 function Elements.Button(section, cfg)
 	cfg = normalize(cfg, "Name")
 	local actionText = cfg.ActionText
-	local tone = cfg.ActionTone
-	local chipW = actionText and math.clamp(#tostring(actionText) * 7.5 + 40, 72, 140) or 34
-	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Button", cfg.Description, chipW + 28, cfg)
-
-	local baseBg = Color3.fromHex("#222222")
-	local hoverBg = Color3.fromHex("#2D2D2D")
-	local baseStroke = Color3.fromHex("#383838")
-	local hoverStroke = Color3.fromHex("#525252")
-	local baseText = Color3.fromHex("#E6E6E6")
-	local hoverText = C.pureWhite
-	local rippleColor = C.pureWhite
-	local baseStrokeTrans = 0
-
-	if tone == "primary" then
-		baseBg, hoverBg = C.pureWhite, Color3.fromHex("#E8E8E8")
-		baseStroke, hoverStroke = C.pureWhite, C.pureWhite
-		baseText, hoverText = Color3.fromHex("#090909"), Color3.fromHex("#090909")
-		rippleColor = C.pureWhite
-	elseif tone == "accent" or tone == "violet" then
-		baseBg, hoverBg = C.accent, C.accentLight
-		baseStroke, hoverStroke = C.accentLight, C.accentLight
-		baseText, hoverText = C.pureWhite, C.pureWhite
-		rippleColor = C.accentLight
-		baseStrokeTrans = 0.45
-	elseif tone == "green" or tone == "success" then
-		baseBg, hoverBg = C.greenPillBg, Color3.fromHex("#123624")
-		baseStroke, hoverStroke = C.green, C.green
-		baseText, hoverText = C.green, C.green
-		rippleColor = C.green
-		baseStrokeTrans = 0.55
-	end
+	local toneKey = string.lower(tostring(cfg.ActionTone or cfg.Style or "default"))
+	local style = BUTTON_STYLES[toneKey] or BUTTON_STYLES.default
+	local chipW = actionText and math.clamp(#tostring(actionText) * 6.9 + 46, 86, 152) or 36
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Button", cfg.Description, chipW + 26, cfg)
 
 	local chip = create("Frame", {
 		Name = "ActionChip",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(chipW, 27),
-		BackgroundColor3 = baseBg,
+		Size = UDim2.fromOffset(chipW, 28),
+		BackgroundColor3 = style.mesh and C.pureWhite or style.baseBg,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
-	Util.corner(chip, tone == "primary" and 99 or 8)
-	local chipStroke = Util.stroke(chip, baseStroke, 1, baseStrokeTrans)
+	Util.corner(chip, 99)
 
+	-- Gradient hairline capsule border (UIGradient on #FFFFFF UIStroke)
+	local chipStroke = Util.stroke(chip, C.pureWhite, 1.1, style.strokeTrans or 0.1)
+	local strokeGrad = create("UIGradient", {
+		Rotation = style.strokeRot or 0,
+		Color = makeColorSeq(style.strokeGrad),
+	}, chipStroke)
+
+	local meshGrad, washLayer, bloomLayer
+	if style.mesh then
+		local meshBg = create("Frame", {
+			Name = "MeshFill",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, chip)
+		Util.corner(meshBg, 99)
+		meshGrad = create("UIGradient", {
+			Rotation = style.meshRot or 10,
+			Offset = Vector2.new(0, 0),
+			Color = makeColorSeq(style.mesh),
+		}, meshBg)
+
+		-- Soft layered bottom-center aurora bloom tucked inside the flat middle of the capsule
+		if style.bloom then
+			bloomLayer = create("Frame", {
+				Name = "MeshBloom",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, 0),
+				Size = UDim2.fromScale(0.60, 0.82),
+				BackgroundColor3 = C.pureWhite,
+				BackgroundTransparency = 0,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}, chip)
+			Util.corner(bloomLayer, 99)
+			local baseB = math.min(0.82, (style.bloomTrans or 0.45) + 0.16)
+			create("UIGradient", {
+				Rotation = -90,
+				Color = ColorSequence.new(style.bloom),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, baseB),
+					NumberSequenceKeypoint.new(0.5, math.min(0.96, baseB + 0.28)),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			}, bloomLayer)
+		end
+	elseif style.wash then
+		washLayer = create("Frame", {
+			Name = "GlassWash",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.pureWhite,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, chip)
+		Util.corner(washLayer, 99)
+		meshGrad = create("UIGradient", {
+			Rotation = style.wash.rot or 0,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, style.wash.colors[1]),
+				ColorSequenceKeypoint.new(0.5, style.wash.colors[2]),
+				ColorSequenceKeypoint.new(1, style.wash.colors[3]),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, style.wash.trans[1]),
+				NumberSequenceKeypoint.new(0.5, style.wash.trans[2]),
+				NumberSequenceKeypoint.new(1, style.wash.trans[3]),
+			}),
+		}, washLayer)
+	end
+
+	local iconKey = cfg.ActionIcon or "send"
 	local icon, chipLbl
 	if actionText then
 		chipLbl = label({
-			Position = UDim2.fromOffset(10, 0),
-			Size = UDim2.new(1, -26, 1, 0),
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -30, 1, 0),
 			Text = tostring(actionText),
 			TextSize = 10,
-			Font = (tone == "primary" or tone == "accent") and Enum.Font.GothamBold or Enum.Font.GothamMedium,
-			TextColor3 = baseText,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 3,
+			Font = style.bold and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+			TextColor3 = style.text,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 4,
 		}, chip)
-		icon = Icons.create(chip, "arrowright", 11, baseText, UDim2.new(1, -13, 0.5, 0), 3)
+		icon = Icons.create(chip, iconKey, 10, style.text, UDim2.new(1, -15, 0.5, 0), 4)
 	else
-		icon = Icons.create(chip, "arrowright", 13, baseText, UDim2.fromScale(0.5, 0.5), 3)
+		icon = Icons.create(chip, iconKey, 12, style.text, UDim2.fromScale(0.5, 0.5), 4)
 	end
 	local chipScale = create("UIScale", { Name = "PopScale", Scale = 1 }, chip)
 	local isHovered = false
 
 	hoverRow(section, row, function(hovered)
 		isHovered = hovered
-		tween(chip, T.Fast, { BackgroundColor3 = hovered and hoverBg or baseBg })
-		tween(chipStroke, T.Fast, { Color = hovered and hoverStroke or baseStroke })
-		icon.setColor(hovered and hoverText or baseText, T.Fast)
+		if hovered then
+			Util.playSound("hover")
+		end
+		if not style.mesh then
+			tween(chip, T.Fast, { BackgroundColor3 = hovered and style.hoverBg or style.baseBg })
+		end
+		tween(chipStroke, T.Fast, {
+			Transparency = hovered and 0 or (style.strokeTrans or 0.1),
+		})
+		tween(strokeGrad, T.Smooth or T.Slow, {
+			Rotation = hovered and ((style.strokeRot or 0) + 150) or (style.strokeRot or 0),
+		})
+		if meshGrad then
+			tween(meshGrad, T.Smooth or T.Slow, {
+				Offset = hovered and Vector2.new(0.14, 0) or Vector2.new(0, 0),
+			})
+		end
+		icon.setColor(hovered and style.hoverText or style.text, T.Fast)
 		if actionText then
 			tween(icon.holder, T.Spring or T.Fast, {
-				Position = hovered and UDim2.new(1, -10, 0.5, 0) or UDim2.new(1, -13, 0.5, 0),
+				Position = hovered and UDim2.new(1, -12, 0.5, -1) or UDim2.new(1, -15, 0.5, 0),
 			})
 		else
 			tween(icon.holder, T.Spring or T.Fast, {
-				Position = hovered and UDim2.new(0.5, 2, 0.5, 0) or UDim2.fromScale(0.5, 0.5),
+				Position = hovered and UDim2.new(0.5, 1, 0.5, -1) or UDim2.fromScale(0.5, 0.5),
 			})
 		end
 		if chipLbl then
-			tween(chipLbl, T.Fast, { TextColor3 = hovered and hoverText or baseText })
+			tween(chipLbl, T.Fast, { TextColor3 = hovered and style.hoverText or style.text })
 		end
 	end, rowMeta)
 
 	local object = { Instance = row, Type = "Button", Callback = cfg.Callback }
 
 	function object:Fire()
-		Util.ripple(row, rippleColor, 0.87, 0.34)
+		Util.playSound("click")
+		Util.ripple(row, style.ripple or C.pureWhite, 0.87, 0.34)
 		Util.pop(chip, 1.07)
 		if rowMeta and rowMeta.stroke then
-			rowMeta.stroke.Color = hoverStroke
+			rowMeta.stroke.Color = style.hoverGlow or Color3.fromHex("#525252")
 			tween(rowMeta.stroke, T.Slow, {
 				Color = isHovered and Color3.fromHex("#363636") or Color3.fromHex("#242424"),
 			})
@@ -2888,65 +3410,323 @@ function Elements.Button(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
+-- Tactile frosted-glass toggle tones (default: warm backlit amber-orange glass matching reference)
+local TOGGLE_TONES = {
+	amber = {
+		coreBright = Color3.fromHex("#FFAF38"),
+		core = Color3.fromHex("#FF6B14"),
+		coreDeep = Color3.fromHex("#C8440A"),
+		mid = Color3.fromHex("#A55A42"),
+		rim = Color3.fromHex("#CAC3BE"),
+		wellTint = Color3.fromHex("#C9A694"),
+		borderOn = Color3.fromHex("#FF9C5E"),
+	},
+	violet = {
+		coreBright = Color3.fromHex("#DFB0FF"),
+		core = Color3.fromHex("#9B5CFF"),
+		coreDeep = Color3.fromHex("#642AD4"),
+		mid = Color3.fromHex("#7D5CA0"),
+		rim = Color3.fromHex("#C8C2D4"),
+		wellTint = Color3.fromHex("#B39ECA"),
+		borderOn = Color3.fromHex("#CFA6FF"),
+	},
+	green = {
+		coreBright = Color3.fromHex("#80FFBE"),
+		core = Color3.fromHex("#22D37E"),
+		coreDeep = Color3.fromHex("#118A50"),
+		mid = Color3.fromHex("#478A6C"),
+		rim = Color3.fromHex("#C0CCC6"),
+		wellTint = Color3.fromHex("#95BFA8"),
+		borderOn = Color3.fromHex("#7CF7BA"),
+	},
+	aurora = {
+		coreBright = Color3.fromHex("#FFC4EC"),
+		core = Color3.fromHex("#E65CC8"),
+		coreDeep = Color3.fromHex("#992E96"),
+		mid = Color3.fromHex("#9C588C"),
+		rim = Color3.fromHex("#CFC4CE"),
+		wellTint = Color3.fromHex("#C49ABA"),
+		borderOn = Color3.fromHex("#F5A6E0"),
+	},
+	cyan = {
+		coreBright = Color3.fromHex("#9CF8FF"),
+		core = Color3.fromHex("#25C6F0"),
+		coreDeep = Color3.fromHex("#0F7DA6"),
+		mid = Color3.fromHex("#4C8296"),
+		rim = Color3.fromHex("#C0CBD0"),
+		wellTint = Color3.fromHex("#94BAC9"),
+		borderOn = Color3.fromHex("#88EEFF"),
+	},
+}
+
 function Elements.Toggle(section, cfg)
 	cfg = normalize(cfg, "Name")
-	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Toggle", cfg.Description, 68, cfg)
+	local toneKey = string.lower(tostring(cfg.Tone or "amber"))
+	local tone = TOGGLE_TONES[toneKey] or TOGGLE_TONES.amber
+	local row, hit, title, detail, _, rowMeta = createRow(section, cfg.Name or "Toggle", cfg.Description, 96, cfg)
 
+	-- Outer recessed matte capsule track (72x28 for crisp ON/OFF breathing room before the molten orb)
 	local track = create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(42, 23),
-		BackgroundColor3 = Color3.fromHex("#242424"),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(72, 28),
+		BackgroundColor3 = Color3.fromHex("#0C0C0E"),
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
-	Util.corner(track, 12)
-	local trackStroke = Util.stroke(track, Color3.fromHex("#363636"), 1)
+	Util.corner(track, 99)
+	local trackStroke = Util.stroke(track, C.pureWhite, 1.15, 0.12)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#36363D")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#1F1F24")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#2E2E35")),
+		}),
+	}, trackStroke)
 
-	local knob = create("Frame", {
-		Name = "Knob",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 3, 0.5, 0),
-		Size = UDim2.fromOffset(17, 17),
-		BackgroundColor3 = Color3.fromHex("#8A8A8A"),
+	-- Soft backlit glow spilling from underneath the sliding frosted cap when ON
+	local coreGlow = create("Frame", {
+		Name = "CoreGlow",
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0, 36, 1, 0),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, track)
+	create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#0C0C0E")),
+			ColorSequenceKeypoint.new(0.55, tone.core),
+			ColorSequenceKeypoint.new(1, tone.coreBright),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.45, 0.65),
+			NumberSequenceKeypoint.new(0.85, 0.14),
+			NumberSequenceKeypoint.new(1, 0.05),
+		}),
+	}, coreGlow)
+
+	-- Glowing crescent orb peeking cleanly behind the inner left edge of the frosted thumb
+	local coreOrb = create("Frame", {
+		Name = "CoreOrb",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 35, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, track)
-	Util.corner(knob, 9)
+	Util.corner(coreOrb, 99)
+	create("UIGradient", {
+		Rotation = 15,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tone.coreBright),
+			ColorSequenceKeypoint.new(0.6, tone.core),
+			ColorSequenceKeypoint.new(1, tone.coreDeep),
+		}),
+	}, coreOrb)
+
+	-- Recessed ON / OFF labels inside exposed track halves
+	local onLbl = label({
+		Name = "OnLabel",
+		Position = UDim2.fromOffset(5, 0),
+		Size = UDim2.fromOffset(20, 28),
+		Text = "ON",
+		TextSize = 8,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromHex("#E4E4EA"),
+		TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, track)
+	local offLbl = label({
+		Name = "OffLabel",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 0),
+		Size = UDim2.fromOffset(26, 28),
+		Text = "OFF",
+		TextSize = 7,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromHex("#64646E"),
+		TextTransparency = 0,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, track)
+
+	-- Oversized sliding frosted-glass grip capsule thumb (39x26)
+	local knob = create("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 1, 0.5, 0),
+		Size = UDim2.fromOffset(39, 26),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 5,
+	}, track)
+	Util.corner(knob, 99)
+	local knobGrad = create("UIGradient", {
+		Rotation = 4,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#52525B")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#2F2F36")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#242429")),
+		}),
+	}, knob)
+	local knobStroke = Util.stroke(knob, C.pureWhite, 1.05, 0.25)
+	local knobStrokeGrad = create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#B4B4BE")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#55555E")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#888892")),
+		}),
+	}, knobStroke)
+	local knobScale = create("UIScale", { Name = "PopScale", Scale = 1 }, knob)
+
+	-- Soft top glass edge bevel sheen
+	local topSheen = create("Frame", {
+		Name = "TopSheen",
+		Size = UDim2.new(1, 0, 0, 9),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, knob)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, topSheen)
+
+	-- 3x4 tactile micro-dot grip matrix (flips horizontally with state)
+	local grip = create("Frame", {
+		Name = "GripDots",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 20, 0.5, 0),
+		Size = UDim2.fromOffset(14, 12),
+		BackgroundTransparency = 1,
+		ZIndex = 7,
+	}, knob)
+	local gripDots = {}
+	for r = 0, 2 do
+		for c = 0, 3 do
+			local d = create("Frame", {
+				Position = UDim2.fromOffset(c * 4, r * 4 + 1),
+				Size = UDim2.fromOffset(2, 2),
+				BackgroundColor3 = C.pureWhite,
+				BackgroundTransparency = 0.62,
+				BorderSizePixel = 0,
+				ZIndex = 7,
+			}, grip)
+			Util.corner(d, 99)
+			table.insert(gripDots, d)
+		end
+	end
+
+	-- Circular recessed finger-well indent on the outer half of the glass capsule
+	local well = create("Frame", {
+		Name = "FingerWell",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(15, 15),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, knob)
+	Util.corner(well, 99)
+	local wellGrad = create("UIGradient", {
+		Rotation = 135,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#2C2C32")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#3E3E46")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#6C6C76")),
+		}),
+	}, well)
+	local wellStroke = Util.stroke(well, C.pureWhite, 0.9, 0.58)
 
 	local object = { Instance = row, Type = "Toggle", Value = cfg.Default == true, Callback = cfg.Callback }
 
 	local function render(animate)
+		local isOn = object.Value
 		local info = animate and T.Fast or nil
-		local springInfo = animate and (T.Spring or T.Fast) or nil
-		tween(track, info, { BackgroundColor3 = object.Value and C.accent or Color3.fromHex("#242424") })
-		tween(trackStroke, info, {
-			Color = object.Value and C.accentLight or Color3.fromHex("#363636"),
-			Transparency = object.Value and 0.35 or 0,
+		local slideInfo = animate and (T.Spring or T.Fast) or nil
+
+		tween(coreGlow, info, { BackgroundTransparency = isOn and 0 or 1 })
+		tween(coreOrb, info, {
+			BackgroundTransparency = isOn and 0.04 or 1,
+			Position = isOn and UDim2.new(0, 35, 0.5, 0) or UDim2.new(0, 18, 0.5, 0),
 		})
-		if animate then
-			-- Tactile squash-and-stretch capsule slide
-			local stretchX = object.Value and 14 or 5
-			local s = tween(knob, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = UDim2.fromOffset(22, 16),
-				Position = UDim2.new(0, stretchX, 0.5, 0),
-				BackgroundColor3 = object.Value and C.pureWhite or Color3.fromHex("#8A8A8A"),
+		tween(onLbl, info, { TextTransparency = isOn and 0.04 or 1 })
+		tween(offLbl, info, { TextTransparency = isOn and 1 or 0.08 })
+		tween(knob, slideInfo, {
+			Position = isOn and UDim2.new(0, 32, 0.5, 0) or UDim2.new(0, 1, 0.5, 0),
+			BackgroundTransparency = isOn and 0.04 or 0.06,
+		})
+		tween(grip, slideInfo, {
+			Position = isOn and UDim2.new(0, 5, 0.5, 0) or UDim2.new(0, 21, 0.5, 0),
+		})
+		tween(well, slideInfo, {
+			Position = isOn and UDim2.new(0, 21, 0.5, 0) or UDim2.new(0, 4, 0.5, 0),
+			BackgroundTransparency = isOn and 0.24 or 0.35,
+		})
+		tween(wellStroke, info, { Transparency = isOn and 0.36 or 0.62 })
+		tween(knobStroke, info, { Transparency = isOn and 0.14 or 0.30 })
+
+		if isOn then
+			knobGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, tone.core),
+				ColorSequenceKeypoint.new(0.46, tone.mid),
+				ColorSequenceKeypoint.new(0.84, tone.rim),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#DDD7D3")),
 			})
-			if s then
-				s.Completed:Once(function(state)
-					if state == Enum.PlaybackState.Completed and knob.Parent then
-						tween(knob, springInfo, {
-							Size = UDim2.fromOffset(17, 17),
-							Position = object.Value and UDim2.new(0, 22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
-						})
-					end
-				end)
-			end
+			knobStrokeGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, tone.borderOn),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#E6E2E0")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#8A766C")),
+			})
+			wellGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, tone.mid),
+				ColorSequenceKeypoint.new(0.55, tone.wellTint),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#DED7D2")),
+			})
 		else
-			knob.Size = UDim2.fromOffset(17, 17)
-			knob.Position = object.Value and UDim2.new(0, 22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
-			knob.BackgroundColor3 = object.Value and C.pureWhite or Color3.fromHex("#8A8A8A")
+			knobGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#565660")),
+				ColorSequenceKeypoint.new(0.48, Color3.fromHex("#2F2F36")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#1F1F25")),
+			})
+			knobStrokeGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#9E9EA8")),
+				ColorSequenceKeypoint.new(0.5, Color3.fromHex("#46464F")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#6E6E78")),
+			})
+			wellGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#24242A")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#36363E")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#62626C")),
+			})
+		end
+
+		for _, d in ipairs(gripDots) do
+			d.BackgroundTransparency = isOn and 0.42 or 0.68
+		end
+
+		if animate then
+			knobScale.Scale = 0.94
+			tween(knobScale, T.Spring or T.Fast, { Scale = 1 })
 		end
 	end
 
@@ -2958,6 +3738,7 @@ function Elements.Toggle(section, cfg)
 		self.Value = value
 		render(true)
 		if not silent then
+			Util.playSound(value and "toggleOn" or "toggleOff")
 			safeCall(self.Callback, value)
 		end
 	end
@@ -2967,10 +3748,15 @@ function Elements.Toggle(section, cfg)
 	end
 
 	render(false)
-	hoverRow(section, row, nil, rowMeta)
+	hoverRow(section, row, function(hovered)
+		if hovered then
+			Util.playSound("hover")
+		end
+		tween(trackStroke, T.Fast, { Transparency = hovered and 0 or 0.14 })
+	end, rowMeta)
 
 	hit.MouseButton1Click:Connect(function()
-		Util.ripple(row, object.Value and C.pureWhite or C.accentLight, 0.90, 0.38)
+		Util.ripple(row, object.Value and C.pureWhite or tone.coreBright, 0.90, 0.34)
 		object:SetValue(not object.Value)
 	end)
 
@@ -3016,12 +3802,83 @@ function Elements.Label(section, cfg)
 	return object
 end
 
+-- Luminous capsule slider palettes (default: iridescent lavender-violet matching reference)
+local SLIDER_TONES = {
+	violet = {
+		eyebrow = Color3.fromHex("#C8B4F2"),
+		trackL = Color3.fromHex("#30204A"),
+		trackR = Color3.fromHex("#1C132D"),
+		fillL = Color3.fromHex("#3B2163"),
+		fillR = Color3.fromHex("#884CE8"),
+		glow = Color3.fromHex("#C982FF"),
+		thumbA = Color3.fromHex("#FFE8FF"),
+		thumbB = Color3.fromHex("#F1B3FF"),
+		thumbC = Color3.fromHex("#BF78FF"),
+		thumbD = Color3.fromHex("#8A42FA"),
+		rim = Color3.fromHex("#F7DEFF"),
+	},
+	aurora = {
+		eyebrow = Color3.fromHex("#F2BAE4"),
+		trackL = Color3.fromHex("#421E3D"),
+		trackR = Color3.fromHex("#22122A"),
+		fillL = Color3.fromHex("#5A2256"),
+		fillR = Color3.fromHex("#E062BE"),
+		glow = Color3.fromHex("#F79CE0"),
+		thumbA = Color3.fromHex("#FFF0FA"),
+		thumbB = Color3.fromHex("#FFBAE8"),
+		thumbC = Color3.fromHex("#DF76E8"),
+		thumbD = Color3.fromHex("#9E48F0"),
+		rim = Color3.fromHex("#FFE0F6"),
+	},
+	cyan = {
+		eyebrow = Color3.fromHex("#9EEEF8"),
+		trackL = Color3.fromHex("#133642"),
+		trackR = Color3.fromHex("#0D1F28"),
+		fillL = Color3.fromHex("#134B60"),
+		fillR = Color3.fromHex("#2CC8F2"),
+		glow = Color3.fromHex("#70EBFF"),
+		thumbA = Color3.fromHex("#ECFEFF"),
+		thumbB = Color3.fromHex("#9AF6FF"),
+		thumbC = Color3.fromHex("#4AD2FF"),
+		thumbD = Color3.fromHex("#2288F5"),
+		rim = Color3.fromHex("#D4FBFF"),
+	},
+	amber = {
+		eyebrow = Color3.fromHex("#F8CAA0"),
+		trackL = Color3.fromHex("#402412"),
+		trackR = Color3.fromHex("#22140C"),
+		fillL = Color3.fromHex("#613211"),
+		fillR = Color3.fromHex("#F07622"),
+		glow = Color3.fromHex("#FFA04A"),
+		thumbA = Color3.fromHex("#FFF3E2"),
+		thumbB = Color3.fromHex("#FFCA8A"),
+		thumbC = Color3.fromHex("#FF8F3C"),
+		thumbD = Color3.fromHex("#E05412"),
+		rim = Color3.fromHex("#FFE5C4"),
+	},
+	green = {
+		eyebrow = Color3.fromHex("#A2F2C8"),
+		trackL = Color3.fromHex("#123624"),
+		trackR = Color3.fromHex("#0B1F16"),
+		fillL = Color3.fromHex("#155436"),
+		fillR = Color3.fromHex("#2AD680"),
+		glow = Color3.fromHex("#6EFFB4"),
+		thumbA = Color3.fromHex("#E8FFF2"),
+		thumbB = Color3.fromHex("#9AFFC8"),
+		thumbC = Color3.fromHex("#42E696"),
+		thumbD = Color3.fromHex("#14A862"),
+		rim = Color3.fromHex("#D0FFE6"),
+	},
+}
+
 function Elements.Slider(section, cfg)
 	cfg = normalize(cfg, "Name")
+	local toneKey = string.lower(tostring(cfg.Tone or "violet"))
+	local tone = SLIDER_TONES[toneKey] or SLIDER_TONES.violet
 	local rowCfg = table.clone(cfg)
 	rowCfg._topAlignIcon = true
 	local row, hit, title, detail, info, rowMeta = createRow(section, cfg.Name or "Slider", cfg.Description, 0, rowCfg)
-	title.Size = UDim2.new(1, -86, 0, 18)
+	title.Size = UDim2.new(1, -92, 0, 18)
 
 	local min = cfg.Min or 0
 	local max = cfg.Max or 100
@@ -3034,33 +3891,47 @@ function Elements.Slider(section, cfg)
 		decimals = #incrementText - dot
 	end
 
+	-- Optional subtle tinted uppercase eyebrow tag beside / style polish
+	if cfg.Eyebrow then
+		title.Text = tostring(cfg.Eyebrow):upper()
+		title.TextSize = 9
+		title.Font = Enum.Font.GothamBold
+		title.TextColor3 = tone.eyebrow
+		if detail then
+			detail.TextSize = 14
+			detail.Font = Enum.Font.GothamBold
+			detail.TextColor3 = C.pureWhite
+		end
+	end
+
 	local valueBadge = create("Frame", {
 		Name = "ValueBadge",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 10),
-		Size = UDim2.fromOffset(54, 22),
-		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+		Position = UDim2.new(1, -12, 0, 9),
+		Size = UDim2.fromOffset(58, 22),
+		BackgroundColor3 = Color3.fromHex("#100D16"),
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(valueBadge, 6)
-	local badgeStroke = Util.stroke(valueBadge, Color3.fromHex("#303030"), 1)
+	Util.corner(valueBadge, 99)
+	local badgeStroke = Util.stroke(valueBadge, tone.glow, 1, 0.62)
 
 	local valueLabel = label({
 		Name = "Value",
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
 		TextSize = 10,
-		Font = Enum.Font.Code,
-		TextColor3 = C.textSoft,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.pureWhite,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 3,
 	}, valueBadge)
 
+	-- Fixed-height drag region housing the dark translucent pill track + luminous orb capsule
 	local holder = create("TextButton", {
 		Name = "Drag",
 		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
@@ -3070,38 +3941,136 @@ function Elements.Slider(section, cfg)
 		Name = "Track",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(1, 0, 0, 5),
-		BackgroundColor3 = Color3.fromHex("#242424"),
+		Size = UDim2.new(1, 0, 0, 15),
+		BackgroundColor3 = C.pureWhite,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 	}, holder)
 	Util.corner(track, 99)
+	create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tone.trackL),
+			ColorSequenceKeypoint.new(1, tone.trackR),
+		}),
+	}, track)
+	local trackStroke = Util.stroke(track, tone.glow, 1, 0.84)
 
+	-- Active subtle glowing track fill up to thumb
 	local fill = create("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
+		ZIndex = 2,
 	}, track)
 	Util.corner(fill, 99)
 	create("UIGradient", {
+		Rotation = 0,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, C.accentDeep),
-			ColorSequenceKeypoint.new(0.55, C.accent),
-			ColorSequenceKeypoint.new(1, C.accentLight),
+			ColorSequenceKeypoint.new(0, tone.fillL),
+			ColorSequenceKeypoint.new(0.75, tone.fillR),
+			ColorSequenceKeypoint.new(1, tone.glow),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.32),
+			NumberSequenceKeypoint.new(0.85, 0.14),
+			NumberSequenceKeypoint.new(1, 0.04),
 		}),
 	}, fill)
 
+	-- Soft feathered bloom spilling from the luminous capsule outward along the dark track
+	local THUMB_W = 26
+	local trailGlow = create("Frame", {
+		Name = "TrailGlow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, THUMB_W * 0.5, 0.5, 0),
+		Size = UDim2.new(0, 94, 1, 0),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, track)
+	create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(tone.glow),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.28, 0.72),
+			NumberSequenceKeypoint.new(0.50, 0.22),
+			NumberSequenceKeypoint.new(0.72, 0.70),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, trailGlow)
+
+	-- Ultra-soft outer ambient aura around the capsule thumb
+	local outerHalo = create("Frame", {
+		Name = "ThumbHalo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, THUMB_W * 0.5, 0.5, 0),
+		Size = UDim2.fromOffset(36, 22),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, holder)
+	Util.corner(outerHalo, 99)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(tone.glow),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.32, 0.88),
+			NumberSequenceKeypoint.new(0.5, 0.80),
+			NumberSequenceKeypoint.new(0.68, 0.88),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, outerHalo)
+
+	-- Iridescent luminous glass capsule thumb (26x17 full pill)
 	local knob = create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(13, 13),
+		Position = UDim2.new(0, THUMB_W * 0.5, 0.5, 0),
+		Size = UDim2.fromOffset(THUMB_W, 17),
 		BackgroundColor3 = C.pureWhite,
 		BorderSizePixel = 0,
-		ZIndex = 3,
-	}, fill)
+		ClipsDescendants = true,
+		ZIndex = 4,
+	}, holder)
 	Util.corner(knob, 99)
-	Util.stroke(knob, Color3.fromHex("#151515"), 1.5)
+	create("UIGradient", {
+		Rotation = 26,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tone.thumbA),
+			ColorSequenceKeypoint.new(0.38, tone.thumbB),
+			ColorSequenceKeypoint.new(0.72, tone.thumbC),
+			ColorSequenceKeypoint.new(1, tone.thumbD),
+		}),
+	}, knob)
+	Util.stroke(knob, tone.rim, 1.0, 0.24)
+
+	-- Pearl inner specular glow highlight on left side of the capsule
+	local spec = create("Frame", {
+		Name = "Specular",
+		Position = UDim2.fromOffset(2, 1),
+		Size = UDim2.fromOffset(12, 10),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, knob)
+	Util.corner(spec, 99)
+	create("UIGradient", {
+		Rotation = 45,
+		Color = ColorSequence.new(C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.34),
+			NumberSequenceKeypoint.new(0.7, 0.82),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, spec)
 
 	local function snap(value)
 		value = math.clamp(value, min, max)
@@ -3112,12 +4081,23 @@ function Elements.Slider(section, cfg)
 	local object = { Instance = row, Type = "Slider", Callback = cfg.Callback }
 	object.Value = snap(cfg.Default or min)
 
+	local function thumbPosFor(alpha)
+		local half = THUMB_W * 0.5
+		-- Interpolate offset cleanly from +half (at alpha=0) to -half (at alpha=1) so thumb stays inside track at any width
+		return UDim2.new(alpha, half * (1 - 2 * alpha), 0.5, 0)
+	end
+
 	local function render(animate)
 		local alpha = max == min and 0 or (object.Value - min) / (max - min)
-		tween(fill, animate and T.Fast or nil, { Size = UDim2.fromScale(alpha, 1) })
+		local infoAnim = animate and T.Fast or nil
+		local pos = thumbPosFor(alpha)
+		tween(fill, infoAnim, { Size = UDim2.new(alpha, THUMB_W * (1 - alpha) * 0.45, 1, 0) })
+		tween(knob, infoAnim, { Position = pos })
+		tween(trailGlow, infoAnim, { Position = pos })
+		tween(outerHalo, infoAnim, { Position = pos })
 		local str = string.format("%." .. decimals .. "f", object.Value) .. suffix
 		valueLabel.Text = str
-		valueBadge.Size = UDim2.fromOffset(math.clamp(#str * 7 + 16, 42, 86), 22)
+		valueBadge.Size = UDim2.fromOffset(math.clamp(#str * 7 + 18, 44, 92), 22)
 	end
 
 	function object:SetValue(value, silent, instant)
@@ -3128,6 +4108,8 @@ function Elements.Slider(section, cfg)
 		self.Value = value
 		render(not instant)
 		if not silent then
+			local alpha = max == min and 0 or (value - min) / (max - min)
+			Util.playSound("slider", 0.84 + alpha * 0.54)
 			safeCall(self.Callback, value)
 		end
 	end
@@ -3143,7 +4125,8 @@ function Elements.Slider(section, cfg)
 		if width <= 0 then
 			return
 		end
-		local alpha = math.clamp((positionX - track.AbsolutePosition.X) / width, 0, 1)
+		local usable = math.max(1, width - THUMB_W)
+		local alpha = math.clamp((positionX - (track.AbsolutePosition.X + THUMB_W * 0.5)) / usable, 0, 1)
 		object:SetValue(min + (max - min) * alpha, false, true)
 	end
 
@@ -3154,9 +4137,10 @@ function Elements.Slider(section, cfg)
 		then
 			dragging = true
 			section.Region.ScrollingEnabled = false
-			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(17, 17) })
-			tween(badgeStroke, T.Fast, { Color = C.accentLight })
-			tween(valueLabel, T.Fast, { TextColor3 = C.pureWhite })
+			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(THUMB_W + 4, 19) })
+			tween(outerHalo, T.Fast, { Size = UDim2.fromOffset(48, 26) })
+			tween(badgeStroke, T.Fast, { Transparency = 0.12 })
+			tween(trackStroke, T.Fast, { Transparency = 0.55 })
 			update(input.Position.X)
 		end
 	end)
@@ -3185,14 +4169,22 @@ function Elements.Slider(section, cfg)
 			if section.Region.Parent then
 				section.Region.ScrollingEnabled = true
 			end
-			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(13, 13) })
-			tween(badgeStroke, T.Fast, { Color = Color3.fromHex("#303030") })
-			tween(valueLabel, T.Fast, { TextColor3 = C.textSoft })
+			tween(knob, T.Spring or T.Fast, { Size = UDim2.fromOffset(THUMB_W, 17) })
+			tween(outerHalo, T.Fast, { Size = UDim2.fromOffset(36, 22) })
+			tween(badgeStroke, T.Fast, { Transparency = 0.62 })
+			tween(trackStroke, T.Fast, { Transparency = 0.84 })
 		end
 	end))
 
 	render(false)
-	hoverRow(section, row, nil, rowMeta)
+	hoverRow(section, row, function(hovered)
+		if hovered then
+			Util.playSound("hover")
+		end
+		if not dragging then
+			tween(trackStroke, T.Fast, { Transparency = hovered and 0.66 or 0.84 })
+		end
+	end, rowMeta)
 
 	return finish(section, cfg, object, row, title, detail)
 end
@@ -3370,6 +4362,7 @@ function Elements.Dropdown(section, cfg)
 				tween(text, T.Fast, { Position = UDim2.fromOffset(10, 0) })
 			end)
 			button.MouseButton1Click:Connect(function()
+				Util.playSound("dropdown")
 				choose(option)
 			end)
 			items[option] = { button = button, label = text, dot = mark }
@@ -3422,8 +4415,10 @@ function Elements.Dropdown(section, cfg)
 
 	hit.MouseButton1Click:Connect(function()
 		if object.Opened then
+			Util.playSound("close")
 			object:Close()
 		else
+			Util.playSound("open")
 			object:Open()
 		end
 	end)
@@ -3562,6 +4557,7 @@ function Elements.Keybind(section, cfg)
 	end
 
 	local function startListening()
+		Util.playSound("click")
 		listening = true
 		render()
 		Util.pop(button, 1.08)
@@ -8508,6 +9504,7 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				end
 
 				local function trigger()
+					Util.playSound(it.Toggleable and (state.active and "toggleOff" or "toggleOn") or "click")
 					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
 					Util.ripple(tile, fg, 0.86, 0.36)
 					if it.Toggleable then
@@ -8631,7 +9628,8 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.4.0"
+Library.Sound = Util.Sound
+Library.Version = "3.5.0"
 
 local Window = {}
 Window.__index = Window
@@ -8794,19 +9792,33 @@ function Window.new(config)
 	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
 	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- Floating obsidian-glass toast notification stack (defaults to BottomRight so it never overlaps the header)
+	-- Configure subtle UI Sound Engine from window options
+	if config.Sounds ~= nil then
+		Util.Sound.setEnabled(config.Sounds)
+	end
+	if config.SoundVolume ~= nil then
+		Util.Sound.setVolume(config.SoundVolume)
+	end
+	if config.SoundPreset ~= nil then
+		Util.Sound.setPreset(config.SoundPreset)
+	end
+	if type(config.SoundPack) == "table" then
+		Util.Sound.setOverrides(config.SoundPack)
+	end
+
+	-- Compact floating obsidian-glass toast notification stack (defaults to BottomRight)
 	self._notifyPosition = config.NotifyPosition or "BottomRight"
 	self._activeToasts = {}
 	self.NotifyHolder = create("Frame", {
 		Name = "Notifications",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -18),
-		Size = UDim2.new(0, 336, 1, -36),
+		Position = UDim2.new(1, -12, 1, -12),
+		Size = UDim2.new(0, 248, 1, -24),
 		BackgroundTransparency = 1,
 		ZIndex = 40,
 	}, self.Gui)
 	self._notifyLayout = create("UIListLayout", {
-		Padding = UDim.new(0, 10),
+		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -8817,7 +9829,7 @@ function Window.new(config)
 		if not cam then
 			return
 		end
-		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 24) / 360, 0.64, 1)
+		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 24) / 310, 0.72, 0.96)
 	end
 	updateNotifyScale()
 	if Workspace.CurrentCamera then
@@ -8907,6 +9919,7 @@ function Window.new(config)
 		tween(sbScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	sbBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
 		self:ToggleSidebar()
 	end)
 
@@ -9250,25 +10263,25 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "NotifPopover",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -56, 0, S.OuterPad + S.Topbar + 6),
-		Size = UDim2.fromOffset(328, 294),
+		Size = UDim2.fromOffset(276, 238),
 		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		Visible = false,
 		ClipsDescendants = true,
 		ZIndex = 52,
-	}, 16, Color3.fromHex("#2B2B2B"), "subtle")
+	}, 14, Color3.fromHex("#2B2B2B"), "subtle")
 	Util.topHighlight(nPop, 0.68, 56)
 
 	local nHdrBg = create("Frame", {
 		Name = "HeaderBg",
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundColor3 = Color3.fromHex("#131313"),
 		BorderSizePixel = 0,
 		ZIndex = 52,
 	}, nPop)
-	corner(nHdrBg, 16)
+	corner(nHdrBg, 14)
 	create("Frame", {
-		Position = UDim2.new(0, 0, 1, -16),
-		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.new(0, 0, 1, -14),
+		Size = UDim2.new(1, 0, 0, 14),
 		BackgroundColor3 = Color3.fromHex("#131313"),
 		BorderSizePixel = 0,
 		ZIndex = 52,
@@ -9276,31 +10289,31 @@ function Window:_buildPopovers(container, displayName, userName)
 
 	local nHdr = create("Frame", {
 		Name = "Header",
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 53,
 	}, nPop)
-	padding(nHdr, 0, 12, 0, 12)
+	padding(nHdr, 0, 10, 0, 10)
 
 	local nIcBox = create("Frame", {
 		Name = "IconTile",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(26, 26),
+		Size = UDim2.fromOffset(22, 22),
 		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
 		BorderSizePixel = 0,
 		ZIndex = 54,
 	}, nHdr)
-	corner(nIcBox, 8)
+	corner(nIcBox, 7)
 	stroke(nIcBox, Color3.fromHex("#323232"), 1)
-	Icons.create(nIcBox, "bell", 12, C.pureWhite, UDim2.fromScale(0.5, 0.5), 55)
+	Icons.create(nIcBox, "bell", 10, C.pureWhite, UDim2.fromScale(0.5, 0.5), 55)
 
 	label({
-		Position = UDim2.fromOffset(35, 0),
-		Size = UDim2.fromOffset(96, 48),
+		Position = UDim2.fromOffset(29, 0),
+		Size = UDim2.fromOffset(82, 38),
 		Text = "Notifications",
-		TextSize = 12,
+		TextSize = 11,
 		Font = F.Bold,
 		TextColor3 = C.text,
 		ZIndex = 54,
@@ -9309,8 +10322,8 @@ function Window:_buildPopovers(container, displayName, userName)
 	local nCountPill = create("Frame", {
 		Name = "CountPill",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 126, 0.5, 0),
-		Size = UDim2.fromOffset(24, 18),
+		Position = UDim2.new(0, 109, 0.5, 0),
+		Size = UDim2.fromOffset(20, 15),
 		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 		BorderSizePixel = 0,
 		ZIndex = 54,
@@ -9320,7 +10333,7 @@ function Window:_buildPopovers(container, displayName, userName)
 	local nCountLbl = label({
 		Size = UDim2.fromScale(1, 1),
 		Text = "0",
-		TextSize = 9,
+		TextSize = 8,
 		Font = F.Mono,
 		TextColor3 = C.textSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -9332,11 +10345,11 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "ClearBtn",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(62, 24),
+		Size = UDim2.fromOffset(52, 20),
 		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
 		AutoButtonColor = false,
 		Text = "Clear all",
-		TextSize = 10,
+		TextSize = 9,
 		Font = F.Medium,
 		TextColor3 = C.textSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -9354,6 +10367,7 @@ function Window:_buildPopovers(container, displayName, userName)
 		tween(clearStroke, T.Fast, { Color = Color3.fromHex("#2E2E2E") })
 	end)
 	clearBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
 		Util.pop(clearBtn, 0.94)
 		table.clear(self.notifHistory)
 		self:_rebuildNotifPopover()
@@ -9361,7 +10375,7 @@ function Window:_buildPopovers(container, displayName, userName)
 
 	create("Frame", {
 		Name = "HeaderDivider",
-		Position = UDim2.fromOffset(0, 48),
+		Position = UDim2.fromOffset(0, 38),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 		BorderSizePixel = 0,
@@ -9369,8 +10383,8 @@ function Window:_buildPopovers(container, displayName, userName)
 	}, nPop)
 
 	local nList = create("ScrollingFrame", {
-		Position = UDim2.fromOffset(0, 49),
-		Size = UDim2.new(1, 0, 1, -49),
+		Position = UDim2.fromOffset(0, 39),
+		Size = UDim2.new(1, 0, 1, -39),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -9380,8 +10394,8 @@ function Window:_buildPopovers(container, displayName, userName)
 		CanvasSize = UDim2.new(),
 		ZIndex = 53,
 	}, nPop)
-	padding(nList, 10, 10, 10, 10)
-	Util.list(nList, 6)
+	padding(nList, 8, 8, 8, 8)
+	Util.list(nList, 5)
 	self._notifList = nList
 	self._popovers.notif = nPop
 
@@ -9486,12 +10500,14 @@ end
 
 function Window:_togglePopover(key)
 	if self.activePopover == key then
+		Util.playSound("close")
 		self:_closePopovers()
 		return
 	end
 	self:_closePopovers()
 	local pop = self._popovers[key]
 	if pop then
+		Util.playSound("open")
 		self.activePopover = key
 		self._popoverBackdrop.Visible = true
 		pop.Visible = true
@@ -9508,27 +10524,27 @@ function Window:_rebuildNotifPopover()
 	end
 	if #self.notifHistory == 0 then
 		local empty = create("Frame", {
-			Size = UDim2.new(1, 0, 0, 220),
+			Size = UDim2.new(1, 0, 0, 180),
 			BackgroundTransparency = 1,
 			ZIndex = 54,
 		}, self._notifList)
 		local ic = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, -18),
-			Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.new(0.5, 0, 0.5, -16),
+			Size = UDim2.fromOffset(32, 32),
 			BackgroundColor3 = Color3.fromHex("#161616"),
 			BorderSizePixel = 0,
 			ZIndex = 54,
 		}, empty)
-		corner(ic, 11)
+		corner(ic, 9)
 		stroke(ic, Color3.fromHex("#282828"), 1)
-		Icons.create(ic, "bell", 16, C.muted, UDim2.fromScale(0.5, 0.5), 55)
+		Icons.create(ic, "bell", 14, C.muted, UDim2.fromScale(0.5, 0.5), 55)
 		label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 16),
-			Size = UDim2.new(1, -24, 0, 16),
+			Position = UDim2.new(0.5, 0, 0.5, 13),
+			Size = UDim2.new(1, -20, 0, 14),
 			Text = "All caught up",
-			TextSize = 12,
+			TextSize = 11,
 			Font = F.Bold,
 			TextColor3 = C.textSoft,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -9536,10 +10552,10 @@ function Window:_rebuildNotifPopover()
 		}, empty)
 		label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 33),
-			Size = UDim2.new(1, -24, 0, 14),
+			Position = UDim2.new(0.5, 0, 0.5, 28),
+			Size = UDim2.new(1, -20, 0, 12),
 			Text = "New alerts will appear here.",
-			TextSize = 10,
+			TextSize = 9,
 			Font = F.Regular,
 			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -9551,32 +10567,32 @@ function Window:_rebuildNotifPopover()
 		local n = self.notifHistory[idx]
 		local card = create("Frame", {
 			LayoutOrder = #self.notifHistory - idx + 1,
-			Size = UDim2.new(1, 0, 0, 52),
+			Size = UDim2.new(1, 0, 0, 42),
 			BackgroundColor3 = Color3.fromHex("#141414"),
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 54,
 		}, self._notifList)
-		corner(card, 11)
+		corner(card, 9)
 		local cStroke = stroke(card, Color3.fromHex("#232323"), 1)
 
 		local icBox = create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 10, 0.5, 0),
-			Size = UDim2.fromOffset(30, 30),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
 			BackgroundColor3 = n.bg or C.accentPillBg,
 			BorderSizePixel = 0,
 			ZIndex = 55,
 		}, card)
-		corner(icBox, 9)
+		corner(icBox, 7)
 		stroke(icBox, n.color or C.accentLight, 1, 0.52)
-		Icons.create(icBox, n.icon or "sparkle", 13, n.color or C.accentLight, UDim2.fromScale(0.5, 0.5), 56)
+		Icons.create(icBox, n.icon or "sparkle", 11, n.color or C.accentLight, UDim2.fromScale(0.5, 0.5), 56)
 
 		label({
-			Position = UDim2.fromOffset(49, 10),
-			Size = UDim2.new(1, -104, 0, 15),
+			Position = UDim2.fromOffset(39, 7),
+			Size = UDim2.new(1, -86, 0, 13),
 			Text = n.title,
-			TextSize = 11,
+			TextSize = 10,
 			Font = F.Bold,
 			TextColor3 = C.text,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -9584,20 +10600,20 @@ function Window:_rebuildNotifPopover()
 		}, card)
 		label({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 11),
-			Size = UDim2.fromOffset(44, 13),
+			Position = UDim2.new(1, -8, 0, 8),
+			Size = UDim2.fromOffset(38, 12),
 			Text = n.time,
-			TextSize = 9,
+			TextSize = 8,
 			Font = F.Mono,
 			TextColor3 = Color3.fromHex("#6E6E6E"),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 55,
 		}, card)
 		label({
-			Position = UDim2.fromOffset(49, 27),
-			Size = UDim2.new(1, -59, 0, 14),
+			Position = UDim2.fromOffset(39, 22),
+			Size = UDim2.new(1, -47, 0, 12),
 			Text = n.content ~= "" and n.content or "Notification",
-			TextSize = 10,
+			TextSize = 9,
 			Font = F.Regular,
 			TextColor3 = Color3.fromHex("#848484"),
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -9898,13 +10914,41 @@ function Window:GetTab(id)
 	return self.tabsById[id]
 end
 
+function Window:SetSoundsEnabled(enabled)
+	Util.Sound.setEnabled(enabled)
+end
+
+function Window:IsSoundsEnabled()
+	return Util.Sound.Enabled
+end
+
+function Window:SetSoundVolume(volume)
+	Util.Sound.setVolume(volume)
+end
+
+function Window:GetSoundVolume()
+	return Util.Sound.Volume
+end
+
+function Window:SetSoundPreset(preset)
+	Util.Sound.setPreset(preset)
+end
+
+function Window:SetSounds(overrides)
+	Util.Sound.setOverrides(overrides)
+end
+
+function Window:PlaySound(name, pitchScale)
+	Util.playSound(name, pitchScale)
+end
+
 function Window:SetNotifyPosition(position)
 	local pos = tostring(position or "BottomRight")
 	self._notifyPosition = pos
 	local isLeft = pos == "TopLeft" or pos == "BottomLeft"
 	local isTop = pos == "TopLeft" or pos == "TopRight"
 	self.NotifyHolder.AnchorPoint = Vector2.new(isLeft and 0 or 1, isTop and 0 or 1)
-	self.NotifyHolder.Position = UDim2.new(isLeft and 0 or 1, isLeft and 18 or -18, isTop and 0 or 1, isTop and 18 or -18)
+	self.NotifyHolder.Position = UDim2.new(isLeft and 0 or 1, isLeft and 12 or -12, isTop and 0 or 1, isTop and 12 or -12)
 	if self._notifyLayout then
 		self._notifyLayout.HorizontalAlignment = isLeft and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
 		self._notifyLayout.VerticalAlignment = isTop and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Bottom
@@ -9917,18 +10961,25 @@ function Window:Notify(cfg)
 	local duration = cfg.Duration ~= nil and cfg.Duration or 4
 	local kind = string.lower(tostring(cfg.Type or "info"))
 
-	-- Resolve matching obsidian-glass tone, icon, tile fill & pill tag
-	local fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
-		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", false
+	-- Resolve matching obsidian-glass tone, icon, tile fill, pill tag & sound
+	local fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
+		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", "notify", false
 	if kind == "success" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.green, C.greenPillBg, Color3.fromHex("#197B48"), "checkcircle", "Success"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.green, C.greenPillBg, Color3.fromHex("#197B48"), "checkcircle", "Success", "success"
 	elseif kind == "warning" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.yellow, C.yellowPillBg, Color3.fromHex("#9E741B"), "alert", "Warning"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.yellow, C.yellowPillBg, Color3.fromHex("#9E741B"), "alert", "Warning", "warning"
 	elseif kind == "error" or kind == "danger" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.red, C.redPillBg, Color3.fromHex("#99262B"), "close", "Error"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.red, C.redPillBg, Color3.fromHex("#99262B"), "close", "Error", "error"
 	elseif kind == "aurora" or kind == "featured" then
-		fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
-			Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), C.accent, "star", "Featured", true
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
+			Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), C.accent, "star", "Featured", "success", true
+	end
+
+	if not cfg.Silent then
+		Util.playSound(soundName)
 	end
 
 	local iconKey = cfg.Icon or defaultIcon
@@ -9968,12 +11019,13 @@ function Window:Notify(cfg)
 	end
 
 	local isLeft = self._notifyPosition == "TopLeft" or self._notifyPosition == "BottomLeft"
-	local slideStart = isLeft and -38 or 38
+	local slideStart = isLeft and -28 or 28
 
+	-- Compact 244px obsidian-glass toast wrapper
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(332, 0),
+		Size = UDim2.fromOffset(244, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
@@ -9988,10 +11040,10 @@ function Window:Notify(cfg)
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
-	corner(card, 15)
+	corner(card, 11)
 	local cardStroke = stroke(card, isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), 1)
 
-	-- Seamless vertical top atmospheric tint matching CardGrid & bento cards
+	-- Seamless vertical top atmospheric tint matching bento cards
 	local wash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 0.85),
@@ -10000,7 +11052,7 @@ function Window:Notify(cfg)
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, card)
-	corner(wash, 15)
+	corner(wash, 11)
 	if isAurora then
 		create("UIGradient", {
 			Rotation = 90,
@@ -10033,64 +11085,64 @@ function Window:Notify(cfg)
 		}, wash)
 	end
 
-	Util.topHighlight(card, 0.62, 5)
+	Util.topHighlight(card, 0.64, 5)
 
-	-- Tinted glass 34x34 leading icon tile (identical to CardGrid & Elements)
+	-- Compact 24x24 tinted glass leading icon tile
 	local icTile = create("Frame", {
 		Name = "IconTile",
-		Position = UDim2.fromOffset(13, 13),
-		Size = UDim2.fromOffset(34, 34),
+		Position = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(24, 24),
 		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
-	corner(icTile, 10)
+	corner(icTile, 7)
 	stroke(icTile, fg, 1, 0.45)
-	Icons.create(icTile, iconKey, 15, fg, UDim2.fromScale(0.5, 0.5), 4)
+	Icons.create(icTile, iconKey, 11, fg, UDim2.fromScale(0.5, 0.5), 4)
 
-	-- Compact top-right close button (x)
+	-- Tiny top-right close button (x)
 	local closeBtn = create("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -11, 0, 11),
-		Size = UDim2.fromOffset(22, 22),
+		Position = UDim2.new(1, -7, 0, 7),
+		Size = UDim2.fromOffset(17, 17),
 		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = 0.55,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 7,
 	}, card)
 	corner(closeBtn, R.Pill)
-	local closeIcon = Icons.create(closeBtn, "close", 9, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
+	local closeIcon = Icons.create(closeBtn, "close", 7, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
 
-	-- Subtle status tag pill beside close button
-	local tagW = math.clamp(#tostring(tagText) * 5.6 + 20, 44, 76)
+	-- Slim status tag pill beside close button
+	local tagW = math.clamp(#tostring(tagText) * 4.6 + 15, 34, 58)
 	local tagPill = create("Frame", {
 		Name = "Tag",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -38, 0, 13),
-		Size = UDim2.fromOffset(tagW, 18),
+		Position = UDim2.new(1, -28, 0, 9),
+		Size = UDim2.fromOffset(tagW, 13),
 		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
 	corner(tagPill, R.Pill)
-	stroke(tagPill, fg, 1, 0.60)
+	stroke(tagPill, fg, 0.9, 0.60)
 	local tagDot = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		Size = UDim2.fromOffset(4, 4),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(3, 3),
 		BackgroundColor3 = fg,
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, tagPill)
 	corner(tagDot, R.Pill)
 	label({
-		Position = UDim2.fromOffset(13, 0),
-		Size = UDim2.new(1, -16, 1, 0),
+		Position = UDim2.fromOffset(9, 0),
+		Size = UDim2.new(1, -11, 1, 0),
 		Text = tostring(tagText),
-		TextSize = 8,
+		TextSize = 7,
 		Font = F.Medium,
 		TextColor3 = fg,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -10099,24 +11151,24 @@ function Window:Notify(cfg)
 
 	local hasAction = cfg.ActionText ~= nil and cfg.ActionText ~= ""
 	local hasContent = cfg.Content ~= nil and cfg.Content ~= ""
-	local bottomPad = duration > 0 and 18 or 13
+	local bottomPad = duration > 0 and 11 or 8
 
 	local body = create("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, 0, 0, hasContent and 0 or 58),
+		Size = UDim2.new(1, 0, 0, hasContent and 0 or 41),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	}, card)
-	padding(body, 13, 14, bottomPad, 57)
-	Util.list(body, 4)
+	padding(body, 8, 9, bottomPad, 40)
+	Util.list(body, 2)
 
 	label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, -(tagW + 34), 0, 17),
+		Size = UDim2.new(1, -(tagW + 24), 0, 14),
 		Text = cfg.Title or "Notification",
-		TextSize = 12,
+		TextSize = 10,
 		Font = F.Bold,
 		TextColor3 = C.pureWhite,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -10130,9 +11182,9 @@ function Window:Notify(cfg)
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = tostring(cfg.Content),
-			TextSize = 11,
+			TextSize = 9,
 			Font = F.Regular,
-			TextColor3 = Color3.fromHex("#8E8E8E"),
+			TextColor3 = Color3.fromHex("#929292"),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			ZIndex = 4,
@@ -10173,20 +11225,20 @@ function Window:Notify(cfg)
 		local actRow = create("Frame", {
 			Name = "ActionRow",
 			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 21),
 			BackgroundTransparency = 1,
 			ZIndex = 6,
 		}, body)
-		padding(actRow, 4, 0, 0, 0)
+		padding(actRow, 3, 0, 0, 0)
 		local actStr = tostring(cfg.ActionText)
-		local aw = math.clamp(#actStr * 6.8 + 24, 58, 120)
+		local aw = math.clamp(#actStr * 5.8 + 18, 46, 98)
 		local actBtn = create("TextButton", {
 			Name = "ActionBtn",
-			Size = UDim2.fromOffset(aw, 23),
+			Size = UDim2.fromOffset(aw, 17),
 			BackgroundColor3 = C.pureWhite,
 			AutoButtonColor = false,
 			Text = actStr,
-			TextSize = 10,
+			TextSize = 8,
 			Font = F.Bold,
 			TextColor3 = Color3.fromHex("#090909"),
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -10201,6 +11253,7 @@ function Window:Notify(cfg)
 			tween(actBtn, T.Fast, { BackgroundColor3 = C.pureWhite })
 		end)
 		actBtn.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			Util.pop(actBtn, 0.92)
 			if type(cfg.OnAction) == "function" then
 				task.spawn(cfg.OnAction)
@@ -10209,10 +11262,10 @@ function Window:Notify(cfg)
 		end)
 		label({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 0, 0.5, 2),
-			Size = UDim2.fromOffset(48, 14),
+			Position = UDim2.new(1, 0, 0.5, 1),
+			Size = UDim2.fromOffset(42, 12),
 			Text = clockStr,
-			TextSize = 9,
+			TextSize = 8,
 			Font = F.Mono,
 			TextColor3 = Color3.fromHex("#646464"),
 			TextXAlignment = Enum.TextXAlignment.Right,
@@ -10220,12 +11273,12 @@ function Window:Notify(cfg)
 		}, actRow)
 	end
 
-	-- Floating inset pill progress track (matches rounded obsidian aesthetic)
+	-- Slim inset 2px pill countdown bar
 	local barTrack = create("Frame", {
 		Name = "ProgressTrack",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -7),
-		Size = UDim2.new(1, -26, 0, 3),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.new(1, -18, 0, 2),
 		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -10267,6 +11320,7 @@ function Window:Notify(cfg)
 		tween(cardStroke, T.Fast, { Color = isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), Transparency = 0 })
 	end)
 	hit.MouseButton1Click:Connect(function()
+		Util.playSound("close")
 		toast:Close()
 	end)
 
@@ -10275,10 +11329,11 @@ function Window:Notify(cfg)
 		closeIcon.setColor(C.pureWhite, T.Fast)
 	end)
 	closeBtn.MouseLeave:Connect(function()
-		tween(closeBtn, T.Fast, { BackgroundTransparency = 0.5, BackgroundColor3 = Color3.fromHex("#1C1C1C") })
+		tween(closeBtn, T.Fast, { BackgroundTransparency = 0.55, BackgroundColor3 = Color3.fromHex("#1C1C1C") })
 		closeIcon.setColor(Color3.fromHex("#7D7D7D"), T.Fast)
 	end)
 	closeBtn.MouseButton1Click:Connect(function()
+		Util.playSound("close")
 		toast:Close()
 	end)
 
@@ -10956,6 +12011,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				ZIndex = 6,
 			}, hdr)
 			hBtn.MouseButton1Click:Connect(function()
+				Util.playSound("click")
 				section:SetCollapsed(not section.collapsed)
 			end)
 		end

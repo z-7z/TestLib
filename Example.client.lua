@@ -1437,23 +1437,32 @@ FormSec:AddParagraph({
 })
 FormSec:AddToggle({
 	Name = "Enable Notifications",
-	Description = "Display slide-in toast alerts and log them in the header bell popover.",
+	Description = "Display compact obsidian toast alerts and log them in the header bell popover.",
 	Icon = "bell",
-	IconTone = "violet",
+	IconTone = "yellow",
+	Tone = "amber",
 	Default = true,
 	Flag = "Notifications",
 })
-FormSec:AddSlider({
+local timerSlider
+timerSlider = FormSec:AddSlider({
 	Name = "Refresh Interval",
-	Description = "Seconds between automatic background updates.",
+	Description = "Only 38min left",
+	Eyebrow = "SIBLING SQUAD",
 	Icon = "history",
-	IconTone = "blue",
-	Min = 1,
+	IconTone = "violet",
+	Tone = "violet",
+	Min = 0,
 	Max = 60,
-	Default = 15,
+	Default = 38,
 	Increment = 1,
-	Suffix = "s",
+	Suffix = "m",
 	Flag = "RefreshInterval",
+	Callback = function(v)
+		if timerSlider then
+			timerSlider:SetDescription("Only " .. tostring(v) .. "min left")
+		end
+	end,
 })
 FormSec:AddDropdown({
 	Name = "Default Region",
@@ -1488,6 +1497,162 @@ FormSec:AddKeybind({
 	end,
 })
 FormSec:AddLabel("Tip: Try searching any control name in the top-right Search bar.")
+
+local ToggleSliderSec = BasicControls:AddSection({
+	Title = "Frosted Toggles & Luminous Sliders",
+	Subtitle = "Tactile backlit glass switches with dot-matrix grip & glowing capsule sliders",
+	Icon = "sparkle",
+	Badge = "New v" .. Library.Version,
+	BadgeTone = "accent",
+	Glow = "subtle",
+})
+ToggleSliderSec:AddToggle({
+	Name = "Amber Glass Switch",
+	Description = "Warm backlit orange core with frosted dot-grip capsule (default).",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = true,
+	Flag = "ToggleAmber",
+})
+ToggleSliderSec:AddToggle({
+	Name = "Violet Glass Switch",
+	Description = "Electric violet backlit core matching dashboard accents.",
+	Icon = "sparkle",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = true,
+	Flag = "ToggleViolet",
+})
+ToggleSliderSec:AddToggle({
+	Name = "Emerald Glass Switch",
+	Description = "Fresh mint-green backlit switch for live/sync states.",
+	Icon = "checkcircle",
+	IconTone = "green",
+	Tone = "green",
+	Default = false,
+	Flag = "ToggleGreen",
+})
+ToggleSliderSec:AddToggle({
+	Name = "Aurora Glass Switch",
+	Description = "Orchid-pink glass switch matching the Total Sales spotlight.",
+	Icon = "crown",
+	IconTone = "violet",
+	Tone = "aurora",
+	Default = true,
+	Flag = "ToggleAurora",
+})
+ToggleSliderSec:AddDivider("Sliders")
+ToggleSliderSec:AddSlider({
+	Name = "Session Timer",
+	Description = "Iridescent lavender capsule with soft trailing glow.",
+	Icon = "sparkle",
+	IconTone = "violet",
+	Tone = "violet",
+	Min = 0,
+	Max = 100,
+	Default = 18,
+	Suffix = "%",
+	Flag = "SliderViolet",
+})
+ToggleSliderSec:AddSlider({
+	Name = "Aurora Glow",
+	Description = "Pink-violet capsule intensity slider with pitch-mapped audio ticks.",
+	Icon = "crown",
+	IconTone = "violet",
+	Tone = "aurora",
+	Min = 0,
+	Max = 100,
+	Default = 64,
+	Suffix = "%",
+	Flag = "SliderAurora",
+})
+ToggleSliderSec:AddSlider({
+	Name = "Coolant Output",
+	Description = "Electric aqua luminous pill slider.",
+	Icon = "compass",
+	IconTone = "blue",
+	Tone = "cyan",
+	Min = 0,
+	Max = 100,
+	Default = 46,
+	Suffix = "%",
+	Flag = "SliderCyan",
+})
+
+local BtnStyleSec = BasicControls:AddSection({
+	Title = "Aurora Pill Buttons",
+	Subtitle = "Full-capsule mesh & iridescent gradient-outline buttons with send icon",
+	Icon = "send",
+	Badge = "8 Styles",
+	Glow = "subtle",
+})
+BtnStyleSec:AddButton({
+	Name = "Ice Azure Mesh",
+	Description = "Electric sky-blue to icy white & warm champagne gradient pill.",
+	Icon = "send",
+	IconTone = "blue",
+	ActionText = "Start Now",
+	ActionTone = "ice",
+	Callback = function()
+		Window:Notify({ Title = "Ice Mesh", Content = "Azure champagne pill pressed.", Type = "info", Duration = 2.4 })
+	end,
+})
+BtnStyleSec:AddButton({
+	Name = "Mint Orchid Mesh",
+	Description = "Luminous aqua-mint fading into soft pastel orchid.",
+	Icon = "sparkle",
+	IconTone = "green",
+	ActionText = "Start Now",
+	ActionTone = "mint",
+	Callback = function()
+		Window:Notify({ Title = "Mint Mesh", Content = "Aqua-orchid pill pressed.", Type = "success", Duration = 2.4 })
+	end,
+})
+BtnStyleSec:AddButton({
+	Name = "Cyber Aurora Mesh",
+	Description = "Teal, electric violet & deep obsidian glass capsule.",
+	Icon = "bolt",
+	IconTone = "violet",
+	ActionText = "Start Now",
+	ActionTone = "cyber",
+	Callback = function()
+		Window:Notify({ Title = "Cyber Mesh", Content = "Teal-violet pill pressed.", Type = "aurora", Duration = 2.4 })
+	end,
+})
+BtnStyleSec:AddButton({
+	Name = "Rose Prism Outline",
+	Description = "Pitch-dark pill with mint-butter-rose gradient border.",
+	Icon = "crown",
+	IconTone = "red",
+	ActionText = "Start Now",
+	ActionTone = "rose_prism",
+	Callback = function()
+		Window:Notify({ Title = "Rose Prism", Content = "Iridescent outline pill pressed.", Type = "aurora", Duration = 2.4 })
+	end,
+})
+BtnStyleSec:AddButton({
+	Name = "Smoky Copper Glass",
+	Description = "Matte frosted obsidian with soft sage, copper & plum bloom.",
+	Icon = "layers",
+	IconTone = "yellow",
+	ActionText = "Start Now",
+	ActionTone = "smoky",
+	Callback = function()
+		Window:Notify({ Title = "Smoky Glass", Content = "Warm frosted pill pressed.", Type = "warning", Duration = 2.4 })
+	end,
+})
+BtnStyleSec:AddButton({
+	Name = "Prism Dark Outline",
+	Description = "Obsidian capsule with lavender-to-azure hairline stroke (default).",
+	Icon = "compass",
+	IconTone = "blue",
+	ActionText = "Start Now",
+	ActionTone = "prism",
+	Callback = function()
+		Window:Notify({ Title = "Prism Outline", Content = "Default iridescent pill pressed.", Type = "info", Duration = 2.4 })
+	end,
+})
 
 local NotifTab = InputsGroup:AddTab({
 	Id = "notifications",
@@ -1547,6 +1712,7 @@ ToastSec:AddButton({
 	Icon = "alert",
 	IconTone = "yellow",
 	ActionText = "Send",
+	ActionTone = "smoky",
 	Callback = function()
 		Window:Notify({ Title = "High Load", Content = "Region queue reached 85% capacity.", Type = "warning" })
 	end,
@@ -1557,6 +1723,7 @@ ToastSec:AddButton({
 	Icon = "close",
 	IconTone = "red",
 	ActionText = "Send",
+	ActionTone = "rose_prism",
 	Callback = function()
 		Window:Notify({
 			Title = "Connection Lost",
@@ -1683,6 +1850,66 @@ local AppearanceTab = PrefGroup:AddTab({
 	Icon = "settings",
 	Pinned = true,
 	Description = "Window layout controls and JSON configuration snapshots.",
+})
+
+local SoundSec = AppearanceTab:AddSection({
+	Title = "Sound Effects",
+	Subtitle = "Tactile click, hover, toggle, slider & notification audio feedback",
+	Icon = "volume",
+	Badge = "Built-in",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+SoundSec:AddToggle({
+	Name = "UI Sound Effects",
+	Description = "Play soft tactile clicks on buttons, toggles, tabs, sliders & toasts.",
+	Icon = "volume",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = true,
+	Flag = "UISounds",
+	Callback = function(enabled)
+		Window:SetSoundsEnabled(enabled)
+	end,
+})
+SoundSec:AddSlider({
+	Name = "Sound Volume",
+	Description = "Master loudness for all UI sound effects.",
+	Icon = "volume",
+	IconTone = "violet",
+	Tone = "violet",
+	Min = 0,
+	Max = 100,
+	Default = 65,
+	Increment = 5,
+	Suffix = "%",
+	Flag = "SoundVolume",
+	Callback = function(pct)
+		Window:SetSoundVolume(pct / 100)
+	end,
+})
+SoundSec:AddDropdown({
+	Name = "Sound Profile",
+	Description = "Modern (public short SFX w/ local fallback), Soft, or Classic (offline client audio).",
+	Icon = "sparkle",
+	Options = { "Modern", "Soft", "Classic" },
+	Default = "Modern",
+	Flag = "SoundPreset",
+	Callback = function(preset)
+		Window:SetSoundPreset(preset)
+		Window:PlaySound("success")
+	end,
+})
+SoundSec:AddButton({
+	Name = "Preview Notification Chime",
+	Description = "Test the active sound profile & volume.",
+	Icon = "bell",
+	IconTone = "green",
+	ActionText = "Test SFX",
+	ActionTone = "mint",
+	Callback = function()
+		Window:Notify({ Title = "Audio Active", Content = "Playing chime at current volume.", Type = "success", Duration = 2.5 })
+	end,
 })
 
 local LayoutSec = AppearanceTab:AddSection({
