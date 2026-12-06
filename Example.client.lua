@@ -264,1065 +264,514 @@ else
 	Library = result
 end
 
--- Create the open-source Lunor UI window with the custom 2-column TabsBar (NavigationBar + TabsSidebar).
--- For a standalone 336x640 TabsBar without the content panel, use Library:CreateTabsBar({ ... }).
-local C = Library.Theme.Colors
+-- ============================================================================
+-- Script Configuration (edit these fields once — Dashboard updates everywhere)
+-- ============================================================================
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local okMkt, MarketplaceService = pcall(function()
+	return game:GetService("MarketplaceService")
+end)
+if not okMkt then
+	MarketplaceService = nil
+end
+local okStats, StatsService = pcall(function()
+	return game:GetService("Stats")
+end)
+if not okStats then
+	StatsService = nil
+end
 
+local SCRIPT_META = {
+	Name = "Lunor Hub",
+	Version = "v" .. Library.Version,
+	Build = "Stable",
+	Status = "Online",
+	Author = "z-7z",
+	Community = "discord.gg/lunor",
+	-- Replace these defaults or connect your own HTTPS counter endpoint below:
+	-- CounterUrl = "https://your-api.example.com/stats",
+	GlobalRuns = 148920,
+	WeekRuns = 18450,
+	TodayRuns = 1240,
+}
+
+local function formatNumber(n)
+	local s = tostring(math.floor(tonumber(n) or 0))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function formatDuration(sec)
+	sec = math.max(0, math.floor(tonumber(sec) or 0))
+	local h = math.floor(sec / 3600)
+	local m = math.floor((sec % 3600) / 60)
+	local s = sec % 60
+	if h > 0 then
+		return string.format("%02d:%02d:%02d", h, m, s)
+	end
+	return string.format("%02d:%02d", m, s)
+end
+
+local function tryCopyClipboard(text, label)
+	local copied = false
+	if type(setclipboard) == "function" then
+		copied = pcall(setclipboard, tostring(text))
+	elseif type(toclipboard) == "function" then
+		copied = pcall(toclipboard, tostring(text))
+	end
+	return copied, label
+end
+
+-- Live Roblox player, place & server metadata (100% safe standard reads)
+local localPlayer = Players.LocalPlayer
+local displayName = (localPlayer and localPlayer.DisplayName) or "Player"
+local userName = (localPlayer and localPlayer.Name) or "player"
+local userId = (localPlayer and localPlayer.UserId) or 0
+local accountAge = 0
+pcall(function()
+	if localPlayer and localPlayer.AccountAge then
+		accountAge = localPlayer.AccountAge
+	end
+end)
+
+local placeId = 0
+local gameId = 0
+local jobId = "local-session"
+pcall(function()
+	if game.PlaceId and game.PlaceId ~= 0 then
+		placeId = game.PlaceId
+	end
+	if game.GameId and game.GameId ~= 0 then
+		gameId = game.GameId
+	end
+	if game.JobId and game.JobId ~= "" then
+		jobId = game.JobId
+	end
+end)
+local shortJobId = #jobId > 14 and (string.sub(jobId, 1, 8) .. "…" .. string.sub(jobId, -4)) or jobId
+
+local deviceType = (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) and "Mobile Touch" or "Desktop PC"
+local mapName = placeId > 0 and ("Place #" .. tostring(placeId)) or "Studio Experience"
+
+local function getPlayerCountText()
+	local count, maxP = 1, 24
+	pcall(function()
+		local list = Players.GetPlayers and Players:GetPlayers()
+		if type(list) == "table" and #list > 0 then
+			count = #list
+		end
+		if Players.MaxPlayers and Players.MaxPlayers > 0 then
+			maxP = Players.MaxPlayers
+		end
+	end)
+	return string.format("%d / %d", count, maxP), count, maxP
+end
+
+local function readPingMs()
+	local ping = 42
+	pcall(function()
+		if StatsService and StatsService.Network then
+			local item = StatsService.Network.ServerStatsItem["Data Ping"]
+			if item and item.GetValue then
+				ping = math.max(1, math.floor(item:GetValue() + 0.5))
+			end
+		end
+	end)
+	return ping
+end
+
+-- Local per-user execution counter (auto-increments if file storage is available)
+local userRuns = 1
+pcall(function()
+	if type(isfile) == "function" and type(readfile) == "function" and type(writefile) == "function" then
+		local path = "lunor_runs_" .. tostring(placeId) .. ".txt"
+		if isfile(path) then
+			userRuns = (tonumber(readfile(path)) or 0) + 1
+		end
+		writefile(path, tostring(userRuns))
+	end
+end)
+
+local globalRuns = SCRIPT_META.GlobalRuns + 1
+local todayRuns = SCRIPT_META.TodayRuns + 1
+local weekRuns = SCRIPT_META.WeekRuns + 1
+local sessionStart = os.clock and os.clock() or 0
+local currentFps = 60
+local currentPing = readPingMs()
+local silentToasts = false
+
+-- Create the main window (compact notifications, built-in sound effects, 2-column TabsBar)
 local Window = Library:CreateWindow({
-	Title = "Lunor UI",
+	Title = SCRIPT_META.Name,
 	ToggleKey = Enum.KeyCode.RightShift,
 	SidebarOpen = true,
+	NotifyPosition = "BottomRight",
+	Sounds = true,
+	SoundVolume = 0.65,
+	SoundPreset = "Modern",
 })
 
+local function notify(cfg)
+	if silentToasts and not (type(cfg) == "table" and cfg.Force) then
+		return
+	end
+	return Window:Notify(cfg)
+end
+
+-- Track active script feature toggles live so the Dashboard updates in real time
+local activeFeatureFlags = {}
+local totalTrackedFeatures = 0
+local refreshDashboardStats = function() end
+
+local function trackFeature(key, defaultState, callback)
+	totalTrackedFeatures += 1
+	activeFeatureFlags[key] = defaultState == true
+	return function(enabled)
+		activeFeatureFlags[key] = enabled == true
+		refreshDashboardStats()
+		if type(callback) == "function" then
+			callback(enabled)
+		end
+	end
+end
+
+local function countActiveFeatures()
+	local n = 0
+	for _, on in pairs(activeFeatureFlags) do
+		if on then
+			n += 1
+		end
+	end
+	return n
+end
+
 -- ============================================================================
--- 1. Dashboard Nav (Default) — Aurora Hero Card, Tabbed Table, Cashflow, Area, Donut & Banner
+-- 1. Main Nav — Single Dashboard Tab + Core Script Feature Tabs
 -- ============================================================================
-local Dashboard = Window:AddNav({
-	Id = "dashboard",
-	Icon = "grid",
-	Title = "Dashboard",
-	Subtitle = "Modern bento cards",
+local MainNav = Window:AddNav({
+	Id = "main",
+	Icon = "home",
+	Title = SCRIPT_META.Name,
+	Subtitle = SCRIPT_META.Version .. " • " .. SCRIPT_META.Status,
 	Default = true,
 })
 
-local MainGroup = Dashboard:AddGroup({ Id = "main", Title = "Main" })
-local Overview = MainGroup:AddTab({
-	Id = "overview",
-	Name = "Overview",
-	Icon = "home",
-	Count = 6,
+local HomeGroup = MainNav:AddGroup({ Id = "home_group", Title = "Overview" })
+local DashboardTab = HomeGroup:AddTab({
+	Id = "dashboard",
+	Name = "Dashboard",
+	Icon = "grid",
 	Pinned = true,
 	HideHeader = true,
 	HideBreadcrumb = true,
 	Default = true,
 })
 
--- Row 1: Aurora Hero Metric Card (left) + Tabbed Filterable Data Table (right)
-Overview:AddBentoRow({
-	Height = 294,
+local heroCard, infoTable, statusBanner, kpiGrid
+
+local function buildInfoRows()
+	local pText, pCount, pMax = getPlayerCountText()
+	local uptime = formatDuration((os.clock and os.clock() or 0) - sessionStart)
+	return {
+		-- Profile tab
+		{ Title = "Display Name", Values = { displayName, "Verified" }, Status = "Active", Category = "Profile", StatusTone = "green" },
+		{ Title = "Username", Values = { "@" .. userName, "ID " .. tostring(userId) }, Status = "User", Category = "Profile", StatusTone = "violet" },
+		{ Title = "Your Executions", Values = { formatNumber(userRuns) .. " runs", "This device" }, Status = "+1 now", Category = "Profile", StatusTone = "green" },
+		{ Title = "Account Age", Values = { formatNumber(accountAge) .. " days", deviceType }, Status = "Ready", Category = "Profile", StatusTone = "violet" },
+		{ Title = "Script Version", Values = { SCRIPT_META.Version, SCRIPT_META.Build }, Status = "Latest", Category = "Profile", StatusTone = "green" },
+		{ Title = "Author", Values = { SCRIPT_META.Author, SCRIPT_META.Community }, Status = "Official", Category = "Profile", StatusTone = "violet" },
+
+		-- Server tab
+		{ Title = "Map Name", Values = { mapName, "#" .. tostring(placeId) }, Status = "Live", Category = "Server", StatusTone = "green" },
+		{ Title = "Players", Values = { pText, tostring(pMax - pCount) .. " free" }, Status = pCount >= pMax and "Full" or "Open", Category = "Server", StatusTone = pCount >= pMax and "yellow" or "green" },
+		{ Title = "Job ID", Values = { shortJobId, "#" .. tostring(gameId) }, Status = "Copy", Category = "Server", StatusTone = "violet" },
+		{ Title = "Performance", Values = { tostring(currentFps) .. " FPS", tostring(currentPing) .. " ms ping" }, Status = currentPing < 120 and "Smooth" or "High", Category = "Server", StatusTone = currentPing < 120 and "green" or "yellow" },
+		{ Title = "Session Time", Values = { uptime, deviceType }, Status = "Running", Category = "Server", StatusTone = "green" },
+		{ Title = "Global Runs", Values = { formatNumber(globalRuns), "+" .. formatNumber(todayRuns) .. " today" }, Status = "Public", Category = "Server", StatusTone = "violet" },
+
+		-- Updates tab
+		{ Title = SCRIPT_META.Version, Values = { "Single Dashboard + Features", "Today" }, Status = "Current", Category = "Updates", StatusTone = "green" },
+		{ Title = "v3.5.1", Values = { "Pure concentric Toggle/Slider", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
+		{ Title = "v3.5.0", Values = { "Compact toasts + SFX engine", "Recent" }, Status = "Applied", Category = "Updates", StatusTone = "violet" },
+		{ Title = "v3.4.0", Values = { "Obsidian-glass notifications", "Archive" }, Status = "Stable", Category = "Updates", StatusTone = "green" },
+	}
+end
+
+local function buildHeroRanges()
+	local pText = getPlayerCountText()
+	return {
+		{
+			Label = "All Time",
+			Value = formatNumber(globalRuns),
+			Breakdown = {
+				{ Label = "Your Executions", Value = formatNumber(userRuns) .. " runs", Delta = "+1", Up = true },
+				{ Label = "Script Version", Value = SCRIPT_META.Version, Delta = SCRIPT_META.Build, Up = true },
+				{ Label = "Server Players", Value = pText, Delta = tostring(currentPing) .. "ms", Up = currentPing < 120 },
+			},
+			Series = { 42, 54, 49, 63, 72, 68, 79, 86, 82, 94, 108 },
+		},
+		{
+			Label = "This Week",
+			Value = formatNumber(weekRuns),
+			Breakdown = {
+				{ Label = "Daily Average", Value = formatNumber(math.floor(weekRuns / 7)), Delta = "+14.2%", Up = true },
+				{ Label = "Today Runs", Value = formatNumber(todayRuns), Delta = "Live", Up = true },
+				{ Label = "Your Executions", Value = formatNumber(userRuns) .. " runs", Delta = "Local", Up = true },
+			},
+			Series = { 18, 22, 20, 27, 31, 29, 36, 39, 35, 44, 48 },
+		},
+		{
+			Label = "Today",
+			Value = formatNumber(todayRuns),
+			Breakdown = {
+				{ Label = "Your Session", Value = formatNumber(userRuns) .. " runs", Delta = "Active", Up = true },
+				{ Label = "Performance", Value = tostring(currentFps) .. " FPS", Delta = tostring(currentPing) .. "ms", Up = true },
+				{ Label = "Active Features", Value = string.format("%d / %d", countActiveFeatures(), math.max(1, totalTrackedFeatures)), Delta = "Live", Up = true },
+			},
+			Series = { 12, 16, 15, 24, 28, 33, 30, 41, 46, 52, 59 },
+		},
+	}
+end
+
+-- Row 1: Aurora Hero Card (Map Name + Total/User Executions + Version) & Live Tabbed Info Table
+DashboardTab:AddBentoRow({
+	Height = 292,
 	Gap = 12,
 	Columns = {
 		{
 			Weight = 0.44,
 			Build = function(slot)
-				return slot:AddHeroMetricCard({
+				heroCard = slot:AddHeroMetricCard({
 					Glow = "aurora",
-					Monogram = "S",
-					Caption = "Sales Expert",
-					Title = "Total Sales",
-					Prefix = "$",
+					Icon = "rocket",
+					Caption = "Active Map",
+					Title = mapName,
+					Prefix = "",
+					Suffix = " runs",
 					Labels = { "SAT", "SUN", "MON", "TUE", "WED", "THU", "FRI" },
-					Ranges = {
-						{
-							Label = "Last Month",
-							Value = "16,765.34",
-							Breakdown = {
-								{ Label = "Gamepasses", Value = "$10,065.23", Delta = "87.2%", Up = true },
-								{ Label = "Dev Products", Value = "$5,721.63", Delta = "21.7%", Up = false },
-								{ Label = "UGC Store", Value = "$1,268.18", Delta = "1.9%", Up = false },
-							},
-							Series = { 16, 30, 22, 27, 32, 22, 18, 15, 29, 34, 46 },
-						},
-						{
-							Label = "This Quarter",
-							Value = "48,920.10",
-							Breakdown = {
-								{ Label = "Gamepasses", Value = "$29,410.00", Delta = "64.5%", Up = true },
-								{ Label = "Dev Products", Value = "$14,190.40", Delta = "12.4%", Up = true },
-								{ Label = "UGC Store", Value = "$5,319.70", Delta = "4.1%", Up = false },
-							},
-							Series = { 22, 26, 35, 31, 40, 38, 44, 49, 46, 54, 62 },
-						},
-						{
-							Label = "Year to Date",
-							Value = "142,380.95",
-							Breakdown = {
-								{ Label = "Gamepasses", Value = "$86,120.50", Delta = "92.8%", Up = true },
-								{ Label = "Dev Products", Value = "$41,080.15", Delta = "31.2%", Up = true },
-								{ Label = "UGC Store", Value = "$15,180.30", Delta = "8.6%", Up = true },
-							},
-							Series = { 12, 18, 24, 29, 27, 36, 42, 48, 52, 59, 68 },
-						},
-					},
+					Ranges = buildHeroRanges(),
 					OnRangeChange = function(sel)
-						Window:Notify({
-							Title = "Period Updated",
-							Content = "Showing metrics for " .. sel.Label .. ".",
-							Duration = 2,
-						})
+						notify({ Title = "Stats Period", Content = "Showing " .. sel.Label .. " executions.", Duration = 1.8 })
 					end,
 					OnMenu = function()
-						Window:Notify({
-							Title = "Total Sales Card",
-							Content = "Click the range pill to cycle Last Month / Quarter / YTD.",
-							Duration = 2.5,
+						local ok = tryCopyClipboard(tostring(placeId), "Place ID")
+						notify({
+							Title = ok and "Place ID Copied" or "Map Info",
+							Content = mapName .. " (" .. tostring(placeId) .. ")",
+							Type = "info",
+							Duration = 2.2,
 						})
 					end,
 				})
+				return heroCard
 			end,
 		},
 		{
 			Weight = 0.56,
 			Build = function(slot)
-				return slot:AddTabbedTable({
-					Title = "Advances",
-					Icon = "filter",
-					Tabs = { "All", "Active", "Paid" },
-					DefaultTab = "All",
-					DefaultSelected = 2,
+				infoTable = slot:AddTabbedTable({
+					Title = "User & Server Info",
+					Icon = "user",
+					Tabs = { "Profile", "Server", "Updates" },
+					DefaultTab = "Profile",
+					DefaultSelected = 1,
 					RowHeight = 34,
-					Columns = { "Advance Date", "Amount", "Channel", "Status" },
-					Rows = {
-						{ Title = "May 05, 2026", Values = { "$500.00", "DevEx Studio" }, Status = "Pending", Category = "Active", StatusTone = "yellow" },
-						{ Title = "Apr 27, 2026", Values = { "$2,500.00", "Creator Payout" }, Status = "Active", Category = "Active", StatusTone = "violet" },
-						{ Title = "Mar 31, 2026", Values = { "$1,900.00", "UGC Royalties" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-						{ Title = "Feb 28, 2026", Values = { "$2,500.00", "Storefront" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-						{ Title = "Dec 22, 2025", Values = { "$1,500.00", "Seasonal Pass" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-						{ Title = "Nov 03, 2025", Values = { "$5,000.00", "Creator Payout" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-					},
+					Columns = { "Field", "Value", "Detail", "Status" },
+					Rows = buildInfoRows(),
 					OnRowClick = function(row)
-						Window:Notify({
+						local raw = row.Title == "Job ID" and jobId or (row.Values[1] or row.Title)
+						local ok = tryCopyClipboard(raw, row.Title)
+						notify({
 							Title = row.Title,
-							Content = (row.Values[1] or "") .. " • " .. tostring(row.Status or ""),
+							Content = (ok and "Copied: " or "") .. tostring(raw),
+							Type = ok and "success" or "info",
 							Duration = 2,
 						})
 					end,
 				})
+				return infoTable
 			end,
 		},
 	},
 })
 
--- Row 2: Diverging Cashflow Bars + Glowing Purple Area Chart + Gapped Segmented Donut
-Overview:AddBentoRow({
-	Height = 228,
-	Gap = 12,
-	Columns = {
-		{
-			Weight = 0.37,
-			Build = function(slot)
-				return slot:AddCashflowCard({
-					Title = "Cashflow",
-					Selected = 4,
-					SeriesLabels = { "Inflow", "Outflow" },
-					Data = {
-						{ Label = "May", Period = "May, 2026", Inflow = 620.40, Outflow = 310.20 },
-						{ Label = "Jun", Period = "June, 2026", Inflow = 470.15, Outflow = 195.80 },
-						{ Label = "Jul", Period = "July, 2026", Inflow = 540.90, Outflow = 415.00 },
-						{ Label = "Aug", Period = "August, 2026", Inflow = 765.23, Outflow = 289.58 },
-						{ Label = "Sep", Period = "September, 2026", Inflow = 510.60, Outflow = 340.12 },
-						{ Label = "Oct", Period = "October, 2026", Inflow = 640.00, Outflow = 245.50 },
-					},
-				})
-			end,
-		},
-		{
-			Weight = 0.40,
-			Build = function(slot)
-				return slot:AddAreaChartCard({
-					Title = "Pulse Index",
-					Subtitle = "LUNR",
-					DefaultRange = 3,
-					Ranges = {
-						{
-							Label = "1D",
-							Value = "$176.40",
-							Delta = "0.42%",
-							Up = true,
-							Values = { 44, 46, 43, 49, 52, 50, 54, 53, 58, 55, 61, 60, 64, 62, 66, 65, 68 },
-						},
-						{
-							Label = "3M",
-							Value = "$171.85",
-							Delta = "3.14%",
-							Up = true,
-							Values = { 26, 29, 25, 34, 38, 32, 41, 45, 42, 48, 52, 46, 55, 59, 54, 61, 58 },
-						},
-						{
-							Label = "6M",
-							Value = "$178.02",
-							Delta = "0.19%",
-							Up = true,
-							Values = { 20, 24, 18, 28, 22, 34, 30, 42, 39, 52, 58, 54, 66, 62, 74, 71, 80, 86, 68, 50, 56, 47, 52, 44, 48, 36, 44, 39, 49, 42 },
-						},
-						{
-							Label = "1Y",
-							Value = "$194.20",
-							Delta = "14.8%",
-							Up = true,
-							Values = { 14, 18, 22, 19, 27, 35, 32, 44, 49, 45, 58, 63, 60, 72, 69, 77, 84, 81, 88 },
-						},
-						{
-							Label = "5Y",
-							Value = "$162.10",
-							Delta = "1.24%",
-							Up = false,
-							Values = { 55, 62, 58, 70, 74, 66, 61, 69, 64, 58, 53, 60, 56, 49, 52, 46, 48 },
-						},
-					},
-					PrimaryAction = {
-						Name = "Buy",
-						Callback = function()
-							Window:Notify({ Title = "Primary Action", Content = "Executed Buy action callback.", Type = "success", Duration = 2 })
-						end,
-					},
-					SecondaryAction = {
-						Name = "Sell",
-						Callback = function()
-							Window:Notify({ Title = "Secondary Action", Content = "Executed Sell action callback.", Duration = 2 })
-						end,
-					},
-				})
-			end,
-		},
-		{
-			Weight = 0.23,
-			Build = function(slot)
-				return slot:AddSegmentedDonutCard({
-					DefaultPage = 3,
-					Diameter = 124,
-					Thickness = 10,
-					Pages = {
-						{ Caption = "Mar, 2026", Subtitle = "Expenses", Value = "$1,840.20" },
-						{ Caption = "Apr, 2026", Subtitle = "Expenses", Value = "$2,110.00" },
-						{
-							Caption = "May, 2026",
-							Subtitle = "Expenses",
-							Value = "$2,324.56",
-							Segments = {
-								{ ratio = 20, color = Color3.fromHex("#C084FC") },
-								{ ratio = 14, color = Color3.fromHex("#6D28D9") },
-								{ ratio = 22, color = Color3.fromHex("#A855F7") },
-								{ ratio = 16, color = Color3.fromHex("#8B5CF6") },
-								{ ratio = 15, color = Color3.fromHex("#4C1D95") },
-								{ ratio = 13, color = Color3.fromHex("#7C3AED") },
-							},
-						},
-						{ Caption = "Jun, 2026", Subtitle = "Expenses", Value = "$1,962.80" },
-						{ Caption = "Jul, 2026", Subtitle = "Expenses", Value = "$2,498.15" },
-					},
-				})
-			end,
-		},
-	},
-})
-
--- Row 3: Sleek Bottom Banner Card (Image 1 Chartly / Revenue Rate style)
-local bannerPeriods = { "Jan 2026 - Dec 2026", "Jul 2025 - Jun 2026", "All Time (2024–2026)" }
-local bannerIdx = 1
-local bannerCard
-bannerCard = Overview:AddBannerCard({
-	Caption = "Chartly",
-	Title = "Revenue Rate",
+-- Row 2: Quick Script & Map Status Banner
+statusBanner = DashboardTab:AddBannerCard({
+	Caption = SCRIPT_META.Name .. " • " .. SCRIPT_META.Build .. " Build",
+	Title = mapName,
+	Icon = "crown",
 	Badges = {
-		{ Text = "+24.8% YoY", Tone = "green" },
-		{ Text = "Live Sync", Tone = "violet" },
+		{ Text = SCRIPT_META.Status, Tone = "green" },
+		{ Text = SCRIPT_META.Version, Tone = "violet" },
 	},
-	ActionLabel = bannerPeriods[1],
+	ActionLabel = "Copy Job ID",
 	OnAction = function()
-		bannerIdx = (bannerIdx % #bannerPeriods) + 1
-		bannerCard:SetActionLabel(bannerPeriods[bannerIdx])
-		Window:Notify({ Title = "Range Changed", Content = bannerPeriods[bannerIdx], Duration = 2 })
-	end,
-})
-
--- ============================================================================
--- Tab 2: Cards & Wallet (Spotlight Card Carousel + 2-Row Tile Deck + Billing)
--- ============================================================================
-local WalletTab = MainGroup:AddTab({
-	Id = "cards_wallet",
-	Name = "Cards & Wallet",
-	Icon = "card",
-	Count = 3,
-	Pinned = true,
-	HideHeader = true,
-})
-
-local spotlightHandle
-WalletTab:AddBentoRow({
-	Height = 296,
-	Gap = 12,
-	Columns = {
-		{
-			Weight = 0.41,
-			Build = function(slot)
-				spotlightHandle = slot:AddSpotlightCard({
-					Title = "Featured cards",
-					DefaultIndex = 2,
-					Cards = {
-						{
-							Label = "Reserve",
-							Value = "$1,420",
-							CodeLabel = "Card number",
-							Code = "4912 3308 9765 5433",
-							MetaLeft = "Exp 09/27",
-							MetaRight = "CVV 768",
-							ColorStart = Color3.fromHex("#13284A"),
-							ColorMid = C.blue,
-							ColorEnd = Color3.fromHex("#93C5FD"),
-						},
-						{
-							Label = "Balance",
-							Value = "$2,877",
-							CodeLabel = "Card number",
-							Code = "5467 8755 1237 5686",
-							MetaLeft = "Exp 03/28",
-							MetaRight = "CVV 284",
-						},
-						{
-							Label = "Rewards",
-							Value = "$894",
-							CodeLabel = "Card number",
-							Code = "7568 2352 6241 4410",
-							MetaLeft = "Exp 11/28",
-							MetaRight = "CVV 519",
-							ColorStart = Color3.fromHex("#3A1038"),
-							ColorMid = C.pink,
-							ColorEnd = C.peach,
-						},
-					},
-					Actions = {
-						{
-							Name = "Hide",
-							Icon = "eyeoff",
-							Primary = true,
-							Callback = function()
-								local hidden = spotlightHandle:ToggleMasked()
-								Window:Notify({
-									Title = hidden and "Details Hidden" or "Details Visible",
-									Content = hidden and "Card numbers masked." or "Card numbers revealed.",
-									Duration = 2,
-								})
-							end,
-						},
-						{
-							Name = "Freeze",
-							Icon = "freeze",
-							Callback = function()
-								Window:Notify({ Title = "Card Frozen", Content = "Temporary lock toggled.", Type = "warning", Duration = 2 })
-							end,
-						},
-						{
-							Name = "Settings",
-							Icon = "settings",
-							Callback = function()
-								Window:SelectNav("settings")
-							end,
-						},
-					},
-				})
-				return spotlightHandle
-			end,
-		},
-		{
-			Weight = 0.59,
-			Build = function(slot)
-				return slot:AddTileDeckCard({
-					Title = "Home",
-					Caption = "Main Account ▾",
-					Value = "$8,458.25",
-					BadgeText = "Z",
-					SectionTitle = "Transactions",
-					ViewAllLabel = "View all",
-					OnViewAll = function()
-						Window:Notify({ Title = "Transactions", Content = "Showing all recent entries below.", Duration = 2 })
-					end,
-					Items = {
-						{ Title = "Storefront", Subtitle = "- $23.50", Monogram = "M", BadgeBg = Color3.fromHex("#1F4B2C"), BadgeFg = Color3.fromHex("#FCD34D") },
-						{ Title = "Cloud Host", Subtitle = "- $52.30", Icon = "bolt", BadgeBg = Color3.fromHex("#134B8A"), BadgeFg = Color3.fromHex("#FDE047") },
-						{ Title = "Asset Market", Subtitle = "- $67.99", Monogram = "a", BadgeBg = Color3.fromHex("#F5F5F7"), BadgeFg = Color3.fromHex("#111115") },
-						{ Title = "Audio Pack", Subtitle = "- $38.45", Icon = "star", BadgeBg = Color3.fromHex("#D97706"), BadgeFg = Color3.fromHex("#FEF08A") },
-						{ Title = "CDN Edge", Subtitle = "- $18.75", Monogram = "U", BadgeBg = Color3.fromHex("#1B1B22"), BadgeFg = Color3.fromHex("#F5F5F7") },
-						{ Title = "Dev Payout", Subtitle = "+ $245.00", Icon = "check", Positive = true, BadgeBg = Color3.fromHex("#105B35"), BadgeFg = Color3.fromHex("#86EFAC") },
-					},
-					Actions = {
-						{ Name = "Add", Icon = "plus", Primary = true, Callback = function() Window:Notify({ Title = "Add Entry", Content = "Opened quick entry callback.", Type = "success", Duration = 2 }) end },
-						{ Name = "Exchange", Icon = "exchange", Callback = function() Window:Notify({ Title = "Exchange", Content = "Triggered transfer callback.", Duration = 2 }) end },
-						{ Name = "Schedule", Icon = "calendar", Callback = function() Window:Notify({ Title = "Schedule", Content = "No scheduled payouts.", Duration = 2 }) end },
-						{ Name = "Insights", Icon = "pie", Callback = function() Window:SelectTab("overview") end },
-					},
-				})
-			end,
-		},
-	},
-})
-
-WalletTab:AddTabbedTable({
-	Title = "Billing & invoice",
-	Icon = "file",
-	Height = 290,
-	RowHeight = 42,
-	Tabs = { "All", "Paid", "Pending" },
-	DefaultSelected = 0,
-	Columns = { "Date", "Invoice", "Provider", "Status" },
-	Rows = {
-		{ Title = "12 May", Subtitle = "INV_036859", Values = { "$860.00", "TechVista Inc." }, Status = "Pending", Category = "Pending", StatusTone = "yellow" },
-		{ Title = "16 May", Subtitle = "INV_0745671", Values = { "$1,634.99", "GreenLeaf" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-		{ Title = "24 May", Subtitle = "INV_086963", Values = { "$435.00", "WildWave" }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-		{ Title = "25 May", Subtitle = "INV_024568", Values = { "$1,233.00", "TechVista Inc." }, Status = "Paid", Category = "Paid", StatusTone = "green" },
-	},
-})
-
--- ============================================================================
--- Tab 3: Classic Widgets (backwards-compatible upgraded StatRow, ChartRow & CardStrip)
--- ============================================================================
-local AnalyticsTab = MainGroup:AddTab({
-	Id = "analytics",
-	Name = "Classic Widgets",
-	Icon = "analytics",
-	Count = 3,
-	Pinned = true,
-	Description = "Backwards-compatible StatRow, ChartRow, and CardStrip upgraded to the new dark glass style.",
-})
-
-AnalyticsTab:AddStatRow({
-	{ Title = "Active Players", Icon = "users", Value = "1,284", Subtitle = "+14.2% vs yesterday", Chart = "violet", Ratio = 0.74 },
-	{ Title = "Server Health", Icon = "pulse", Caption = "Uptime SLA", Value = "99.4", Suffix = "%", Chart = "green", Ratio = 0.88, Tiers = { "Low", "Good", "Peak" }, ActiveTier = 3 },
-	{
-		Title = "Memory Usage",
-		Icon = "database",
-		Value = "674",
-		Suffix = "MB",
-		Chart = "segments",
-		Metrics = {
-			{ Label = "Assets", Value = "412", Unit = "MB" },
-			{ Label = "Physics", Value = "168", Unit = "MB" },
-			{ Label = "Scripts", Value = "94", Unit = "MB" },
-		},
-		Weights = { 0.56, 0.28, 0.16 },
-	},
-	{
-		Title = "Match Modes",
-		Icon = "pie",
-		Value = "84%",
-		Chart = "donut",
-		BannerTitle = "All regions optimal",
-		Segments = {
-			{ ratio = 52, color = C.accentLight },
-			{ ratio = 32, color = C.accent },
-			{ ratio = 16, color = C.green },
-		},
-		Legend = {
-			{ Text = "Ranked • 52%", Tone = "violet" },
-			{ Text = "Casual • 32%", Color = C.accent },
-			{ Text = "Co-op • 16%", Tone = "green" },
-		},
-	},
-}, 172)
-
-AnalyticsTab:AddChartRow({
-	{ Title = "Frame Rate", Icon = "wave", Value = "60 FPS", Subtitle = "16.4 ms avg", Kind = "wave" },
-	{ Title = "Requests / min", Icon = "analytics", Value = "612", Subtitle = "Peak at 21:00 UTC", Kind = "bars", Values = { 4, 6, 5, 9, 12, 15, 13, 9, 11, 14, 16, 12 } },
-}, 136)
-
-local moduleItems = {
-	{ Title = "Matchmaking", Subtitle = "Enabled • 24 queues", Icon = "users", Tone = "violet", Active = true },
-	{ Title = "Live Telemetry", Subtitle = "Streaming metrics", Icon = "analytics", Tone = "green", Active = true },
-	{ Title = "Inventory Sync", Subtitle = "DataStore v2 ready", Icon = "database", Tone = "yellow", Active = true },
-	{ Title = "Seasonal Event", Subtitle = "Standby mode", Icon = "star", Tone = "pink", Active = false },
-}
-local strip
-local function renderStrip()
-	for _, item in moduleItems do
-		item.Callback = function()
-			item.Active = not item.Active
-			item.Subtitle = item.Active and "Enabled • active" or "Paused • standby"
-			renderStrip()
-		end
-	end
-	strip:SetItems(moduleItems)
-end
-strip = AnalyticsTab:AddCardStrip({
-	Title = "Feature Modules",
-	ActionLabel = "Add Module",
-	Footer = { "Pure Luau Instances", "Collapsible TabsBar + Bento Cards", "TestLib v" .. Library.Version },
-	Items = moduleItems,
-	OnAction = function()
-		local idx = #moduleItems + 1
-		table.insert(moduleItems, { Title = "Module #" .. idx, Subtitle = "Enabled • custom", Icon = "layers", Tone = "violet", Active = true })
-		renderStrip()
-	end,
-})
-renderStrip()
-
--- Editable & Reorderable group showcasing the user's custom TabsBar actions
-local Workspaces = Dashboard:AddGroup({
-	Id = "workspaces",
-	Title = "Workspaces",
-	Prefix = "Workspace",
-	Editable = true,
-	Addable = true,
-	AddLabel = "Add workspace",
-	OnAdd = function(group)
-		local num = #group.tabs + 1
-		local newTab = group:AddTab({
-			Name = "Workspace " .. num,
-			Icon = "folder",
-			Count = 3,
-			Badge = "Draft",
-			BadgeTone = "violet",
-			Description = "Dynamically created editable workspace. Hover its row in the sidebar to reorder (▲/▼) or remove (×).",
-		})
-		newTab:AddBannerCard({
-			Caption = "Dynamic Workspace #" .. num,
-			Title = "Ready to customize",
-			Icon = "sparkle",
-			Shimmer = true,
-			ActionLabel = "Editable Tab",
-			Badges = {
-				{ Text = "Live Sync", Tone = "green" },
-				{ Text = "3 Templates", Tone = "violet" },
-			},
-		})
-		newTab:AddCardGrid({
-			Title = "Starter Templates",
-			Subtitle = "Pick a layout preset for this workspace",
-			Icon = "grid",
-			Columns = 3,
-			CardHeight = 132,
-			Items = {
-				{
-					Id = "tpl_bento",
-					Title = "Bento Analytics",
-					Subtitle = "Hero metric, diverging bars, and area chart row.",
-					Icon = "analytics",
-					Tone = "violet",
-					Tag = "Preset",
-					Meta = "4 cards",
-					Toggleable = true,
-					Active = true,
-					ActionText = "Apply",
-					ActiveActionText = "Selected",
-				},
-				{
-					Id = "tpl_store",
-					Title = "Catalog Grid",
-					Subtitle = "Filterable 3-column storefront with live discounts.",
-					Icon = "bag",
-					Tone = "emerald",
-					Tag = "Shop",
-					Meta = "6 items",
-					Toggleable = true,
-					ActionText = "Apply",
-					ActiveActionText = "Selected",
-				},
-				{
-					Id = "tpl_form",
-					Title = "Settings Panel",
-					Subtitle = "Flag-backed toggles, sliders, and JSON snapshots.",
-					Icon = "settings",
-					Tone = "blue",
-					Tag = "Config",
-					Meta = "8 inputs",
-					Toggleable = true,
-					ActionText = "Apply",
-					ActiveActionText = "Selected",
-				},
-			},
-			OnItemClick = function(item)
-				Window:Notify({ Title = "Template Updated", Content = item.Title .. " applied to " .. newTab.Name .. ".", Type = "success", Duration = 2.5 })
-			end,
-		})
-		local sec = newTab:AddSection({
-			Title = "Workspace Settings",
-			Subtitle = "Editable TabsBar item controls",
-			Icon = "folder",
-			Badge = "New",
-			BadgeTone = "green",
-			Collapsible = true,
-			Glow = "subtle",
-		})
-		sec:AddToggle({
-			Name = "Auto-sync layout",
-			Description = "Automatically persist card order inside this workspace.",
-			Icon = "refresh",
-			IconTone = "green",
-			Default = true,
-		})
-		sec:AddButton({
-			Name = "Increment tab counter",
-			Description = "Triggers the animated counter pill pop inside TabsBar.",
-			Icon = "plus",
-			IconTone = "violet",
-			ActionText = "+1 Count",
-			ActionTone = "primary",
-			Callback = function()
-				newTab:SetCount((newTab.Count or 0) + 1)
-			end,
-		})
-		newTab:Select()
-	end,
-})
-
--- 1) Lobby HUD workspace tab
-local LobbyTab = Workspaces:AddTab({
-	Id = "lobby_ui",
-	Name = "Lobby HUD",
-	Icon = "layers",
-	Count = 6,
-	Badge = "6 Active",
-	BadgeTone = "green",
-	Description = "Toggle on-screen HUD widgets, preview anchor zones, and hover the sidebar row to reorder (▲/▼).",
-})
-
-LobbyTab:AddStatRow({
-	{
-		Title = "Active Widgets",
-		Icon = "layers",
-		Value = "5 / 6",
-		Subtitle = "Safe-area compliant",
-		Chart = "violet",
-		Ratio = 0.83,
-	},
-	{
-		Title = "HUD Scale",
-		Icon = "pulse",
-		Caption = "Viewport Fit",
-		Value = "100",
-		Suffix = "%",
-		Chart = "green",
-		Ratio = 0.68,
-		Tiers = { "75%", "100%", "125%" },
-		ActiveTier = 2,
-	},
-	{
-		Title = "Render Budget",
-		Icon = "bolt",
-		Value = "0.42",
-		Suffix = "ms",
-		Chart = "segments",
-		Metrics = {
-			{ Label = "Topbar", Value = "0.14", Unit = "ms" },
-			{ Label = "Radar", Value = "0.18", Unit = "ms" },
-			{ Label = "Feed", Value = "0.10", Unit = "ms" },
-		},
-		Weights = { 0.34, 0.42, 0.24 },
-	},
-	{
-		Title = "Screen Free",
-		Icon = "pie",
-		Value = "88%",
-		Chart = "donut",
-		BannerTitle = "Zero overlap detected",
-		Segments = {
-			{ ratio = 88, color = C.green },
-			{ ratio = 8, color = C.accentLight },
-			{ ratio = 4, color = C.blue },
-		},
-		Legend = {
-			{ Text = "Canvas • 88%", Tone = "green" },
-			{ Text = "HUD • 8%", Tone = "violet" },
-			{ Text = "Alerts • 4%", Color = C.blue },
-		},
-	},
-}, 168)
-
-LobbyTab:AddCardGrid({
-	Title = "HUD Modules",
-	Subtitle = "Click any module card to enable or hide it live",
-	Icon = "grid",
-	Columns = 3,
-	CardHeight = 136,
-	Filters = { "All", "Core", "Combat" },
-	Items = {
-		{
-			Id = "hud_timer",
-			Title = "Match Timer",
-			Subtitle = "Top-center round countdown & score pill.",
-			Category = "Core",
-			Icon = "history",
-			Tone = "violet",
-			Tag = "Top",
-			Meta = "0.06 ms",
-			Toggleable = true,
-			Active = true,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-		{
-			Id = "hud_currency",
-			Title = "Currency Pill",
-			Subtitle = "Live cash balance with quick add button.",
-			Category = "Core",
-			Icon = "card",
-			Tone = "yellow",
-			Tag = "Left",
-			Meta = "0.08 ms",
-			Toggleable = true,
-			Active = true,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-		{
-			Id = "hud_radar",
-			Title = "Minimap Radar",
-			Subtitle = "Rotating objective & teammate tracker.",
-			Category = "Combat",
-			Icon = "compass",
-			Tone = "blue",
-			Tag = "Corner",
-			Meta = "0.18 ms",
-			Toggleable = true,
-			Active = true,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-		{
-			Id = "hud_quests",
-			Title = "Quest Tracker",
-			Subtitle = "Collapsible daily challenge progress rows.",
-			Category = "Core",
-			Icon = "checkcircle",
-			Tone = "emerald",
-			Tag = "Right",
-			Meta = "0.05 ms",
-			Toggleable = true,
-			Active = true,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-		{
-			Id = "hud_feed",
-			Title = "Action Ticker",
-			Subtitle = "Animated event & elimination slide feed.",
-			Category = "Combat",
-			Icon = "bolt",
-			Tone = "red",
-			Tag = "Top-R",
-			Meta = "0.05 ms",
-			Toggleable = true,
-			Active = true,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-		{
-			Id = "hud_emotes",
-			Title = "Quick Emotes",
-			Subtitle = "Radial wheel bound to B or touch chip.",
-			Category = "Core",
-			Icon = "sparkle",
-			Tone = "neutral",
-			Tag = "Bottom",
-			Meta = "Standby",
-			Toggleable = true,
-			Active = false,
-			ActionText = "Show",
-			ActiveActionText = "Visible",
-		},
-	},
-	OnItemClick = function(item, active)
-		Window:Notify({
-			Title = item.Title,
-			Content = active and "Module enabled in Lobby HUD." or "Module hidden from Lobby HUD.",
-			Type = active and "success" or "info",
+		local ok = tryCopyClipboard(jobId, "Job ID")
+		notify({
+			Title = ok and "Job ID Copied" or "Current Job ID",
+			Content = shortJobId,
+			Type = ok and "success" or "info",
 			Duration = 2.2,
 		})
 	end,
 })
 
-local LobbySec = LobbyTab:AddSection({
-	Title = "Layout Preferences",
-	Subtitle = "Responsive scaling & mobile safe-area options",
-	Icon = "settings",
-	Badge = "Synced",
-	BadgeTone = "green",
-	Collapsible = true,
-	Glow = "subtle",
-})
-LobbySec:AddToggle({
-	Name = "Auto-sync layout",
-	Description = "Mirror anchor positions across desktop and mobile viewports.",
-	Icon = "refresh",
-	IconTone = "green",
-	Default = true,
-})
-LobbySec:AddSlider({
-	Name = "Global HUD Scale",
-	Description = "Adjust UIScale multiplier for all active lobby widgets.",
-	Icon = "layers",
-	IconTone = "violet",
-	Min = 75,
-	Max = 125,
-	Default = 100,
-	Increment = 5,
-	Suffix = "%",
-})
-LobbySec:AddButton({
-	Name = "Bump badge count",
-	Description = "Increment the Lobby HUD counter pill with spring animation.",
-	Icon = "plus",
-	IconTone = "blue",
-	ActionText = "+1 Count",
-	ActionTone = "primary",
-	Callback = function()
-		LobbyTab:SetCount((LobbyTab.Count or 0) + 1)
+-- Row 3: 4 Live Compact Metric Cards (Global Runs, Your Runs, Active Modules, Server / Uptime)
+kpiGrid = DashboardTab:AddCardGrid({
+	Columns = 4,
+	CardHeight = 122,
+	Gap = 10,
+	Items = {
+		{
+			Id = "kpi_global",
+			Title = formatNumber(globalRuns),
+			Subtitle = "Global script executions",
+			Icon = "rocket",
+			Tone = "violet",
+			Tag = "Global",
+			Meta = "+" .. formatNumber(todayRuns) .. " today",
+			ActionText = "Copy",
+		},
+		{
+			Id = "kpi_user",
+			Title = formatNumber(userRuns) .. " runs",
+			Subtitle = "@" .. userName .. " total",
+			Icon = "user",
+			Tone = "green",
+			Tag = "You",
+			Meta = "Local counter",
+			ActionText = "Profile",
+		},
+		{
+			Id = "kpi_modules",
+			Title = "0 Active",
+			Subtitle = "Enabled script features",
+			Icon = "bolt",
+			Tone = "yellow",
+			Tag = "Live",
+			Meta = "Auto toggles",
+			ActionText = "Open",
+		},
+		{
+			Id = "kpi_session",
+			Title = tostring(currentFps) .. " FPS",
+			Subtitle = "Players: " .. select(1, getPlayerCountText()),
+			Icon = "pulse",
+			Tone = "blue",
+			Tag = tostring(currentPing) .. "ms",
+			Meta = "Uptime 00:00",
+			ActionText = "Sync",
+		},
+	},
+	OnItemClick = function(item)
+		if item.Id == "kpi_modules" then
+			Window:SelectTab("auto_farm")
+		elseif item.Id == "kpi_session" then
+			refreshDashboardStats()
+			notify({ Title = "Session Synced", Content = tostring(currentFps) .. " FPS • " .. tostring(currentPing) .. " ms", Type = "success", Duration = 1.8 })
+		elseif item.Id == "kpi_global" then
+			local ok = tryCopyClipboard(tostring(globalRuns), "Global Runs")
+			notify({ Title = ok and "Copied" or "Global Runs", Content = formatNumber(globalRuns) .. " total runs", Type = "info", Duration = 2 })
+		elseif item.Id == "kpi_user" then
+			if infoTable then
+				infoTable:SetFilter("Profile")
+			end
+			notify({ Title = displayName, Content = "@" .. userName .. " • " .. formatNumber(userRuns) .. " runs", Duration = 2 })
+		end
 	end,
 })
 
--- 2) Item Shop workspace tab (rich interactive storefront redesign)
-local ShopTab = Workspaces:AddTab({
-	Id = "shop_ui",
-	Name = "Item Shop",
-	Icon = "bag",
-	Count = 12,
-	Badge = "Synced",
-	BadgeTone = "green",
-	Description = "Interactive storefront catalog cards, live flash-sale pricing, and recent purchase activity.",
-})
-
-ShopTab:AddStatRow({
-	{
-		Title = "Catalog Items",
-		Icon = "bag",
-		Value = "12",
-		Subtitle = "+3 added this season",
-		Chart = "violet",
-		Ratio = 0.78,
-	},
-	{
-		Title = "Conversion Rate",
-		Icon = "pulse",
-		Caption = "Storefront SLA",
-		Value = "6.8",
-		Suffix = "%",
-		Chart = "green",
-		Ratio = 0.74,
-		Tiers = { "Low", "Avg", "Peak" },
-		ActiveTier = 3,
-	},
-	{
-		Title = "Revenue Mix",
-		Icon = "tag",
-		Value = "48.2K",
-		Suffix = "R$",
-		Chart = "segments",
-		Metrics = {
-			{ Label = "Bundles", Value = "24", Unit = "K" },
-			{ Label = "Passes", Value = "15", Unit = "K" },
-			{ Label = "Skins", Value = "9.2", Unit = "K" },
-		},
-		Weights = { 0.50, 0.31, 0.19 },
-	},
-	{
-		Title = "Featured Share",
-		Icon = "pie",
-		Value = "75%",
-		Chart = "donut",
-		BannerTitle = "Flash sale ready",
-		Segments = {
-			{ ratio = 45, color = C.accentLight },
-			{ ratio = 30, color = C.accent },
-			{ ratio = 25, color = C.green },
-		},
-		Legend = {
-			{ Text = "Bundles • 45%", Tone = "violet" },
-			{ Text = "Passes • 30%", Color = C.accent },
-			{ Text = "Skins • 25%", Tone = "green" },
-		},
-	},
-}, 168)
-
-local function formatRobux(amount)
-	local n = math.max(1, math.floor(amount + 0.5))
-	local s = tostring(n)
-	local formatted = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
-	if string.sub(formatted, 1, 1) == "," then
-		formatted = string.sub(formatted, 2)
-	end
-	return "R$ " .. formatted
-end
-
-local shopCatalog = {
-	{
-		Id = "vip_pass",
-		Title = "VIP Season Pass",
-		Subtitle = "Exclusive tag, 2× daily rewards & bonus crate keys.",
-		Category = "Passes",
-		Icon = "crown",
-		Tone = "aurora",
-		Tag = "Popular",
-		BasePrice = 499,
-		Price = "R$ 499",
-		Shimmer = true,
-		Toggleable = true,
-		Active = true,
-		ActionText = "Feature",
-		ActiveActionText = "Featured",
-	},
-	{
-		Id = "obsidian_bundle",
-		Title = "Obsidian Bundle",
-		Subtitle = "4-piece matte carbon gear set with weapon trail.",
-		Category = "Bundles",
-		Icon = "box",
-		Tone = "violet",
-		Tag = "Best Value",
-		BasePrice = 1250,
-		Price = "R$ 1,250",
-		Toggleable = true,
-		Active = false,
-		ActionText = "Feature",
-		ActiveActionText = "Featured",
-	},
-	{
-		Id = "phantom_aura",
-		Title = "Phantom Aura",
-		Subtitle = "Animated dark-glass halo & reactive footsteps.",
-		Category = "Skins",
-		Icon = "sparkle",
-		Tone = "blue",
-		Tag = "Limited",
-		BasePrice = 650,
-		Price = "R$ 650",
-		Toggleable = true,
-		Active = false,
-		ActionText = "Preview",
-		ActiveActionText = "Active",
-	},
-	{
-		Id = "luck_boost",
-		Title = "2× Luck Boost",
-		Subtitle = "60-minute server-wide drop rate multiplier.",
-		Category = "Passes",
-		Icon = "bolt",
-		Tone = "emerald",
-		Tag = "Live",
-		BasePrice = 199,
-		Price = "R$ 199",
-		Toggleable = true,
-		Active = true,
-		ActionText = "Enable",
-		ActiveActionText = "Active",
-	},
-	{
-		Id = "starter_kit",
-		Title = "Creator Starter Kit",
-		Subtitle = "Starter coins, sprint coil & 3 cosmetic crates.",
-		Category = "Bundles",
-		Icon = "bag",
-		Tone = "yellow",
-		Tag = "New",
-		BasePrice = 350,
-		Price = "R$ 350",
-		Toggleable = true,
-		Active = false,
-		ActionText = "Feature",
-		ActiveActionText = "Featured",
-	},
-	{
-		Id = "mythic_tags",
-		Title = "Mythic Tag Pack",
-		Subtitle = "Custom gradient chat prefix & profile frame.",
-		Category = "Skins",
-		Icon = "tag",
-		Tone = "red",
-		Tag = "Rare",
-		BasePrice = 420,
-		Price = "R$ 420",
-		Toggleable = true,
-		Active = false,
-		ActionText = "Preview",
-		ActiveActionText = "Active",
-	},
-}
-
-local shopGrid = ShopTab:AddCardGrid({
-	Title = "Featured Catalog",
-	Subtitle = "Filter tiers or click any item card to toggle status",
-	Icon = "bag",
-	Columns = 3,
-	CardHeight = 144,
-	Filters = { "All", "Bundles", "Passes", "Skins" },
-	Items = shopCatalog,
-	OnItemClick = function(item, active)
-		Window:Notify({
-			Title = item.Title,
-			Content = (active and "Spotlight enabled • " or "Moved to standard • ") .. tostring(item.Price),
-			Type = active and "success" or "info",
-			Duration = 2.5,
-		})
-	end,
-})
-
-ShopTab:AddBentoRow({
-	Height = 296,
+-- Row 4: Execution Activity Area Chart + Script Overview Donut
+DashboardTab:AddBentoRow({
+	Height = 214,
 	Gap = 12,
 	Columns = {
 		{
-			Weight = 1.08,
+			Weight = 0.65,
 			Build = function(slot)
-				local ctrl = slot:AddSection({
-					Title = "Shop Controls",
-					Subtitle = "Live pricing & catalog sync",
-					Icon = "settings",
-					Badge = "Synced",
-					BadgeTone = "green",
-					Glow = "subtle",
+				return slot:AddAreaChartCard({
+					Title = "Execution Activity",
+					Subtitle = SCRIPT_META.Version,
+					DefaultRange = 2,
+					Ranges = {
+						{
+							Label = "24H",
+							Value = formatNumber(todayRuns),
+							Delta = "18.4%",
+							Up = true,
+							Values = { 18, 22, 19, 26, 32, 30, 38, 44, 41, 49, 53, 58, 55, 64, 62, 70, 74 },
+						},
+						{
+							Label = "7D",
+							Value = formatNumber(weekRuns),
+							Delta = "14.2%",
+							Up = true,
+							Values = { 24, 30, 28, 36, 33, 44, 48, 52, 46, 58, 63, 60, 71, 68, 79, 84, 76, 88 },
+						},
+						{
+							Label = "30D",
+							Value = formatNumber(math.floor(globalRuns * 0.42)),
+							Delta = "29.6%",
+							Up = true,
+							Values = { 15, 20, 24, 22, 31, 35, 39, 44, 42, 50, 56, 59, 64, 61, 70, 76, 82 },
+						},
+						{
+							Label = "ALL",
+							Value = formatNumber(globalRuns),
+							Delta = "100%",
+							Up = true,
+							Values = { 8, 12, 16, 21, 27, 34, 38, 45, 52, 60, 66, 73, 81, 88, 95, 102, 110 },
+						},
+					},
+					PrimaryAction = {
+						Name = "Auto Farm",
+						Callback = function()
+							Window:SelectTab("auto_farm")
+						end,
+					},
+					SecondaryAction = {
+						Name = "Refresh",
+						Callback = function()
+							refreshDashboardStats()
+							notify({ Title = "Stats Refreshed", Content = "Live session counters updated.", Type = "success", Duration = 1.8 })
+						end,
+					},
 				})
-				ctrl:AddToggle({
-					Name = "Auto-sync catalog",
-					Description = "Push price & bundle updates to live servers.",
-					Icon = "refresh",
-					IconTone = "green",
-					Default = true,
-					Flag = "ShopAutoSync",
-				})
-				ctrl:AddSlider({
-					Name = "Flash sale discount",
-					Description = "Recalculates every catalog card price live.",
-					Icon = "tag",
-					IconTone = "violet",
-					Min = 0,
-					Max = 50,
-					Default = 0,
-					Increment = 5,
-					Suffix = "%",
-					Flag = "ShopDiscount",
-					Callback = function(pct)
-						local mult = 1 - (pct / 100)
-						for _, it in shopCatalog do
-							it.Price = formatRobux(it.BasePrice * mult)
-						end
-						shopGrid:UpdatePrices(function(it)
-							return formatRobux(it.BasePrice * mult)
-						end)
-					end,
-				})
-				ctrl:AddButton({
-					Name = "Bump badge count",
-					Description = "Test the spring counter pop in TabsBar.",
-					Icon = "plus",
-					IconTone = "blue",
-					ActionText = "+1 Count",
-					ActionTone = "primary",
-					Callback = function()
-						ShopTab:SetCount((ShopTab.Count or 0) + 1)
-						Window:Notify({
-							Title = "Badge Updated",
-							Content = "Item Shop count is now " .. tostring(ShopTab.Count) .. ".",
-							Type = "success",
-							Duration = 2,
-						})
-					end,
-				})
-				return ctrl
 			end,
 		},
 		{
-			Weight = 1.0,
+			Weight = 0.35,
 			Build = function(slot)
-				return slot:AddTabbedTable({
-					Title = "Recent Orders",
-					Icon = "card",
-					RowHeight = 46,
-					Tabs = { "All", "Passes", "Bundles" },
-					DefaultSelected = 1,
-					Columns = { "Item", "Price", "Buyer", "Status" },
-					Rows = {
-						{ Title = "VIP Season Pass", Values = { "R$ 499", "@zayd" }, Status = "Paid", Category = "Passes", StatusTone = "green" },
-						{ Title = "Obsidian Bundle", Values = { "R$ 1,250", "@nadia" }, Status = "Paid", Category = "Bundles", StatusTone = "green" },
-						{ Title = "2× Luck Boost", Values = { "R$ 199", "@omar" }, Status = "Active", Category = "Passes", StatusTone = "violet" },
-						{ Title = "Creator Starter", Values = { "R$ 350", "@lina" }, Status = "Pending", Category = "Bundles", StatusTone = "yellow" },
+				local pText = getPlayerCountText()
+				return slot:AddSegmentedDonutCard({
+					DefaultPage = 1,
+					Diameter = 114,
+					Thickness = 9,
+					Pages = {
+						{
+							Caption = "Execution Share",
+							Subtitle = "Global",
+							Value = formatNumber(globalRuns),
+							Segments = {
+								{ ratio = 36, color = Color3.fromHex("#C084FC") },
+								{ ratio = 24, color = Color3.fromHex("#8B5CF6") },
+								{ ratio = 18, color = Color3.fromHex("#45F09E") },
+								{ ratio = 12, color = Color3.fromHex("#60A5FA") },
+								{ ratio = 10, color = Color3.fromHex("#4C1D95") },
+							},
+						},
+						{
+							Caption = "Current Server",
+							Subtitle = "Players",
+							Value = pText,
+						},
+						{
+							Caption = "Your Device",
+							Subtitle = "Runs",
+							Value = formatNumber(userRuns),
+						},
 					},
 				})
 			end,
@@ -1330,342 +779,814 @@ ShopTab:AddBentoRow({
 	},
 })
 
--- 3) Release Notes workspace tab
-local NotesTab = Workspaces:AddTab({
-	Id = "notes_ui",
-	Name = "Release Notes",
-	Icon = "rocket",
-	Count = 3,
-	Badge = "v" .. Library.Version,
-	BadgeTone = "violet",
-	Description = "Changelog history, rollout toggles, and highlights for the latest TestLib build.",
-})
-
-NotesTab:AddBannerCard({
-	Caption = "TestLib v" .. Library.Version,
-	Title = "Motion & CardGrid",
-	Icon = "rocket",
-	Shimmer = true,
-	ActionLabel = "Dec 2026",
-	Badges = {
-		{ Text = "+Animations", Tone = "violet" },
-		{ Text = "Stable", Tone = "green" },
-	},
-	OnAction = function()
-		Window:Notify({ Title = "Build Info", Content = "Running TestLib v" .. Library.Version .. " (Dec 2026).", Type = "info", Duration = 2.5 })
-	end,
-})
-
-NotesTab:AddTabbedTable({
-	Title = "Changelog",
-	Icon = "file",
-	Height = 250,
-	RowHeight = 40,
-	Tabs = { "All", "Added", "Polish" },
-	DefaultSelected = 1,
-	Columns = { "Update", "Module", "Impact", "Type" },
-	Rows = {
-		{ Title = "Filterable CardGrid widget", Subtitle = "Responsive 2/3/4-column cards", Values = { "Widgets.lua", "High" }, Status = "Added", Category = "Added", StatusTone = "green" },
-		{ Title = "Spring motion & ripple suite", Subtitle = "Toggles, popovers, bell & badges", Values = { "Util.lua", "High" }, Status = "Added", Category = "Added", StatusTone = "green" },
-		{ Title = "Sliding sidebar drawer", Subtitle = "Smooth width collapse tween", Values = { "Library.lua", "Medium" }, Status = "Polish", Category = "Polish", StatusTone = "violet" },
-		{ Title = "Mobile badge & label legibility", Subtitle = "AutoLocalize off + larger sizes", Values = { "TabsBar.lua", "High" }, Status = "Polish", Category = "Polish", StatusTone = "blue" },
-	},
-})
-
-local NotesSec = NotesTab:AddSection({
-	Title = "Rollout Switches",
-	Subtitle = "Feature preview flags for upcoming builds",
-	Icon = "shield",
-	Badge = "Synced",
-	BadgeTone = "green",
+-- Row 5: Quick Copy & Launch Utilities
+local QuickDashSec = DashboardTab:AddSection({
+	Title = "Quick Utilities",
+	Subtitle = "One-tap map IDs, session summary & navigation",
+	Icon = "bolt",
 	Collapsible = true,
 	Glow = "subtle",
 })
-NotesSec:AddToggle({
-	Name = "Enable spring animations",
-	Description = "Smooth Back/Exponential transitions on popovers, tabs & controls.",
-	Icon = "sparkle",
-	IconTone = "violet",
-	Default = true,
-})
-NotesSec:AddButton({
-	Name = "Bump badge count",
-	Description = "Increment the Release Notes sidebar badge with a pop effect.",
-	Icon = "plus",
-	IconTone = "green",
-	ActionText = "+1 Count",
-	Callback = function()
-		NotesTab:SetCount((NotesTab.Count or 0) + 1)
-	end,
-})
-
--- ============================================================================
--- 2. Components Nav — Upgraded Glass Section Content Cards + Elements.lua
--- ============================================================================
-local Components = Window:AddNav({
-	Id = "components",
-	Icon = "layers",
-	Title = "Components",
-	Subtitle = "Interactive UI controls",
-	Badge = 8,
-})
-
-local InputsGroup = Components:AddGroup({ Id = "inputs", Title = "Controls" })
-local BasicControls = InputsGroup:AddTab({
-	Id = "basic_controls",
-	Name = "Input Controls",
-	Icon = "edit",
-	Count = 8,
-	Pinned = true,
-	Description = "Upgraded glass-bordered section cards with icon tiles, hover rails, spring animations, and JSON flags.",
-})
-
-local FormSec = BasicControls:AddSection({
-	Title = "General Inputs",
-	Subtitle = "Flag-backed form controls with JSON config support",
-	Icon = "filter",
-	Badge = "8 Active",
-	Collapsible = true,
-	Glow = "subtle",
-})
-FormSec:AddParagraph({
-	Title = "Open-Source Component Kit",
-	Content = "All controls support live callbacks, Flag identifiers for Window:SaveConfig() / LoadConfig(), and instant search from the header bar.",
-	Icon = "sparkle",
-	Tone = "violet",
-	Badge = "v" .. Library.Version,
-})
-FormSec:AddToggle({
-	Name = "Enable Notifications",
-	Description = "Display compact obsidian toast alerts and log them in the header bell popover.",
-	Icon = "bell",
-	IconTone = "yellow",
-	Tone = "amber",
-	Default = true,
-	Flag = "Notifications",
-})
-local timerSlider
-timerSlider = FormSec:AddSlider({
-	Name = "Refresh Interval",
-	Description = "Only 38min left",
-	Eyebrow = "SIBLING SQUAD",
-	Icon = "history",
-	IconTone = "violet",
-	Tone = "violet",
-	Min = 0,
-	Max = 60,
-	Default = 38,
-	Increment = 1,
-	Suffix = "m",
-	Flag = "RefreshInterval",
-	Callback = function(v)
-		if timerSlider then
-			timerSlider:SetDescription("Only " .. tostring(v) .. "min left")
-		end
-	end,
-})
-FormSec:AddDropdown({
-	Name = "Default Region",
-	Icon = "compass",
-	Options = { "US East", "EU Central", "Middle East", "Asia Pacific" },
-	Default = "Middle East",
-	Flag = "DefaultRegion",
-})
-FormSec:AddDropdown({
-	Name = "Visible Columns",
-	Icon = "layers",
-	Options = { "Date", "Amount", "Channel", "Status" },
-	Default = { "Date", "Amount", "Status" },
-	Multi = true,
-	Flag = "VisibleColumns",
-})
-FormSec:AddInput({
-	Name = "Project Name",
-	Icon = "edit",
-	Placeholder = "Enter title...",
-	Default = "Lunor UI",
-	Flag = "ProjectName",
-})
-FormSec:AddKeybind({
-	Name = "Quick Action Key",
-	Icon = "bolt",
-	IconTone = "yellow",
-	Default = Enum.KeyCode.F,
-	Flag = "QuickActionKey",
-	Callback = function()
-		Window:Notify({ Title = "Keybind Pressed", Content = "Quick Action hotkey triggered.", Duration = 2.5 })
-	end,
-})
-FormSec:AddLabel("Tip: Try searching any control name in the top-right Search bar.")
-
-local ToggleSliderSec = BasicControls:AddSection({
-	Title = "Frosted Toggles & Luminous Sliders",
-	Subtitle = "Tactile backlit glass switches with dot-matrix grip & glowing capsule sliders",
-	Icon = "sparkle",
-	Badge = "New v" .. Library.Version,
-	BadgeTone = "accent",
-	Glow = "subtle",
-})
-ToggleSliderSec:AddToggle({
-	Name = "Amber Glass Switch",
-	Description = "Warm backlit orange core with frosted dot-grip capsule (default).",
-	Icon = "bolt",
-	IconTone = "yellow",
-	Tone = "amber",
-	Default = true,
-	Flag = "ToggleAmber",
-})
-ToggleSliderSec:AddToggle({
-	Name = "Violet Glass Switch",
-	Description = "Electric violet backlit core matching dashboard accents.",
-	Icon = "sparkle",
-	IconTone = "violet",
-	Tone = "violet",
-	Default = true,
-	Flag = "ToggleViolet",
-})
-ToggleSliderSec:AddToggle({
-	Name = "Emerald Glass Switch",
-	Description = "Fresh mint-green backlit switch for live/sync states.",
-	Icon = "checkcircle",
-	IconTone = "green",
-	Tone = "green",
-	Default = false,
-	Flag = "ToggleGreen",
-})
-ToggleSliderSec:AddToggle({
-	Name = "Aurora Glass Switch",
-	Description = "Orchid-pink glass switch matching the Total Sales spotlight.",
-	Icon = "crown",
-	IconTone = "violet",
-	Tone = "aurora",
-	Default = true,
-	Flag = "ToggleAurora",
-})
-ToggleSliderSec:AddDivider("Sliders")
-ToggleSliderSec:AddSlider({
-	Name = "Session Timer",
-	Description = "Iridescent lavender capsule with soft trailing glow.",
-	Icon = "sparkle",
-	IconTone = "violet",
-	Tone = "violet",
-	Min = 0,
-	Max = 100,
-	Default = 18,
-	Suffix = "%",
-	Flag = "SliderViolet",
-})
-ToggleSliderSec:AddSlider({
-	Name = "Aurora Glow",
-	Description = "Pink-violet capsule intensity slider with pitch-mapped audio ticks.",
-	Icon = "crown",
-	IconTone = "violet",
-	Tone = "aurora",
-	Min = 0,
-	Max = 100,
-	Default = 64,
-	Suffix = "%",
-	Flag = "SliderAurora",
-})
-ToggleSliderSec:AddSlider({
-	Name = "Coolant Output",
-	Description = "Electric aqua luminous pill slider.",
-	Icon = "compass",
-	IconTone = "blue",
-	Tone = "cyan",
-	Min = 0,
-	Max = 100,
-	Default = 46,
-	Suffix = "%",
-	Flag = "SliderCyan",
-})
-
-local BtnStyleSec = BasicControls:AddSection({
-	Title = "Aurora Pill Buttons",
-	Subtitle = "Full-capsule mesh & iridescent gradient-outline buttons with send icon",
-	Icon = "send",
-	Badge = "8 Styles",
-	Glow = "subtle",
-})
-BtnStyleSec:AddButton({
-	Name = "Ice Azure Mesh",
-	Description = "Electric sky-blue to icy white & warm champagne gradient pill.",
-	Icon = "send",
-	IconTone = "blue",
-	ActionText = "Start Now",
-	ActionTone = "ice",
-	Callback = function()
-		Window:Notify({ Title = "Ice Mesh", Content = "Azure champagne pill pressed.", Type = "info", Duration = 2.4 })
-	end,
-})
-BtnStyleSec:AddButton({
-	Name = "Mint Orchid Mesh",
-	Description = "Luminous aqua-mint fading into soft pastel orchid.",
-	Icon = "sparkle",
+QuickDashSec:AddButton({
+	Name = "Open Auto Farm",
+	Description = "Jump directly to the main automation controls.",
+	Icon = "rocket",
 	IconTone = "green",
 	ActionText = "Start Now",
 	ActionTone = "mint",
 	Callback = function()
-		Window:Notify({ Title = "Mint Mesh", Content = "Aqua-orchid pill pressed.", Type = "success", Duration = 2.4 })
+		Window:SelectTab("auto_farm")
 	end,
 })
-BtnStyleSec:AddButton({
-	Name = "Cyber Aurora Mesh",
-	Description = "Teal, electric violet & deep obsidian glass capsule.",
-	Icon = "bolt",
-	IconTone = "violet",
-	ActionText = "Start Now",
-	ActionTone = "cyber",
-	Callback = function()
-		Window:Notify({ Title = "Cyber Mesh", Content = "Teal-violet pill pressed.", Type = "aurora", Duration = 2.4 })
-	end,
-})
-BtnStyleSec:AddButton({
-	Name = "Rose Prism Outline",
-	Description = "Pitch-dark pill with mint-butter-rose gradient border.",
-	Icon = "crown",
-	IconTone = "red",
-	ActionText = "Start Now",
-	ActionTone = "rose_prism",
-	Callback = function()
-		Window:Notify({ Title = "Rose Prism", Content = "Iridescent outline pill pressed.", Type = "aurora", Duration = 2.4 })
-	end,
-})
-BtnStyleSec:AddButton({
-	Name = "Smoky Copper Glass",
-	Description = "Matte frosted obsidian with soft sage, copper & plum bloom.",
-	Icon = "layers",
-	IconTone = "yellow",
-	ActionText = "Start Now",
-	ActionTone = "smoky",
-	Callback = function()
-		Window:Notify({ Title = "Smoky Glass", Content = "Warm frosted pill pressed.", Type = "warning", Duration = 2.4 })
-	end,
-})
-BtnStyleSec:AddButton({
-	Name = "Prism Dark Outline",
-	Description = "Obsidian capsule with lavender-to-azure hairline stroke (default).",
-	Icon = "compass",
+QuickDashSec:AddButton({
+	Name = "Copy Full Session Summary",
+	Description = "Copy map name, PlaceId, JobId, username & script version.",
+	Icon = "copy",
 	IconTone = "blue",
-	ActionText = "Start Now",
-	ActionTone = "prism",
+	ActionText = "Copy Info",
+	ActionTone = "ice",
 	Callback = function()
-		Window:Notify({ Title = "Prism Outline", Content = "Default iridescent pill pressed.", Type = "info", Duration = 2.4 })
+		local summary = string.format(
+			"%s %s | Map: %s (%d) | Job: %s | User: @%s (%d) | Runs: %d",
+			SCRIPT_META.Name, SCRIPT_META.Version, mapName, placeId, jobId, userName, userId, userRuns
+		)
+		local ok = tryCopyClipboard(summary, "Summary")
+		print("[Session Summary]", summary)
+		notify({
+			Title = ok and "Summary Copied" or "Summary Printed",
+			Content = mapName .. " • " .. SCRIPT_META.Version,
+			Type = "success",
+			Duration = 2.4,
+		})
 	end,
 })
 
-local NotifTab = InputsGroup:AddTab({
+-- Helper to refresh all live Dashboard labels safely
+refreshDashboardStats = function()
+	currentPing = readPingMs()
+	local uptime = formatDuration((os.clock and os.clock() or 0) - sessionStart)
+	local pText = getPlayerCountText()
+	local activeCount = countActiveFeatures()
+
+	if heroCard then
+		heroCard:SetTitle(mapName)
+		heroCard:SetCaption("Active Map")
+	end
+	if statusBanner then
+		statusBanner:SetTitle(mapName)
+	end
+	if infoTable then
+		infoTable:SetRows(buildInfoRows())
+	end
+	if kpiGrid and kpiGrid.Instance then
+		local mTile = kpiGrid.Instance:FindFirstChild("Card_kpi_modules", true)
+		if mTile then
+			local ttl = mTile:FindFirstChild("Title")
+			if ttl and ttl:IsA("TextLabel") then
+				ttl.Text = string.format("%d / %d Active", activeCount, math.max(1, totalTrackedFeatures))
+			end
+		end
+		local sTile = kpiGrid.Instance:FindFirstChild("Card_kpi_session", true)
+		if sTile then
+			local ttl = sTile:FindFirstChild("Title")
+			if ttl and ttl:IsA("TextLabel") then
+				ttl.Text = tostring(currentFps) .. " FPS"
+			end
+			local sub = sTile:FindFirstChild("Subtitle")
+			if sub and sub:IsA("TextLabel") then
+				sub.Text = "Players: " .. pText
+			end
+			local tag = sTile:FindFirstChild("Tag")
+			if tag and tag:IsA("TextLabel") then
+				tag.Text = tostring(currentPing) .. "ms"
+			end
+			local meta = sTile:FindFirstChild("Price")
+			if meta and meta:IsA("TextLabel") then
+				meta.Text = "Uptime " .. uptime
+			end
+		end
+	end
+end
+
+-- Real lightweight FPS sampler (uses RunService.RenderStepped via pcall)
+pcall(function()
+	local RunService = game:GetService("RunService")
+	local frames, lastSample = 0, os.clock and os.clock() or 0
+	if RunService and RunService.RenderStepped then
+		Window.maid:Give(RunService.RenderStepped:Connect(function()
+			frames += 1
+			local now = os.clock and os.clock() or lastSample
+			local dt = now - lastSample
+			if dt >= 1.0 then
+				currentFps = math.clamp(math.floor((frames / dt) + 0.5), 1, 999)
+				frames = 0
+				lastSample = now
+			end
+		end))
+	end
+end)
+
+-- Fetch real live map name safely without blocking UI startup
+if MarketplaceService and placeId > 0 then
+	task.spawn(function()
+		local okInfo, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, placeId)
+		if okInfo and type(info) == "table" and info.Name and info.Name ~= "" then
+			mapName = info.Name
+			refreshDashboardStats()
+		end
+	end)
+end
+
+-- Live FPS / uptime / player count updates (stops cleanly when Window is destroyed)
+local alive = true
+Window.Gui.Destroying:Once(function()
+	alive = false
+end)
+pcall(function()
+	if Players.PlayerAdded then
+		Window.maid:Give(Players.PlayerAdded:Connect(function()
+			refreshDashboardStats()
+		end))
+	end
+	if Players.PlayerRemoving then
+		Window.maid:Give(Players.PlayerRemoving:Connect(function()
+			refreshDashboardStats()
+		end))
+	end
+end)
+task.delay(2, function()
+	local function tickStats()
+		if not alive or not Window.Gui.Parent then
+			return
+		end
+		refreshDashboardStats()
+		task.delay(3, tickStats)
+	end
+	tickStats()
+end)
+
+-- ============================================================================
+-- Core Script Feature Tabs (clean template callbacks ready for your logic)
+-- ============================================================================
+local ScriptGroup = MainNav:AddGroup({ Id = "script_group", Title = "Features" })
+
+-- 1) Auto Farm Tab
+local FarmTab = ScriptGroup:AddTab({
+	Id = "auto_farm",
+	Name = "Auto Farm",
+	Icon = "rocket",
+	Count = 7,
+	Pinned = true,
+	Badge = "Core",
+	BadgeTone = "green",
+	Description = "Primary automation controls — connect your game loop inside each callback.",
+})
+
+local FarmMainSec = FarmTab:AddSection({
+	Title = "Main Automation",
+	Subtitle = "Toggle master farm state, mode & targeting rules",
+	Icon = "rocket",
+	Badge = "Ready",
+	BadgeTone = "green",
+	Glow = "subtle",
+})
+local autoFarmToggle = FarmMainSec:AddToggle({
+	Name = "Auto Farm",
+	Description = "Master switch for your main farming routine.",
+	Icon = "rocket",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = false,
+	Flag = "AutoFarm",
+	Callback = trackFeature("AutoFarm", false, function(on)
+		-- TODO: start / stop your game's main farm loop here
+		notify({
+			Title = "Auto Farm",
+			Content = on and "Farming routine started." or "Farming routine paused.",
+			Type = on and "success" or "info",
+			Duration = 2,
+		})
+	end),
+})
+FarmMainSec:AddDropdown({
+	Name = "Farm Mode",
+	Description = "Choose which activity the farm cycle prioritizes.",
+	Icon = "filter",
+	Options = { "Nearest Target", "Quests", "Bosses", "Chests", "Resources" },
+	Default = "Nearest Target",
+	Flag = "FarmMode",
+})
+FarmMainSec:AddDropdown({
+	Name = "Target Priority",
+	Description = "Sorting rule when selecting the next target.",
+	Icon = "compass",
+	Options = { "Closest First", "Lowest HP", "Highest Reward", "Random" },
+	Default = "Closest First",
+	Flag = "TargetPriority",
+})
+local farmDistSlider
+farmDistSlider = FarmMainSec:AddSlider({
+	Name = "Farm Distance",
+	Description = "Keep 8 studs offset",
+	Icon = "compass",
+	IconTone = "violet",
+	Tone = "violet",
+	Min = 2,
+	Max = 40,
+	Default = 8,
+	Increment = 1,
+	Suffix = "m",
+	Flag = "FarmDistance",
+	Callback = function(v)
+		if farmDistSlider then
+			farmDistSlider:SetDescription("Keep " .. tostring(v) .. " studs offset")
+		end
+	end,
+})
+FarmMainSec:AddSlider({
+	Name = "Cycle Speed",
+	Description = "Delay in seconds between farm actions.",
+	Icon = "pulse",
+	IconTone = "violet",
+	Tone = "aurora",
+	Min = 0.1,
+	Max = 3.0,
+	Default = 0.5,
+	Increment = 0.1,
+	Suffix = "s",
+	Flag = "FarmDelay",
+})
+
+local FarmExtrasSec = FarmTab:AddSection({
+	Title = "Auto Helpers",
+	Subtitle = "Secondary loops for quests, loot pickup & selling",
+	Icon = "sparkle",
+	Collapsible = true,
+	Glow = "subtle",
+})
+FarmExtrasSec:AddToggle({
+	Name = "Auto Quest",
+	Description = "Automatically accept & claim matching area quests.",
+	Icon = "checkcircle",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = false,
+	Flag = "AutoQuest",
+	Callback = trackFeature("AutoQuest", false),
+})
+FarmExtrasSec:AddToggle({
+	Name = "Auto Collect Drops",
+	Description = "Pick up nearby coins, gems, chests & orbs.",
+	Icon = "bag",
+	IconTone = "green",
+	Tone = "green",
+	Default = false,
+	Flag = "AutoCollect",
+	Callback = trackFeature("AutoCollect", false),
+})
+FarmExtrasSec:AddToggle({
+	Name = "Auto Sell / Store",
+	Description = "Clear inventory automatically when backpack fills up.",
+	Icon = "box",
+	IconTone = "blue",
+	Tone = "cyan",
+	Default = false,
+	Flag = "AutoSell",
+	Callback = trackFeature("AutoSell", false),
+})
+FarmExtrasSec:AddDivider("Actions")
+FarmExtrasSec:AddButton({
+	Name = "Run Single Cycle",
+	Description = "Trigger one manual farm step for testing.",
+	Icon = "play",
+	IconTone = "green",
+	ActionText = "Run Once",
+	ActionTone = "mint",
+	Callback = function()
+		notify({ Title = "Farm Step", Content = "Executed single test cycle.", Type = "info", Duration = 2 })
+	end,
+})
+FarmExtrasSec:AddButton({
+	Name = "Emergency Stop",
+	Description = "Disable Auto Farm immediately.",
+	Icon = "close",
+	IconTone = "red",
+	ActionText = "Stop",
+	ActionTone = "rose_prism",
+	Callback = function()
+		autoFarmToggle:SetValue(false)
+		notify({ Title = "Stopped", Content = "Auto Farm disabled.", Type = "warning", Duration = 2 })
+	end,
+})
+
+-- 2) Combat Tab
+local CombatTab = ScriptGroup:AddTab({
+	Id = "combat",
+	Name = "Combat",
+	Icon = "bolt",
+	Count = 6,
+	Pinned = true,
+	Description = "Configure auto-attack, skill rotation, parry timing, and survival thresholds.",
+})
+
+local CombatSec = CombatTab:AddSection({
+	Title = "Attack & Skills",
+	Subtitle = "Automated combat triggers and key rotation",
+	Icon = "bolt",
+	Glow = "subtle",
+})
+CombatSec:AddToggle({
+	Name = "Auto Attack",
+	Description = "Continuously fire primary weapon attack on active target.",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = false,
+	Flag = "AutoAttack",
+	Callback = trackFeature("AutoAttack", false),
+})
+CombatSec:AddDropdown({
+	Name = "Auto Skills",
+	Description = "Select which ability slots rotate automatically.",
+	Icon = "layers",
+	Options = { "Z — Primary", "X — Burst", "C — Area", "V — Ultimate", "F — Special" },
+	Default = { "Z — Primary", "X — Burst" },
+	Multi = true,
+	Flag = "AutoSkills",
+})
+CombatSec:AddDropdown({
+	Name = "Weapon Slot",
+	Icon = "tag",
+	Options = { "Melee", "Sword", "Ranged", "Magic" },
+	Default = "Sword",
+	Flag = "WeaponSlot",
+})
+CombatSec:AddToggle({
+	Name = "Auto Parry / Dodge",
+	Description = "Enable defensive timing handler during combat.",
+	Icon = "shield",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = false,
+	Flag = "AutoParry",
+	Callback = trackFeature("AutoParry", false),
+})
+CombatSec:AddSlider({
+	Name = "Skill Rotation Delay",
+	Description = "Interval between casting queued abilities.",
+	Icon = "history",
+	IconTone = "violet",
+	Tone = "aurora",
+	Min = 0.1,
+	Max = 5.0,
+	Default = 0.8,
+	Increment = 0.1,
+	Suffix = "s",
+	Flag = "SkillDelay",
+})
+
+local SurvSec = CombatTab:AddSection({
+	Title = "Survival",
+	Subtitle = "Low-HP safety threshold and auto-heal toggle",
+	Icon = "heart",
+	Collapsible = true,
+	Glow = "subtle",
+})
+SurvSec:AddToggle({
+	Name = "Auto Heal / Potion",
+	Description = "Trigger healing callback when HP drops below threshold.",
+	Icon = "heart",
+	IconTone = "green",
+	Tone = "green",
+	Default = false,
+	Flag = "AutoHeal",
+	Callback = trackFeature("AutoHeal", false),
+})
+SurvSec:AddSlider({
+	Name = "Safe HP Threshold",
+	Description = "Retreat or heal when health falls below this percent.",
+	Icon = "shield",
+	IconTone = "blue",
+	Tone = "cyan",
+	Min = 5,
+	Max = 90,
+	Default = 30,
+	Increment = 5,
+	Suffix = "%",
+	Flag = "SafeHP",
+})
+
+-- 3) Player Tab
+local PlayerTab = ScriptGroup:AddTab({
+	Id = "player",
+	Name = "Player",
+	Icon = "user",
+	Count = 5,
+	Description = "Local character preferences, camera FOV, and idle utility hooks.",
+})
+
+local MoveSec = PlayerTab:AddSection({
+	Title = "Character & Camera",
+	Subtitle = "Attach your own game-specific movement handlers",
+	Icon = "user",
+	Glow = "subtle",
+})
+MoveSec:AddToggle({
+	Name = "Custom Speed Hook",
+	Description = "Enable custom movement speed state.",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = false,
+	Flag = "SpeedEnabled",
+	Callback = trackFeature("SpeedEnabled", false),
+})
+MoveSec:AddSlider({
+	Name = "Walk Speed Value",
+	Description = "Target speed value passed to your movement handler.",
+	Icon = "rocket",
+	IconTone = "violet",
+	Tone = "violet",
+	Min = 16,
+	Max = 120,
+	Default = 16,
+	Increment = 1,
+	Flag = "WalkSpeed",
+})
+MoveSec:AddToggle({
+	Name = "Custom Jump Hook",
+	Description = "Enable custom jump power state.",
+	Icon = "arrowup",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = false,
+	Flag = "JumpEnabled",
+	Callback = trackFeature("JumpEnabled", false),
+})
+MoveSec:AddSlider({
+	Name = "Jump Power Value",
+	Description = "Target jump power value passed to your handler.",
+	Icon = "arrowup",
+	IconTone = "blue",
+	Tone = "cyan",
+	Min = 50,
+	Max = 200,
+	Default = 50,
+	Increment = 5,
+	Flag = "JumpPower",
+})
+MoveSec:AddSlider({
+	Name = "Camera Field of View",
+	Description = "Adjusts CurrentCamera.FieldOfView in real time.",
+	Icon = "eye",
+	IconTone = "violet",
+	Tone = "aurora",
+	Min = 50,
+	Max = 120,
+	Default = 70,
+	Increment = 1,
+	Suffix = "°",
+	Flag = "CameraFOV",
+	Callback = function(fov)
+		pcall(function()
+			if Workspace.CurrentCamera then
+				Workspace.CurrentCamera.FieldOfView = fov
+			end
+		end)
+	end,
+})
+MoveSec:AddToggle({
+	Name = "Idle Session Guard",
+	Description = "Track idle timer state for long sessions.",
+	Icon = "history",
+	IconTone = "green",
+	Tone = "green",
+	Default = true,
+	Flag = "IdleGuard",
+	Callback = trackFeature("IdleGuard", true),
+})
+
+-- 4) Teleport Tab
+local TeleportTab = ScriptGroup:AddTab({
+	Id = "teleport",
+	Name = "Teleport",
+	Icon = "compass",
+	Count = 6,
+	Description = "Zone selector and one-tap saved waypoint cards.",
+})
+
+local TpSec = TeleportTab:AddSection({
+	Title = "Zone Navigation",
+	Subtitle = "Select a destination and travel method",
+	Icon = "compass",
+	Glow = "subtle",
+})
+local zoneDrop = TpSec:AddDropdown({
+	Name = "Destination Zone",
+	Icon = "compass",
+	Options = { "Spawn Lobby", "Starter Island", "Crystal Cave", "Volcano Peak", "Sky Citadel", "Boss Arena" },
+	Default = "Spawn Lobby",
+	Flag = "SelectedZone",
+})
+TpSec:AddDropdown({
+	Name = "Travel Mode",
+	Icon = "rocket",
+	Options = { "Instant CFrame", "Smooth Tween" },
+	Default = "Smooth Tween",
+	Flag = "TravelMode",
+})
+TpSec:AddSlider({
+	Name = "Tween Speed",
+	Description = "Studs per second when using Smooth Tween mode.",
+	Icon = "pulse",
+	IconTone = "blue",
+	Tone = "cyan",
+	Min = 50,
+	Max = 400,
+	Default = 180,
+	Increment = 10,
+	Suffix = " s/s",
+	Flag = "TweenSpeed",
+})
+TpSec:AddButton({
+	Name = "Teleport to Selected Zone",
+	Description = "Runs your teleport handler for the chosen zone.",
+	Icon = "send",
+	IconTone = "blue",
+	ActionText = "Teleport",
+	ActionTone = "ice",
+	Callback = function()
+		-- TODO: move character to zone CFrame table
+		notify({
+			Title = "Teleport",
+			Content = "Traveling to " .. tostring(zoneDrop:GetValue()) .. ".",
+			Type = "info",
+			Duration = 2.2,
+		})
+	end,
+})
+
+TeleportTab:AddCardGrid({
+	Title = "Quick Waypoints",
+	Subtitle = "Tap any card to trigger a zone callback",
+	Columns = 3,
+	CardHeight = 132,
+	Gap = 10,
+	Items = {
+		{ Id = "wp_spawn", Title = "Spawn Lobby", Subtitle = "Main safe zone & teleporter hub.", Icon = "home", Tone = "violet", Tag = "Safe", Meta = "Zone 1", ActionText = "Go" },
+		{ Id = "wp_shop", Title = "Item Shop NPC", Subtitle = "Upgrades, gear & daily stock.", Icon = "bag", Tone = "green", Tag = "NPC", Meta = "Zone 1", ActionText = "Go" },
+		{ Id = "wp_quest", Title = "Quest Board", Subtitle = "Accept & claim active missions.", Icon = "checkcircle", Tone = "blue", Tag = "Quest", Meta = "Zone 2", ActionText = "Go" },
+		{ Id = "wp_cave", Title = "Crystal Cave", Subtitle = "Mid-tier resource & chest route.", Icon = "sparkle", Tone = "violet", Tag = "Farm", Meta = "Zone 3", ActionText = "Go" },
+		{ Id = "wp_boss", Title = "Boss Gate", Subtitle = "Raid entrance & spawn timer.", Icon = "crown", Tone = "red", Tag = "Boss", Meta = "Zone 5", ActionText = "Go" },
+		{ Id = "wp_vault", Title = "Storage Vault", Subtitle = "Deposit items & manage trades.", Icon = "box", Tone = "yellow", Tag = "Bank", Meta = "Zone 1", ActionText = "Go" },
+	},
+	OnItemClick = function(item)
+		notify({ Title = item.Title, Content = "Waypoint callback triggered (" .. item.Meta .. ").", Type = "success", Duration = 2 })
+	end,
+})
+
+-- 5) Shop & Visuals Tab
+local VisualsTab = ScriptGroup:AddTab({
+	Id = "visuals_shop",
+	Name = "Shop & Visuals",
+	Icon = "bag",
+	Count = 6,
+	Description = "On-screen target markers, render distance, and quick auto-buy toggles.",
+})
+
+local VisSec = VisualsTab:AddSection({
+	Title = "Visual Overlays",
+	Subtitle = "Toggle clean indicator labels and draw distance",
+	Icon = "eye",
+	Glow = "subtle",
+})
+VisSec:AddToggle({
+	Name = "Target Highlights",
+	Description = "Highlight active quest targets & bosses.",
+	Icon = "eye",
+	IconTone = "violet",
+	Tone = "aurora",
+	Default = false,
+	Flag = "VisTargets",
+	Callback = trackFeature("VisTargets", false),
+})
+VisSec:AddToggle({
+	Name = "Chest & Drop Markers",
+	Description = "Display markers on spawned chests and loot drops.",
+	Icon = "box",
+	IconTone = "yellow",
+	Tone = "amber",
+	Default = false,
+	Flag = "VisChests",
+	Callback = trackFeature("VisChests", false),
+})
+VisSec:AddToggle({
+	Name = "Distance Labels",
+	Description = "Show stud distance under active markers.",
+	Icon = "compass",
+	IconTone = "blue",
+	Tone = "cyan",
+	Default = false,
+	Flag = "VisDistance",
+	Callback = trackFeature("VisDistance", false),
+})
+VisSec:AddSlider({
+	Name = "Max Render Range",
+	Description = "Hide indicators beyond this distance.",
+	Icon = "eye",
+	IconTone = "blue",
+	Tone = "cyan",
+	Min = 50,
+	Max = 2000,
+	Default = 500,
+	Increment = 50,
+	Suffix = "m",
+	Flag = "VisRange",
+})
+
+VisualsTab:AddCardGrid({
+	Title = "Auto-Buy Upgrades",
+	Subtitle = "Toggle automatic purchases when currency is ready",
+	Columns = 3,
+	CardHeight = 128,
+	Gap = 10,
+	Tabs = { "All", "Boosts", "Gear" },
+	Items = {
+		{ Id = "buy_energy", Title = "Energy Pack", Subtitle = "Auto restock stamina boost.", Category = "Boosts", Icon = "bolt", Tone = "yellow", Tag = "Boost", Meta = "500 Coins", Toggleable = true, Active = false, ActionText = "Enable", ActiveActionText = "Auto On" },
+		{ Id = "buy_luck", Title = "Luck Charm", Subtitle = "Keep 2× drop charm active.", Category = "Boosts", Icon = "sparkle", Tone = "violet", Tag = "2× Drop", Meta = "1,200 Coins", Toggleable = true, Active = false, ActionText = "Enable", ActiveActionText = "Auto On" },
+		{ Id = "buy_bag", Title = "Storage +50", Subtitle = "Upgrade backpack slot tier.", Category = "Gear", Icon = "bag", Tone = "green", Tag = "Tier", Meta = "2,500 Coins", Toggleable = true, Active = false, ActionText = "Enable", ActiveActionText = "Auto On" },
+	},
+	OnItemClick = function(item, active)
+		notify({
+			Title = item.Title,
+			Content = active and "Auto-buy enabled." or "Auto-buy disabled.",
+			Type = active and "success" or "info",
+			Duration = 2,
+		})
+	end,
+})
+
+-- 6) Misc Tab
+local MiscTab = ScriptGroup:AddTab({
+	Id = "misc",
+	Name = "Misc",
+	Icon = "layers",
+	Count = 5,
+	Description = "Codes, silent toast mode, server IDs, and webhook placeholder.",
+})
+
+local MiscSec = MiscTab:AddSection({
+	Title = "Utilities & Codes",
+	Subtitle = "General quality-of-life script controls",
+	Icon = "layers",
+	Glow = "subtle",
+})
+MiscSec:AddToggle({
+	Name = "Silent Mode (Hide Toasts)",
+	Description = "Suppress non-critical notification popups while farming.",
+	Icon = "bell",
+	IconTone = "violet",
+	Tone = "violet",
+	Default = false,
+	Flag = "SilentMode",
+	Callback = function(v)
+		silentToasts = v == true
+		if not silentToasts then
+			Window:Notify({ Title = "Notifications Active", Content = "Toast alerts are visible again.", Type = "info", Duration = 2 })
+		end
+	end,
+})
+MiscSec:AddToggle({
+	Name = "Auto Rejoin Flag",
+	Description = "Store preference for reconnecting on disconnect.",
+	Icon = "refresh",
+	IconTone = "green",
+	Tone = "green",
+	Default = false,
+	Flag = "AutoRejoin",
+	Callback = trackFeature("AutoRejoin", false),
+})
+local codeInput = MiscSec:AddInput({
+	Name = "Promo Code",
+	Icon = "tag",
+	Placeholder = "Enter code...",
+	Flag = "PromoCode",
+})
+MiscSec:AddButton({
+	Name = "Redeem Code",
+	Description = "Send entered code to your game's redeem Remote.",
+	Icon = "send",
+	IconTone = "violet",
+	ActionText = "Redeem",
+	ActionTone = "cyber",
+	Callback = function()
+		local code = codeInput:GetValue()
+		if code == "" then
+			notify({ Title = "Empty Code", Content = "Type a promo code first.", Type = "warning", Duration = 2, Force = true })
+			return
+		end
+		notify({ Title = "Redeem Queued", Content = "Submitted code: " .. tostring(code), Type = "success", Duration = 2.2, Force = true })
+	end,
+})
+MiscSec:AddInput({
+	Name = "Webhook URL",
+	Icon = "link",
+	Placeholder = "https://...",
+	Flag = "WebhookUrl",
+})
+MiscSec:AddButton({
+	Name = "Copy Server Job ID",
+	Description = "Copy the current JobId to share or rejoin this server.",
+	Icon = "copy",
+	IconTone = "blue",
+	ActionText = "Copy",
+	ActionTone = "prism",
+	Callback = function()
+		local ok = tryCopyClipboard(jobId, "Job ID")
+		notify({ Title = ok and "Copied" or "Job ID", Content = shortJobId, Type = "info", Duration = 2, Force = true })
+	end,
+})
+
+-- ============================================================================
+-- 2. UI Kit Nav — Reference Gallery for Buttons, Toggles, Sliders & Toasts
+-- ============================================================================
+local KitNav = Window:AddNav({
+	Id = "uikit",
+	Icon = "sparkle",
+	Title = "UI Kit",
+	Subtitle = "Component styles",
+	Badge = 8,
+})
+
+local KitGroup = KitNav:AddGroup({ Id = "kit_controls", Title = "Styles" })
+local GalleryTab = KitGroup:AddTab({
+	Id = "style_gallery",
+	Name = "Style Gallery",
+	Icon = "sparkle",
+	Count = 8,
+	Pinned = true,
+	Description = "Live preview of every built-in Toggle, Slider, and Aurora Pill Button tone.",
+})
+
+local GalleryBtnSec = GalleryTab:AddSection({
+	Title = "Aurora Pill Buttons",
+	Subtitle = "Use ActionTone = 'ice' | 'mint' | 'cyber' | 'aurora' | 'rose_prism' | 'smoky' | 'prism' | 'green'",
+	Icon = "send",
+	Badge = "8 Styles",
+	Glow = "subtle",
+})
+for _, entry in ipairs({
+	{ name = "Ice Azure Mesh", tone = "ice", ic = "blue", desc = "Electric sky-blue to icy white & champagne." },
+	{ name = "Mint Orchid Mesh", tone = "mint", ic = "green", desc = "Luminous aqua-mint to pastel orchid." },
+	{ name = "Cyber Aurora Mesh", tone = "cyber", ic = "violet", desc = "Teal, electric violet & obsidian." },
+	{ name = "Aurora Pearl Mesh", tone = "aurora", ic = "violet", desc = "Soft pearlescent pastel mesh (primary)." },
+	{ name = "Rose Prism Outline", tone = "rose_prism", ic = "red", desc = "Dark capsule with mint-butter-rose border." },
+	{ name = "Smoky Copper Glass", tone = "smoky", ic = "yellow", desc = "Frosted obsidian with warm copper bloom." },
+	{ name = "Prism Dark Outline", tone = "prism", ic = "blue", desc = "Dark capsule with lavender-azure border." },
+	{ name = "Emerald Outline", tone = "green", ic = "green", desc = "Dark emerald glass with mint border." },
+}) do
+	GalleryBtnSec:AddButton({
+		Name = entry.name,
+		Description = entry.desc,
+		Icon = "send",
+		IconTone = entry.ic,
+		ActionText = "Start Now",
+		ActionTone = entry.tone,
+		Callback = function()
+			notify({ Title = entry.name, Content = "ActionTone = '" .. entry.tone .. "'", Type = "info", Duration = 2, Force = true })
+		end,
+	})
+end
+
+local GalleryTogSec = GalleryTab:AddSection({
+	Title = "Frosted Toggles & Luminous Sliders",
+	Subtitle = "100% pure concentric Luau capsules — zero external images",
+	Icon = "bolt",
+	Collapsible = true,
+	Glow = "subtle",
+})
+GalleryTogSec:AddToggle({ Name = "Amber (default)", Tone = "amber", Icon = "bolt", IconTone = "yellow", Default = true })
+GalleryTogSec:AddToggle({ Name = "Violet", Tone = "violet", Icon = "sparkle", IconTone = "violet", Default = true })
+GalleryTogSec:AddToggle({ Name = "Green", Tone = "green", Icon = "checkcircle", IconTone = "green", Default = false })
+GalleryTogSec:AddToggle({ Name = "Aurora", Tone = "aurora", Icon = "crown", IconTone = "violet", Default = true })
+GalleryTogSec:AddToggle({ Name = "Cyan", Tone = "cyan", Icon = "compass", IconTone = "blue", Default = true })
+GalleryTogSec:AddDivider("Sliders")
+GalleryTogSec:AddSlider({ Name = "Violet Capsule", Tone = "violet", Min = 0, Max = 100, Default = 38, Suffix = "%" })
+GalleryTogSec:AddSlider({ Name = "Aurora Capsule", Tone = "aurora", Min = 0, Max = 100, Default = 64, Suffix = "%" })
+GalleryTogSec:AddSlider({ Name = "Cyan Capsule", Tone = "cyan", Min = 0, Max = 100, Default = 46, Suffix = "%" })
+
+local NotifTab = KitGroup:AddTab({
 	Id = "notifications",
 	Name = "Notifications",
 	Icon = "bell",
 	Count = 6,
 	Pinned = true,
-	Description = "Trigger styled obsidian-glass toasts, test corner anchoring, and inspect the bell popover.",
+	Description = "Test compact obsidian-glass toasts, stack corners, and the bell popover.",
 })
 
 local ToastSec = NotifTab:AddSection({
-	Title = "Toast Variants",
-	Subtitle = "Obsidian glass toasts with tinted wash, icon tile, tag pill & inset progress",
+	Title = "Compact Toast Tester",
+	Subtitle = "244px floating cards with icon tile, tag pill & 2px progress bar",
 	Icon = "bell",
 	Badge = "Live",
 	BadgeTone = "green",
@@ -1673,188 +1594,57 @@ local ToastSec = NotifTab:AddSection({
 })
 ToastSec:AddDropdown({
 	Name = "Stack Corner",
-	Description = "Choose which corner floating notifications appear in.",
 	Icon = "compass",
 	Options = { "BottomRight", "TopRight", "BottomLeft", "TopLeft" },
 	Default = "BottomRight",
 	Flag = "NotifyPosition",
 	Callback = function(pos)
 		Window:SetNotifyPosition(pos)
-		Window:Notify({ Title = "Position Updated", Content = "Toasts now anchor to " .. tostring(pos) .. ".", Type = "info", Duration = 2.5 })
+		Window:Notify({ Title = "Corner Updated", Content = "Anchored to " .. tostring(pos) .. ".", Type = "info", Duration = 2.2 })
 	end,
 })
-ToastSec:AddDivider("Variants")
+ToastSec:AddButton({ Name = "Info Toast", Icon = "sparkle", IconTone = "violet", ActionText = "Send", ActionTone = "cyber", Callback = function() Window:Notify({ Title = "Information", Content = "Sync completed normally.", Type = "info" }) end })
+ToastSec:AddButton({ Name = "Success Toast", Icon = "checkcircle", IconTone = "green", ActionText = "Send", ActionTone = "green", Callback = function() Window:Notify({ Title = "Saved", Content = "Profile persisted cleanly.", Type = "success" }) end })
+ToastSec:AddButton({ Name = "Warning Toast", Icon = "alert", IconTone = "yellow", ActionText = "Send", ActionTone = "smoky", Callback = function() Window:Notify({ Title = "High Ping", Content = "Server latency above 150ms.", Type = "warning" }) end })
+ToastSec:AddButton({ Name = "Error Toast", Icon = "close", IconTone = "red", ActionText = "Send", ActionTone = "rose_prism", Callback = function() Window:Notify({ Title = "Retry Needed", Content = "Action timed out.", Type = "error", ActionText = "Retry", OnAction = function() Window:Notify({ Title = "Recovered", Content = "Completed on retry.", Type = "success", Duration = 2 }) end }) end })
+ToastSec:AddButton({ Name = "Aurora Toast", Icon = "crown", IconTone = "violet", ActionText = "Preview", ActionTone = "aurora", Callback = function() Window:Notify({ Title = SCRIPT_META.Name, Content = "Dashboard & Auto Farm ready.", Type = "aurora", Icon = "crown", ActionText = "Dashboard", OnAction = function() Window:SelectTab("dashboard") end }) end })
 ToastSec:AddButton({
-	Name = "Info Toast",
-	Description = "Soft electric-violet top wash, sparkle icon tile & tag pill.",
-	Icon = "sparkle",
-	IconTone = "violet",
-	ActionText = "Send",
-	ActionTone = "accent",
-	Callback = function()
-		Window:Notify({ Title = "Information", Content = "Background sync completed normally.", Type = "info" })
-	end,
-})
-ToastSec:AddButton({
-	Name = "Success Toast",
-	Description = "Emerald glass wash with check-circle icon tile.",
-	Icon = "checkcircle",
-	IconTone = "green",
-	ActionText = "Send",
-	ActionTone = "green",
-	Callback = function()
-		Window:Notify({ Title = "Saved", Content = "All changes were persisted cleanly.", Type = "success" })
-	end,
-})
-ToastSec:AddButton({
-	Name = "Warning Toast",
-	Description = "Warm amber glass wash with alert icon tile.",
-	Icon = "alert",
-	IconTone = "yellow",
-	ActionText = "Send",
-	ActionTone = "smoky",
-	Callback = function()
-		Window:Notify({ Title = "High Load", Content = "Region queue reached 85% capacity.", Type = "warning" })
-	end,
-})
-ToastSec:AddButton({
-	Name = "Error Toast",
-	Description = "Soft crimson glass wash with inline Retry action pill.",
-	Icon = "close",
-	IconTone = "red",
-	ActionText = "Send",
-	ActionTone = "rose_prism",
-	Callback = function()
-		Window:Notify({
-			Title = "Connection Lost",
-			Content = "Could not reach sync endpoint.",
-			Type = "error",
-			ActionText = "Retry",
-			OnAction = function()
-				Window:Notify({ Title = "Reconnected", Content = "Session restored in 120 ms.", Type = "success", Duration = 2.5 })
-			end,
-		})
-	end,
-})
-ToastSec:AddButton({
-	Name = "Aurora Spotlight Toast",
-	Description = "Matches the Total Sales aurora gradient with action button.",
-	Icon = "crown",
-	IconTone = "violet",
-	ActionText = "Preview",
-	ActionTone = "primary",
-	Callback = function()
-		Window:Notify({
-			Title = "Season Pass Live",
-			Content = "12 catalog cards & flash-sale pricing are active.",
-			Type = "aurora",
-			Icon = "crown",
-			ActionText = "Open Shop",
-			Duration = 5,
-			OnAction = function()
-				Window:SelectTab("shop_ui")
-			end,
-		})
-	end,
-})
-ToastSec:AddButton({
-	Name = "Test All (Burst)",
-	Description = "Stagger a stack of 4 live toasts to inspect spacing and cap.",
+	Name = "Test Stack (4 Toasts)",
 	Icon = "rocket",
 	IconTone = "green",
 	ActionText = "Launch",
-	ActionTone = "primary",
+	ActionTone = "mint",
 	Callback = function()
-		Window:Notify({ Title = "Synced", Content = "Workspace profile up to date.", Type = "success", Duration = 4 })
-		task.delay(0.22, function()
-			Window:Notify({ Title = "Build Ready", Content = "Bundle compiled with zero warnings.", Type = "info", Duration = 4.2 })
-		end)
-		task.delay(0.44, function()
-			Window:Notify({ Title = "Rate Limit", Content = "Approaching 85% request quota.", Type = "warning", Duration = 4.4 })
-		end)
-		task.delay(0.66, function()
-			Window:Notify({
-				Title = "Season Pass Live",
-				Content = "Flash-sale rewards unlocked.",
-				Type = "aurora",
-				Icon = "crown",
-				ActionText = "Open Shop",
-				Duration = 4.8,
-				OnAction = function()
-					Window:SelectTab("shop_ui")
-				end,
-			})
-		end)
+		Window:Notify({ Title = "Synced", Content = "Config loaded.", Type = "success", Duration = 3.5 })
+		task.delay(0.2, function() Window:Notify({ Title = "Map Ready", Content = mapName, Type = "info", Duration = 3.7 }) end)
+		task.delay(0.4, function() Window:Notify({ Title = "Ping Check", Content = tostring(currentPing) .. " ms", Type = "warning", Duration = 3.9 }) end)
+		task.delay(0.6, function() Window:Notify({ Title = SCRIPT_META.Version, Content = "All modules online.", Type = "aurora", Icon = "crown", ActionText = "Open", Duration = 4.2 }) end)
 	end,
 })
 
 -- ============================================================================
--- 3. Directory Nav — Filterable Team Table
--- ============================================================================
-local Directory = Window:AddNav({
-	Id = "directory",
-	Icon = "users",
-	Title = "Directory",
-	Subtitle = "Roles & audit logs",
-})
-
-local TeamGroup = Directory:AddGroup({
-	Id = "team_views",
-	Title = "Views",
-	Prefix = "View",
-	Editable = true,
-	Addable = true,
-	AddLabel = "Add view",
-})
-
-local MembersTab = TeamGroup:AddTab({
-	Id = "members",
-	Name = "Members",
-	Icon = "shield",
-	Count = 4,
-	Pinned = true,
-	Description = "Filterable tabbed directory card with selected-row highlight and dot status pills.",
-})
-
-MembersTab:AddTabbedTable({
-	Title = "Project Contributors",
-	Icon = "users",
-	Height = 310,
-	RowHeight = 44,
-	Tabs = { "All", "Online", "Away" },
-	DefaultSelected = 1,
-	Columns = { "Member", "Role", "Last Active", "Status" },
-	Rows = {
-		{ Title = "Sami Al-Harbi", Subtitle = "@sami_dev", Values = { "Lead UI", "Just now" }, Status = "Online", Category = "Online", StatusTone = "green" },
-		{ Title = "Nadia Mansour", Subtitle = "@nadia_lua", Values = { "Systems", "12m ago" }, Status = "Online", Category = "Online", StatusTone = "green" },
-		{ Title = "Omar Khalid", Subtitle = "@omark", Values = { "QA Tester", "2h ago" }, Status = "Away", Category = "Away", StatusTone = "yellow" },
-		{ Title = "Lina Tarek", Subtitle = "@linat", Values = { "Audio", "1d ago" }, Status = "Offline", Category = "Away", StatusTone = "red" },
-	},
-})
-
--- ============================================================================
--- 4. Bottom Settings Nav — Window preferences, Config JSON, About
+-- 3. Bottom Settings Nav — Sound Effects, Window Layout, Config JSON & About
 -- ============================================================================
 local SettingsNav = Window:AddNav({
 	Id = "settings",
 	Icon = "settings",
 	Title = "Settings",
-	Subtitle = "Library configuration",
+	Subtitle = "Audio & configs",
 	Bottom = true,
 })
 
 local PrefGroup = SettingsNav:AddGroup({ Id = "prefs", Title = "Preferences" })
 local AppearanceTab = PrefGroup:AddTab({
 	Id = "appearance",
-	Name = "Appearance",
+	Name = "Settings",
 	Icon = "settings",
 	Pinned = true,
-	Description = "Window layout controls and JSON configuration snapshots.",
+	Description = "Sound effects, UI layout, hotkeys, and JSON config snapshots.",
 })
 
 local SoundSec = AppearanceTab:AddSection({
 	Title = "Sound Effects",
-	Subtitle = "Tactile click, hover, toggle, slider & notification audio feedback",
+	Subtitle = "Tactile click, hover, toggle, slider & toast audio feedback",
 	Icon = "volume",
 	Badge = "Built-in",
 	BadgeTone = "green",
@@ -1862,7 +1652,7 @@ local SoundSec = AppearanceTab:AddSection({
 })
 SoundSec:AddToggle({
 	Name = "UI Sound Effects",
-	Description = "Play soft tactile clicks on buttons, toggles, tabs, sliders & toasts.",
+	Description = "Play soft tactile clicks across all controls.",
 	Icon = "volume",
 	IconTone = "yellow",
 	Tone = "amber",
@@ -1874,7 +1664,7 @@ SoundSec:AddToggle({
 })
 SoundSec:AddSlider({
 	Name = "Sound Volume",
-	Description = "Master loudness for all UI sound effects.",
+	Description = "Master loudness for UI sounds.",
 	Icon = "volume",
 	IconTone = "violet",
 	Tone = "violet",
@@ -1890,7 +1680,7 @@ SoundSec:AddSlider({
 })
 SoundSec:AddDropdown({
 	Name = "Sound Profile",
-	Description = "Modern (public short SFX w/ local fallback), Soft, or Classic (offline client audio).",
+	Description = "Modern (public SFX w/ local fallback), Soft, or Classic (offline).",
 	Icon = "sparkle",
 	Options = { "Modern", "Soft", "Classic" },
 	Default = "Modern",
@@ -1901,62 +1691,75 @@ SoundSec:AddDropdown({
 	end,
 })
 SoundSec:AddButton({
-	Name = "Preview Notification Chime",
-	Description = "Test the active sound profile & volume.",
+	Name = "Preview Chime",
 	Icon = "bell",
 	IconTone = "green",
 	ActionText = "Test SFX",
 	ActionTone = "mint",
 	Callback = function()
-		Window:Notify({ Title = "Audio Active", Content = "Playing chime at current volume.", Type = "success", Duration = 2.5 })
+		Window:Notify({ Title = "Audio Active", Content = "Playing active sound profile.", Type = "success", Duration = 2.2 })
 	end,
 })
 
 local LayoutSec = AppearanceTab:AddSection({
 	Title = "Window & Config",
-	Subtitle = "Layout toggle & Flag snapshot helpers",
-	Icon = "settings",
+	Subtitle = "Sidebar visibility, hotkey & Flag JSON snapshot",
+	Icon = "save",
 	Glow = "subtle",
 })
 LayoutSec:AddToggle({
 	Name = "Show Tabs Sidebar",
-	Description = "Smoothly slide the secondary sidebar open or closed.",
+	Description = "Slide the secondary sidebar open or closed.",
 	Icon = "sidebar",
 	IconTone = "violet",
+	Tone = "violet",
 	Default = true,
 	Flag = "SidebarOpen",
 	Callback = function(open)
 		Window:SetSidebarOpen(open)
 	end,
 })
+LayoutSec:AddKeybind({
+	Name = "Quick Farm Hotkey",
+	Description = "Toggle Auto Farm directly from your keyboard.",
+	Icon = "bolt",
+	IconTone = "yellow",
+	Default = Enum.KeyCode.F,
+	Flag = "FarmHotkey",
+	Callback = function()
+		autoFarmToggle:SetValue(not autoFarmToggle:GetValue())
+	end,
+})
 
 local savedSnapshot = nil
 LayoutSec:AddButton({
 	Name = "Save Config Snapshot",
-	Description = "Store current Flag values using Window:SaveConfig().",
+	Description = "Capture all current Flag values as JSON.",
 	Icon = "save",
 	IconTone = "green",
 	ActionText = "Save",
 	ActionTone = "primary",
 	Callback = function()
 		savedSnapshot = Window:SaveConfig()
-		print("[TestLib Config]", savedSnapshot)
-		Window:Notify({ Title = "Snapshot Saved", Content = "JSON config captured.", Type = "success" })
+		tryCopyClipboard(savedSnapshot, "Config JSON")
+		notify({ Title = "Config Saved", Content = "JSON snapshot stored.", Type = "success", Duration = 2.2, Force = true })
 	end,
 })
 LayoutSec:AddButton({
 	Name = "Restore Config Snapshot",
-	Description = "Re-apply the last saved JSON snapshot via Window:LoadConfig().",
+	Description = "Re-apply the last saved JSON snapshot.",
 	Icon = "refresh",
 	IconTone = "blue",
 	ActionText = "Restore",
+	ActionTone = "prism",
 	Callback = function()
 		if not savedSnapshot then
-			Window:Notify({ Title = "No Snapshot", Content = "Save a snapshot first.", Type = "warning" })
+			notify({ Title = "No Snapshot", Content = "Save a snapshot first.", Type = "warning", Duration = 2.2, Force = true })
 			return
 		end
 		Window:LoadConfig(savedSnapshot)
-		Window:Notify({ Title = "Config Restored", Content = "Flags updated from JSON.", Type = "success" })
+		refreshDashboardStats()
+		notify({ Title = "Config Restored", Content = "All flags restored.", Type = "success", Duration = 2.2, Force = true })
 	end,
 })
 
@@ -1965,48 +1768,37 @@ local AboutTab = PrefGroup:AddTab({
 	Name = "About",
 	Icon = "books",
 	Pinned = true,
-	Description = "Architecture, card catalog, motion suite, and standalone TabsBar usage.",
+	Description = "Script metadata, library version, and counter API integration guide.",
 })
 
 local AboutSec = AboutTab:AddSection({
-	Title = "TestLib v" .. Library.Version,
-	Subtitle = "Open-source Roblox UI Library",
+	Title = SCRIPT_META.Name .. " " .. SCRIPT_META.Version,
+	Subtitle = "Powered by TestLib open-source UI library",
 	Icon = "books",
-	Badge = "v" .. Library.Version,
+	Badge = SCRIPT_META.Version,
 	Glow = "subtle",
 })
 AboutSec:AddParagraph({
-	Title = "Card Components",
-	Icon = "grid",
+	Title = "Connecting a Real Global Run Counter",
+	Icon = "database",
 	Tone = "violet",
-	Badge = "16 Widgets",
-	Content = "AddBentoRow, AddCardGrid, AddHeroMetricCard, AddTabbedTable, AddCashflowCard, AddAreaChartCard, AddSegmentedDonutCard, AddSpotlightCard, AddTileDeckCard, AddBannerCard — plus StatRow, ChartRow, QuickActions, Table, DashboardGrid, and CardStrip.",
+	Badge = "Guide",
+	Content = "Edit the SCRIPT_META table near line 290 of Example.client.lua. Your own HTTPS counter endpoint (e.g. Cloudflare Worker / Supabase) can return total & today counts and update GlobalRuns on launch. User runs already auto-increment locally when file APIs exist.",
 })
 AboutSec:AddParagraph({
-	Title = "Motion & Micro-Interactions",
-	Icon = "sparkle",
+	Title = "Full Widget Library Included",
+	Icon = "grid",
 	Tone = "green",
-	Badge = "60 FPS",
-	Content = "Spring Back/Exponential easing, squash-and-stretch toggle knobs, expanding ink ripples, sliding sidebar drawer, pulsing status badges, live bell wiggle, and diagonal shimmer sweeps.",
-})
-AboutSec:AddParagraph({
-	Title = "Standalone TabsBar",
-	Icon = "sidebar",
-	Tone = "blue",
-	Content = "Need only the 2-column collapsible navigation & editable tabs sidebar? Call Library:CreateTabsBar({ Navs = { ... } }) to mount it standalone without a content pane.",
+	Badge = "17 Widgets",
+	Content = "Bundle.lua still exports every chart & bento card (HeroMetricCard, TabbedTable, CashflowCard, AreaChartCard, SegmentedDonutCard, SpotlightCard, TileDeckCard, BannerCard, CardGrid, StatRow) plus standalone Library:CreateTabsBar().",
 })
 
-Window.NavChanged:Connect(function(id)
-	print("Nav:", id)
-end)
-
-Window.TabChanged:Connect(function(id)
-	print("Tab:", id)
-end)
+-- Initialize live Active Modules counter with defaults
+refreshDashboardStats()
 
 Window:Notify({
-	Title = "Lunor UI v" .. Library.Version,
-	Content = "Press RightShift to toggle the window.",
+	Title = SCRIPT_META.Name .. " " .. SCRIPT_META.Version,
+	Content = "Loaded on " .. mapName .. " • Run #" .. formatNumber(userRuns),
 	Type = "success",
-	Duration = 3.5,
+	Duration = 3.2,
 })
