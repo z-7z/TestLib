@@ -109,11 +109,79 @@ function Util.label(props, parent)
 	return Util.create("TextLabel", base, parent)
 end
 
+function Util.card(parent, props, radius, borderColor)
+	local base = {
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+	}
+	if props then
+		for key, value in props do
+			base[key] = value
+		end
+	end
+	local frame = Util.create("Frame", base, parent)
+	Util.corner(frame, radius or Theme.Radius.Card)
+	Util.stroke(frame, borderColor or C.border, 1, 0)
+	return frame
+end
+
+function Util.line(parent, x1, y1, x2, y2, thickness, color, transparency, zIndex)
+	local dx = x2 - x1
+	local dy = y2 - y1
+	local length = math.sqrt(dx * dx + dy * dy)
+	if length < 0.25 then
+		return nil
+	end
+	local cx = (x1 + x2) * 0.5
+	local cy = (y1 + y2) * 0.5
+	local angle = math.deg(math.atan2(dy, dx))
+	local seg = Util.create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(cx, cy),
+		Size = UDim2.fromOffset(length + thickness * 0.45, thickness),
+		Rotation = angle,
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency or 0,
+		BorderSizePixel = 0,
+		ZIndex = zIndex or 2,
+	}, parent)
+	Util.corner(seg, 999)
+	return seg
+end
+
+function Util.clearChildren(parent, keepLayouts)
+	for _, child in parent:GetChildren() do
+		local isLayout = keepLayouts
+			and (
+				child:IsA("UIListLayout")
+				or child:IsA("UIGridLayout")
+				or child:IsA("UIPadding")
+				or child:IsA("UICorner")
+				or child:IsA("UIStroke")
+			)
+		if not isLayout then
+			child:Destroy()
+		end
+	end
+end
+
 function Util.escape(text)
 	text = string.gsub(tostring(text or ""), "&", "&amp;")
 	text = string.gsub(text, "<", "&lt;")
 	text = string.gsub(text, ">", "&gt;")
 	return text
+end
+
+function Util.formatClock(ts)
+	local ok, d = pcall(os.date, "*t", ts or os.time())
+	if ok and type(d) == "table" then
+		local hour = d.hour % 12
+		if hour == 0 then
+			hour = 12
+		end
+		return string.format("%d:%02d %s", hour, d.min, d.hour >= 12 and "PM" or "AM")
+	end
+	return "Now"
 end
 
 function Util.isInside(gui, point)

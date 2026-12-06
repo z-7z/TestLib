@@ -14,16 +14,20 @@
 		├── Theme (Theme.lua)
 		├── Util (Util.lua)
 		├── Icons (Icons.lua)
+		├── Charts (Charts.lua)
 		├── TabsBar (TabsBar.lua)
-		└── Elements (Elements.lua)
+		├── Elements (Elements.lua)
+		└── Widgets (Widgets.lua)
 
 	Topological module order:
-		1. Theme (Theme.lua) [sha256:50d8ab169aef] — deps: none
-		2. Util (Util.lua) [sha256:d4f5fca125fb] — deps: Theme
-		3. Icons (Icons.lua) [sha256:f5742f0dbdb8] — deps: Util
-		4. TabsBar (TabsBar.lua) [sha256:ca42909be4bd] — deps: Theme, Util, Icons
-		5. Elements (Elements.lua) [sha256:42f07c302ce4] — deps: Util, Theme, Icons
-		6. Library (Library.lua) [sha256:10364261abaa] — deps: Theme, Util, Icons, TabsBar, Elements
+		1. Theme (Theme.lua) [sha256:2f56d5893393] — deps: none
+		2. Util (Util.lua) [sha256:b6f196c3042c] — deps: Theme
+		3. Icons (Icons.lua) [sha256:072ae5f41669] — deps: Util
+		4. TabsBar (TabsBar.lua) [sha256:29533b542f2c] — deps: Theme, Util, Icons
+		5. Elements (Elements.lua) [sha256:a705f93aebf0] — deps: Util, Theme, Icons
+		6. Charts (Charts.lua) [sha256:2174c31bd45d] — deps: Theme, Util
+		7. Widgets (Widgets.lua) [sha256:a6cb9ee02715] — deps: Theme, Util, Icons, Charts
+		8. Library (Library.lua) [sha256:9a86dc550a77] — deps: Theme, Util, Icons, TabsBar, Elements, Charts, Widgets
 ]]
 
 local __nativeRequire = require
@@ -152,35 +156,81 @@ do
 	__createNode("Library.Theme", "Theme", "Library")
 	__createNode("Library.Util", "Util", "Library")
 	__createNode("Library.Icons", "Icons", "Library")
+	__createNode("Library.Charts", "Charts", "Library")
 	__createNode("Library.TabsBar", "TabsBar", "Library")
 	__createNode("Library.Elements", "Elements", "Library")
+	__createNode("Library.Widgets", "Widgets", "Library")
 end
 
 -- ============================================================================
--- [1/6] Module: Library.Theme (source: Theme.lua)
+-- [1/8] Module: Library.Theme (source: Theme.lua)
 -- ============================================================================
 __register("Library.Theme", function(script, require)
 local Theme = {}
 
 Theme.Colors = {
-	background = Color3.fromHex("#080808"),
-	sidebar = Color3.fromHex("#090909"),
-	panel = Color3.fromHex("#111111"),
-	card = Color3.fromHex("#202020"),
+	-- Modern Lunor dark desktop palette
+	mainBackground = Color3.fromHex("#080808"),
+	window = Color3.fromHex("#0B0B0B"),
+	background = Color3.fromHex("#0B0B0B"),
+	sidebar = Color3.fromHex("#101010"),
+	sidebarSecondary = Color3.fromHex("#0E0E0E"),
+	panel = Color3.fromHex("#0B0B0B"),
+	card = Color3.fromHex("#151515"),
 	cardSecondary = Color3.fromHex("#191919"),
-	cardHover = Color3.fromHex("#262626"),
-	selected = Color3.fromHex("#303030"),
-	hover = Color3.fromHex("#151515"),
-	text = Color3.fromHex("#F2F2F2"),
-	textSoft = Color3.fromHex("#B8B8B8"),
-	secondary = Color3.fromHex("#858585"),
-	muted = Color3.fromHex("#4E4E4E"),
-	accent = Color3.fromHex("#FFB52E"),
+	cardHover = Color3.fromHex("#1E1E1E"),
+	selected = Color3.fromHex("#282828"),
+	hover = Color3.fromHex("#1A1A1A"),
+	navActive = Color3.fromHex("#4C4C4C"),
+	navActiveBorder = Color3.fromHex("#646464"),
+	navInactive = Color3.fromHex("#161616"),
 	border = Color3.fromHex("#242424"),
-	danger = Color3.fromHex("#D9534F"),
-	success = Color3.fromHex("#4CAF50"),
-	white = Color3.fromHex("#FFFFFF"),
+	borderSubtle = Color3.fromHex("#1D1D1D"),
+	borderFocus = Color3.fromHex("#3A3A3A"),
+
+	-- Typography
+	text = Color3.fromHex("#F2F2F2"),
+	textSoft = Color3.fromHex("#C8C8C8"),
+	secondary = Color3.fromHex("#858585"),
+	muted = Color3.fromHex("#555555"),
+
+	-- Accents & semantic tones
+	accent = Color3.fromHex("#3478F6"),
+	blue = Color3.fromHex("#3478F6"),
+	blueTrack = Color3.fromHex("#1B2840"),
+	bluePillBg = Color3.fromHex("#13233E"),
+	green = Color3.fromHex("#35D878"),
+	greenTrack = Color3.fromHex("#112419"),
+	greenPillBg = Color3.fromHex("#10291B"),
+	red = Color3.fromHex("#F16D79"),
+	redPillBg = Color3.fromHex("#2E1519"),
+	yellow = Color3.fromHex("#EBCB48"),
+	yellowPillBg = Color3.fromHex("#2C2612"),
+	amber = Color3.fromHex("#E59B3E"),
+
+	-- Legacy semantic aliases (used by Elements & Notify)
+	danger = Color3.fromHex("#F16D79"),
+	success = Color3.fromHex("#35D878"),
+	white = Color3.fromHex("#F2F2F2"),
+	pureWhite = Color3.fromHex("#FFFFFF"),
 	black = Color3.fromHex("#0A0A0A"),
+}
+
+Theme.Fonts = {
+	Regular = Enum.Font.Gotham,
+	Medium = Enum.Font.GothamMedium,
+	Bold = Enum.Font.GothamBold,
+	Mono = Enum.Font.Code,
+}
+
+Theme.Radius = {
+	Window = 22,
+	Sidebar = 30,
+	Card = 18,
+	SubCard = 12,
+	Row = 10,
+	Control = 8,
+	Pill = 999,
 }
 
 Theme.Tween = {
@@ -190,8 +240,10 @@ Theme.Tween = {
 }
 
 Theme.Sizes = {
-	Nav = 76,
-	Sidebar = 260,
+	Nav = 64,
+	Sidebar = 236,
+	OuterPad = 14,
+	Gap = 12,
 	Topbar = 52,
 	Row = 38,
 	StandaloneWidth = 336,
@@ -215,7 +267,7 @@ return Theme
 end)
 
 -- ============================================================================
--- [2/6] Module: Library.Util (source: Util.lua)
+-- [2/8] Module: Library.Util (source: Util.lua)
 -- ============================================================================
 __register("Library.Util", function(script, require)
 local TweenService = game:GetService("TweenService")
@@ -329,11 +381,79 @@ function Util.label(props, parent)
 	return Util.create("TextLabel", base, parent)
 end
 
+function Util.card(parent, props, radius, borderColor)
+	local base = {
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+	}
+	if props then
+		for key, value in props do
+			base[key] = value
+		end
+	end
+	local frame = Util.create("Frame", base, parent)
+	Util.corner(frame, radius or Theme.Radius.Card)
+	Util.stroke(frame, borderColor or C.border, 1, 0)
+	return frame
+end
+
+function Util.line(parent, x1, y1, x2, y2, thickness, color, transparency, zIndex)
+	local dx = x2 - x1
+	local dy = y2 - y1
+	local length = math.sqrt(dx * dx + dy * dy)
+	if length < 0.25 then
+		return nil
+	end
+	local cx = (x1 + x2) * 0.5
+	local cy = (y1 + y2) * 0.5
+	local angle = math.deg(math.atan2(dy, dx))
+	local seg = Util.create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(cx, cy),
+		Size = UDim2.fromOffset(length + thickness * 0.45, thickness),
+		Rotation = angle,
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency or 0,
+		BorderSizePixel = 0,
+		ZIndex = zIndex or 2,
+	}, parent)
+	Util.corner(seg, 999)
+	return seg
+end
+
+function Util.clearChildren(parent, keepLayouts)
+	for _, child in parent:GetChildren() do
+		local isLayout = keepLayouts
+			and (
+				child:IsA("UIListLayout")
+				or child:IsA("UIGridLayout")
+				or child:IsA("UIPadding")
+				or child:IsA("UICorner")
+				or child:IsA("UIStroke")
+			)
+		if not isLayout then
+			child:Destroy()
+		end
+	end
+end
+
 function Util.escape(text)
 	text = string.gsub(tostring(text or ""), "&", "&amp;")
 	text = string.gsub(text, "<", "&lt;")
 	text = string.gsub(text, ">", "&gt;")
 	return text
+end
+
+function Util.formatClock(ts)
+	local ok, d = pcall(os.date, "*t", ts or os.time())
+	if ok and type(d) == "table" then
+		local hour = d.hour % 12
+		if hour == 0 then
+			hour = 12
+		end
+		return string.format("%d:%02d %s", hour, d.min, d.hour >= 12 and "PM" or "AM")
+	end
+	return "Now"
 end
 
 function Util.isInside(gui, point)
@@ -483,7 +603,7 @@ return Util
 end)
 
 -- ============================================================================
--- [3/6] Module: Library.Icons (source: Icons.lua)
+-- [3/8] Module: Library.Icons (source: Icons.lua)
 -- ============================================================================
 __register("Library.Icons", function(script, require)
 local Util = require(script.Parent.Util)
@@ -716,6 +836,10 @@ Icons.Shapes = {
 		{ 12.4, 8.6, 5.8, 5.8, "o", 4, 0, 1.3 },
 		{ 10, 12.4, 6.4, 6.4, "o", 1, 45, 1.3 },
 	},
+	sidebar = {
+		{ 10, 10, 14.4, 12.0, "o", 2.2, 0, 1.4 },
+		{ 7.2, 10, 1.4, 11.4, "f", 0 },
+	},
 }
 
 Icons.Images = {}
@@ -803,7 +927,7 @@ return Icons
 end)
 
 -- ============================================================================
--- [4/6] Module: Library.TabsBar (source: TabsBar.lua)
+-- [4/8] Module: Library.TabsBar (source: TabsBar.lua)
 -- ============================================================================
 __register("Library.TabsBar", function(script, require)
 local Players = game:GetService("Players")
@@ -817,73 +941,95 @@ local Icons = require(script.Parent.Icons)
 local C = Theme.Colors
 local T = Theme.Tween
 local S = Theme.Sizes
+local R = Theme.Radius
 
 local create, tween, label = Util.create, Util.tween, Util.label
 
 local TabsBar = {}
 
--- Builds the left NavigationBar + Divider + Logo + NavList + TabsSidebar holder
--- strictly matching the custom TabsBar design (76px rail + 260px sidebar).
+-- Mounts the 2-column custom TabsBar (floating capsule NavigationBar + rounded TabsSidebar)
+-- styled in the modern dark Lunor theme.
 function TabsBar.mountShell(parent, config)
 	config = config or {}
+	local pad = config.OuterPad ~= nil and config.OuterPad or S.OuterPad
+	local gap = config.Gap ~= nil and config.Gap or S.Gap
 	local navWidth = config.NavWidth or S.Nav
 	local sidebarWidth = config.SidebarWidth or S.Sidebar
 
 	local navBar = create("Frame", {
 		Name = "NavigationBar",
-		Size = UDim2.new(0, navWidth, 1, 0),
+		Position = UDim2.fromOffset(pad, pad),
+		Size = UDim2.new(0, navWidth, 1, -(pad * 2)),
 		BackgroundColor3 = C.sidebar,
 		BorderSizePixel = 0,
 	}, parent)
-
-	create("Frame", {
-		Name = "Divider",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0, 1, 1, 0),
-		BackgroundColor3 = C.border,
-		BorderSizePixel = 0,
-	}, navBar)
+	Util.corner(navBar, R.Sidebar)
+	Util.stroke(navBar, C.borderSubtle, 1)
 
 	local logo = create("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 22),
-		Size = UDim2.fromOffset(38, 38),
-		BackgroundColor3 = config.LogoBackground or C.white,
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = config.LogoBackground or C.blue,
 		BorderSizePixel = 0,
 	}, navBar)
-	Util.corner(logo, 10)
-	local logoIcon = Icons.create(logo, config.Logo or "logo", 22, config.LogoColor or C.black)
+	Util.corner(logo, R.Pill)
+	local logoIcon = Icons.create(logo, config.Logo or "lunor", 24, config.LogoColor or C.pureWhite)
 
 	local navList = create("Frame", {
 		Name = "NavList",
-		Position = UDim2.new(0, 0, 0, 92),
-		Size = UDim2.new(1, 0, 1, -104),
+		Position = UDim2.new(0, 0, 0, 74),
+		Size = UDim2.new(1, 0, 1, -184),
 		BackgroundTransparency = 1,
 	}, navBar)
-	local navLayout = Util.list(navList, 7)
+	local navLayout = Util.list(navList, 8)
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 	local bottomNavList = create("Frame", {
 		Name = "BottomNavList",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -12),
+		Position = UDim2.new(0, 0, 1, -10),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, navBar)
-	local bottomLayout = Util.list(bottomNavList, 7)
+	local bottomLayout = Util.list(bottomNavList, 8)
 	bottomLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	bottomLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 
+	local sidebarX = pad + navWidth + gap
 	local sidebarHolder = create("Frame", {
 		Name = "TabsSidebar",
-		Position = UDim2.new(0, navWidth, 0, 0),
-		Size = UDim2.new(0, sidebarWidth, 1, 0),
-		BackgroundColor3 = C.background,
+		Position = UDim2.fromOffset(sidebarX, pad),
+		Size = UDim2.new(0, sidebarWidth, 1, -(pad * 2)),
+		BackgroundColor3 = C.sidebar,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 	}, parent)
+	Util.corner(sidebarHolder, R.Card)
+	Util.stroke(sidebarHolder, C.border, 1)
+
+	-- Optional tooltip pill rendered in parent above everything
+	local tooltip = create("Frame", {
+		Name = "NavTooltip",
+		Size = UDim2.fromOffset(100, 28),
+		BackgroundColor3 = C.cardSecondary,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 60,
+	}, parent)
+	Util.corner(tooltip, 8)
+	Util.stroke(tooltip, C.borderFocus, 1)
+	local tipLabel = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextSize = 11,
+		Font = Theme.Fonts.Medium,
+		TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 61,
+	}, tooltip)
 
 	return {
 		NavBar = navBar,
@@ -892,14 +1038,20 @@ function TabsBar.mountShell(parent, config)
 		NavList = navList,
 		BottomNavList = bottomNavList,
 		SidebarHolder = sidebarHolder,
+		Tooltip = tooltip,
+		TooltipLabel = tipLabel,
+		OuterPad = pad,
+		Gap = gap,
 		NavWidth = navWidth,
 		SidebarWidth = sidebarWidth,
-		TotalWidth = navWidth + sidebarWidth,
+		SidebarX = sidebarX,
+		TotalWidth = sidebarX + sidebarWidth + gap,
+		CollapsedWidth = pad + navWidth + gap,
 	}
 end
 
--- Creates a single rounded-square (42x42, r=11) icon button in the NavigationBar.
-function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onClick)
+-- Creates a circular 42x42 NavigationBar icon button with hover tooltip, press scale & badge.
+function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onClick, shell)
 	local id = cfg.Id or ("nav_" .. order)
 	local wrapper = create("Frame", {
 		Name = id,
@@ -913,41 +1065,44 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 		Size = UDim2.fromScale(1, 1),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = C.hover,
-		BackgroundTransparency = 1,
+		BackgroundColor3 = C.navInactive,
+		BackgroundTransparency = 0,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 	}, wrapper)
-	Util.corner(button, 11)
+	Util.corner(button, R.Pill)
+	local btnStroke = Util.stroke(button, C.borderSubtle, 1, 0.35)
 	local press = create("UIScale", { Scale = 1 }, button)
 
-	local icon = Icons.create(button, cfg.Icon or "dot", 22, C.secondary)
+	local icon = Icons.create(button, cfg.Icon or "dot", 19, C.secondary)
 
 	local badgeFrame = create("Frame", {
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -2, 0, 4),
 		Size = UDim2.fromOffset(17, 17),
-		BackgroundColor3 = C.accent,
+		BackgroundColor3 = cfg.BadgeColor or C.blue,
 		BorderSizePixel = 0,
 		Visible = cfg.Badge ~= nil,
-		ZIndex = 3,
+		ZIndex = 4,
 	}, wrapper)
-	Util.corner(badgeFrame, 9)
+	Util.corner(badgeFrame, R.Pill)
+	Util.stroke(badgeFrame, C.sidebar, 1.5, 0)
 	local badgeLabel = label({
 		Size = UDim2.fromScale(1, 1),
 		Text = cfg.Badge ~= nil and tostring(cfg.Badge) or "",
-		TextSize = 10,
-		Font = Enum.Font.GothamBold,
-		TextColor3 = C.black,
+		TextSize = 9,
+		Font = Theme.Fonts.Bold,
+		TextColor3 = C.pureWhite,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		ZIndex = 4,
+		ZIndex = 5,
 	}, badgeFrame)
 
 	local state = {
 		Wrapper = wrapper,
 		Button = button,
+		ButtonStroke = btnStroke,
 		Icon = icon,
 		BadgeFrame = badgeFrame,
 		BadgeLabel = badgeLabel,
@@ -957,17 +1112,32 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	function state.apply(instant)
 		local info = not instant and T.Fast or nil
 		local isActive = isActiveFn()
-		local lit = isActive or state.hovered
 		tween(button, info, {
-			BackgroundColor3 = isActive and C.selected or C.hover,
-			BackgroundTransparency = lit and 0 or 1,
+			BackgroundColor3 = isActive and C.navActive or (state.hovered and C.cardHover or C.navInactive),
+			BackgroundTransparency = 0,
 		})
-		icon.setColor(isActive and C.text or (state.hovered and C.textSoft or C.secondary), info)
+		tween(btnStroke, info, {
+			Color = isActive and C.navActiveBorder or (state.hovered and C.borderFocus or C.borderSubtle),
+			Transparency = isActive and 0.1 or (state.hovered and 0.15 or 0.4),
+		})
+		icon.setColor(isActive and C.pureWhite or (state.hovered and C.text or C.secondary), info)
 	end
 
 	maid:Give(hover:Register(wrapper, host, function(hovered)
 		state.hovered = hovered
 		state.apply()
+		if shell and shell.Tooltip and cfg.Title then
+			if hovered then
+				local titleText = tostring(cfg.Title)
+				shell.TooltipLabel.Text = titleText
+				shell.Tooltip.Size = UDim2.fromOffset(math.max(72, #titleText * 7 + 22), 26)
+				local relY = wrapper.AbsolutePosition.Y - shell.NavBar.AbsolutePosition.Y + shell.OuterPad + 8
+				shell.Tooltip.Position = UDim2.fromOffset(shell.OuterPad + shell.NavWidth + 8, relY)
+				shell.Tooltip.Visible = true
+			elseif shell.TooltipLabel.Text == tostring(cfg.Title) then
+				shell.Tooltip.Visible = false
+			end
+		end
 	end, function()
 		return false
 	end))
@@ -981,27 +1151,53 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	end)
 	button.MouseLeave:Connect(function()
 		tween(press, T.Fast, { Scale = 1 })
+		if shell and shell.Tooltip and cfg.Title and shell.TooltipLabel.Text == tostring(cfg.Title) then
+			shell.Tooltip.Visible = false
+		end
 	end)
 
 	return state
 end
 
--- Creates a sidebar title + clipped TabsScroller matching the user's exact layout.
-function TabsBar.createSidebarPanel(parent, titleText, hover, maid)
+-- Creates a sidebar header title, subtle divider, and clipped TabsScroller.
+function TabsBar.createSidebarPanel(parent, titleText, hover, maid, subtitleText)
 	local title = label({
 		Name = "Title",
-		Position = UDim2.fromOffset(22, 24),
-		Size = UDim2.new(1, -44, 0, 24),
+		Position = UDim2.fromOffset(18, 18),
+		Size = UDim2.new(1, -36, 0, 22),
 		Text = titleText or "",
-		TextSize = 16,
-		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		Font = Theme.Fonts.Bold,
 		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, parent)
+
+	if subtitleText and subtitleText ~= "" then
+		label({
+			Name = "Subtitle",
+			Position = UDim2.fromOffset(18, 39),
+			Size = UDim2.new(1, -36, 0, 14),
+			Text = subtitleText,
+			TextSize = 10,
+			Font = Theme.Fonts.Regular,
+			TextColor3 = C.muted,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, parent)
+	end
+
+	local topOffset = (subtitleText and subtitleText ~= "") and 60 or 54
+	create("Frame", {
+		Name = "HeaderLine",
+		Position = UDim2.new(0, 14, 0, topOffset - 4),
+		Size = UDim2.new(1, -28, 0, 1),
+		BackgroundColor3 = C.borderSubtle,
+		BorderSizePixel = 0,
 	}, parent)
 
 	local scroller = create("ScrollingFrame", {
 		Name = "TabsScroller",
-		Position = UDim2.fromOffset(0, 66),
-		Size = UDim2.new(1, 0, 1, -66),
+		Position = UDim2.fromOffset(0, topOffset + 4),
+		Size = UDim2.new(1, 0, 1, -(topOffset + 4)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 2,
@@ -1012,8 +1208,8 @@ function TabsBar.createSidebarPanel(parent, titleText, hover, maid)
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ClipsDescendants = true,
 	}, parent)
-	Util.padding(scroller, 0, 12, 16, 12)
-	Util.list(scroller, 2)
+	Util.padding(scroller, 2, 10, 14, 10)
+	Util.list(scroller, 3)
 
 	maid:Give(scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		hover:Refresh()
@@ -1035,7 +1231,7 @@ function TabsBar.createActionButton(parent, iconKey, order, baseColor, hoverColo
 		ZIndex = 5,
 	}, parent)
 	Util.corner(button, 6)
-	local icon = Icons.create(button, iconKey, 14, baseColor)
+	local icon = Icons.create(button, iconKey, 13, baseColor)
 	button.MouseEnter:Connect(function()
 		tween(button, T.Fast, { BackgroundTransparency = 0 })
 		icon.setColor(hoverColor, T.Fast)
@@ -1078,7 +1274,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		local header = create("Frame", {
 			Name = "Header",
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 30),
+			Size = UDim2.new(1, 0, 0, 28),
 			BackgroundTransparency = 1,
 		}, holder)
 
@@ -1090,16 +1286,16 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Text = "",
 		}, header)
 
-		arrow = Icons.create(header, "chevdown", 12, C.muted, UDim2.new(0, 20, 0.5, 0))
+		arrow = Icons.create(header, "chevdown", 11, C.muted, UDim2.new(0, 14, 0.5, 0))
 		arrow.holder.Rotation = collapsed and -90 or 0
 
 		headerTitle = label({
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 36, 0.5, 0),
-			Size = UDim2.new(1, -48, 1, 0),
+			Position = UDim2.new(0, 28, 0.5, 0),
+			Size = UDim2.new(1, -36, 1, 0),
 			Text = cfg.Title,
-			TextSize = 12,
-			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			Font = Theme.Fonts.Medium,
 			TextColor3 = C.muted,
 		}, header)
 
@@ -1128,12 +1324,12 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		addFrame = create("Frame", {
 			Name = "Add_" .. (cfg.Id or cfg.Title or tostring(order)),
 			LayoutOrder = 100000,
-			Size = UDim2.new(1, 0, 0, S.Row),
+			Size = UDim2.new(1, 0, 0, 34),
 			BackgroundColor3 = C.hover,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 		}, items)
-		Util.corner(addFrame, 9)
+		Util.corner(addFrame, R.Row)
 
 		local hit = create("TextButton", {
 			Name = "Hit",
@@ -1143,20 +1339,21 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			Text = "",
 		}, addFrame)
 
-		local icon = Icons.create(addFrame, "plus", 16, C.muted, UDim2.new(0, 22, 0.5, 0))
+		local icon = Icons.create(addFrame, "plus", 14, C.muted, UDim2.new(0, 20, 0.5, 0))
 		local name = label({
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 42, 0.5, 0),
-			Size = UDim2.new(1, -56, 1, 0),
+			Position = UDim2.new(0, 38, 0.5, 0),
+			Size = UDim2.new(1, -48, 1, 0),
 			Text = cfg.AddLabel or "Add",
-			TextSize = 13,
+			TextSize = 12,
+			Font = Theme.Fonts.Medium,
 			TextColor3 = C.muted,
 		}, addFrame)
 
 		maid:Give(hover:Register(addFrame, scroller, function(hovered)
 			tween(addFrame, T.Fast, { BackgroundTransparency = hovered and 0 or 1 })
-			icon.setColor(hovered and C.secondary or C.muted, T.Fast)
-			tween(name, T.Fast, { TextColor3 = hovered and C.secondary or C.muted })
+			icon.setColor(hovered and C.blue or C.muted, T.Fast)
+			tween(name, T.Fast, { TextColor3 = hovered and C.textSoft or C.muted })
 		end, function()
 			return false
 		end))
@@ -1177,7 +1374,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 	}
 end
 
--- Creates a single 38px tab row with icon, name, monospace count, and optional hover actions.
+-- Creates a single 38px tab row with active blue accent bar, icon, name, count & hover actions.
 function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover, maid, callbacks)
 	local pinned = cfg.Pinned == true or cfg.Locked == true
 
@@ -1185,12 +1382,24 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		Name = cfg.Id,
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, S.Row),
-		BackgroundColor3 = C.card,
+		BackgroundColor3 = C.cardSecondary,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 	}, itemsParent)
-	Util.corner(row, 9)
+	Util.corner(row, R.Row)
 	local stroke = Util.stroke(row, C.border, 1, 1)
+
+	local accentBar = create("Frame", {
+		Name = "Accent",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(3, 16),
+		BackgroundColor3 = C.blue,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(accentBar, 999)
 
 	local hit = create("TextButton", {
 		Name = "Hit",
@@ -1201,15 +1410,16 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		ZIndex = 1,
 	}, row)
 
-	local icon = Icons.create(row, cfg.Icon or "dot", 18, C.secondary, UDim2.new(0, 22, 0.5, 0))
+	local icon = Icons.create(row, cfg.Icon or "dot", 16, C.secondary, UDim2.new(0, 22, 0.5, 0))
 
 	local name = label({
 		Name = "Name",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 42, 0.5, 0),
-		Size = UDim2.new(1, -112, 1, 0),
+		Position = UDim2.new(0, 39, 0.5, 0),
+		Size = UDim2.new(1, -92, 1, 0),
 		Text = cfg.Name or cfg.Id,
-		TextSize = 13,
+		TextSize = 12,
+		Font = Theme.Fonts.Medium,
 		TextColor3 = C.secondary,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, row)
@@ -1217,11 +1427,11 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 	local count = label({
 		Name = "Count",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(40, 20),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(36, 20),
 		Text = cfg.Count ~= nil and tostring(cfg.Count) or "",
-		TextSize = 12,
-		Font = Enum.Font.Code,
+		TextSize = 11,
+		Font = Theme.Fonts.Mono,
 		TextColor3 = C.muted,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, row)
@@ -1231,7 +1441,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		actions = create("Frame", {
 			Name = "Actions",
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
+			Position = UDim2.new(1, -6, 0.5, 0),
 			Size = UDim2.fromOffset(72, 22),
 			BackgroundTransparency = 1,
 			Visible = false,
@@ -1239,7 +1449,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		}, row)
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 3),
+			Padding = UDim.new(0, 2),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -1255,7 +1465,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 				callbacks.onMove(1)
 			end
 		end)
-		TabsBar.createActionButton(actions, "close", 3, C.secondary, C.danger, function()
+		TabsBar.createActionButton(actions, "close", 3, C.secondary, C.red, function()
 			if callbacks.onDelete then
 				callbacks.onDelete()
 			end
@@ -1265,6 +1475,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 	local rowObj = {
 		Frame = row,
 		Stroke = stroke,
+		Accent = accentBar,
 		Icon = icon,
 		Name = name,
 		Count = count,
@@ -1278,12 +1489,13 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		local lit = isActive or rowObj.hovered
 		local showActions = actions ~= nil and rowObj.hovered
 		tween(row, info, {
-			BackgroundColor3 = isActive and C.card or C.hover,
+			BackgroundColor3 = isActive and C.cardSecondary or C.hover,
 			BackgroundTransparency = lit and 0 or 1,
 		})
 		tween(stroke, info, { Transparency = isActive and 0 or 1 })
+		tween(accentBar, info, { BackgroundTransparency = isActive and 0 or 1 })
 		local tone = isActive and C.text or (rowObj.hovered and C.textSoft or C.secondary)
-		icon.setColor(tone, info)
+		icon.setColor(isActive and C.blue or tone, info)
 		tween(name, info, { TextColor3 = tone })
 		if actions then
 			actions.Visible = showActions
@@ -1308,7 +1520,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 	return rowObj
 end
 
--- Standalone compact TabsBar (336x640 default) for scripts that only need the bar.
+-- Standalone compact TabsBar (336x640 default) styled in the modern dark Lunor theme.
 function TabsBar.new(config)
 	config = config or {}
 	local maid = Util.Maid.new()
@@ -1338,11 +1550,11 @@ function TabsBar.new(config)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = config.Position or UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(size.X, size.Y),
-		BackgroundColor3 = C.background,
+		BackgroundColor3 = C.window,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, gui)
-	Util.corner(container, 16)
+	Util.corner(container, R.Window)
 	Util.stroke(container, C.border, 1)
 
 	local uiScale = create("UIScale", { Scale = 1 }, container)
@@ -1369,15 +1581,20 @@ function TabsBar.new(config)
 		end
 	end))
 
+	local pad = 12
+	local gap = 10
+	local navW = config.NavWidth or S.Nav
 	local shell = TabsBar.mountShell(container, {
-		NavWidth = config.NavWidth or S.Nav,
-		SidebarWidth = size.X - (config.NavWidth or S.Nav),
+		OuterPad = pad,
+		Gap = gap,
+		NavWidth = navW,
+		SidebarWidth = size.X - (pad * 2 + navW + gap),
 		Logo = config.Logo,
 		LogoBackground = config.LogoBackground,
 		LogoColor = config.LogoColor,
 	})
 
-	local scroller, titleLabel = TabsBar.createSidebarPanel(shell.SidebarHolder, config.Title or "Tabs", hover, maid)
+	local scroller, titleLabel = TabsBar.createSidebarPanel(shell.SidebarHolder, config.Title or "Tabs", hover, maid, config.Subtitle)
 
 	local api = {
 		Gui = gui,
@@ -1394,6 +1611,7 @@ function TabsBar.new(config)
 	}
 
 	local navStates = {}
+	local navDefsById = {}
 	local activeNavId = nil
 	local activeTabId = config.DefaultTab
 	local groups = {}
@@ -1409,6 +1627,23 @@ function TabsBar.new(config)
 		for _, item in navStates do
 			item.apply()
 		end
+		local def = navDefsById[id]
+		if def then
+			if def.Title and not config.Title then
+				titleLabel.Text = tostring(def.Title)
+			end
+			if type(def.Groups) == "table" then
+				activeTabId = nil
+				for _, g in def.Groups do
+					for _, t in (g.Tabs or {}) do
+						if t.Default then
+							activeTabId = t.Id
+						end
+					end
+				end
+				api:SetGroups(def.Groups)
+			end
+		end
 		api.NavChanged:Fire(id)
 		navChangedEvent:Fire(id)
 	end
@@ -1416,16 +1651,19 @@ function TabsBar.new(config)
 	function api:AddNav(def)
 		def = type(def) == "string" and { Id = def } or def or {}
 		local id = def.Id or ("nav_" .. (#navStates + 1))
+		navDefsById[id] = def
 		local host = def.Bottom and shell.BottomNavList or shell.NavList
 		local st = TabsBar.createNavButton(host, {
 			Id = id,
+			Title = def.Title,
 			Icon = def.Icon or "dot",
 			Badge = def.Badge,
+			BadgeColor = def.BadgeColor,
 		}, #navStates + 1, hover, maid, function()
 			return activeNavId == id
 		end, function()
 			api:SelectNav(id)
-		end)
+		end, shell)
 		st.Id = id
 		navStates[#navStates + 1] = st
 		st.apply(true)
@@ -1570,7 +1808,7 @@ return TabsBar
 end)
 
 -- ============================================================================
--- [5/6] Module: Library.Elements (source: Elements.lua)
+-- [5/8] Module: Library.Elements (source: Elements.lua)
 -- ============================================================================
 __register("Library.Elements", function(script, require)
 local UserInputService = game:GetService("UserInputService")
@@ -2210,8 +2448,8 @@ function Elements.Input(section, cfg)
 		Name = "Box",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(134, 28),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(152, 30),
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		Text = cfg.Default and tostring(cfg.Default) or "",
@@ -2224,7 +2462,7 @@ function Elements.Input(section, cfg)
 		ClipsDescendants = true,
 		ZIndex = 2,
 	}, row)
-	Util.corner(box, 7)
+	Util.corner(box, 8)
 	Util.padding(box, 0, 8, 0, 8)
 	local stroke = Util.stroke(box, C.border, 1)
 
@@ -2274,14 +2512,14 @@ function Elements.Keybind(section, cfg)
 		Name = "Key",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(80, 26),
-		BackgroundColor3 = C.hover,
+		Size = UDim2.fromOffset(88, 28),
+		BackgroundColor3 = C.cardSecondary,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, row)
-	Util.corner(button, 7)
+	Util.corner(button, 8)
 	local stroke = Util.stroke(button, C.border, 1)
 
 	local text = label({
@@ -2360,11 +2598,1544 @@ function Elements.Keybind(section, cfg)
 	return finish(section, cfg, object, row, title, detail)
 end
 
+function Elements.Paragraph(section, cfg)
+	cfg = type(cfg) == "string" and { Title = "Info", Content = cfg } or cfg or {}
+	section.counter = section.counter + 1
+
+	local row = create("Frame", {
+		Name = "Paragraph",
+		LayoutOrder = section.counter,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.cardSecondary,
+		BorderSizePixel = 0,
+	}, section.Body)
+	Util.corner(row, 10)
+	Util.stroke(row, C.borderSubtle or C.border, 1)
+	Util.padding(row, 11, 14, 11, 14)
+	Util.list(row, 4)
+
+	local title = label({
+		Name = "Title",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = cfg.Title or "",
+		TextSize = 13,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.text,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Visible = cfg.Title ~= nil and cfg.Title ~= "",
+	}, row)
+
+	local body = label({
+		Name = "Content",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = cfg.Content or "",
+		TextSize = 12,
+		Font = Enum.Font.Gotham,
+		TextColor3 = C.secondary,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	}, row)
+
+	local object = { Instance = row, Type = "Paragraph" }
+	function object:SetTitle(text)
+		title.Text = tostring(text or "")
+		title.Visible = title.Text ~= ""
+	end
+	function object:SetContent(text)
+		body.Text = tostring(text or "")
+	end
+	function object:SetVisible(visible)
+		row.Visible = visible
+	end
+	function object:Destroy()
+		row:Destroy()
+	end
+	section.maid:Give(row)
+	return object
+end
+
 return Elements
 end)
 
 -- ============================================================================
--- [6/6] Module: Library (source: Library.lua)
+-- [6/8] Module: Library.Charts (source: Charts.lua)
+-- ============================================================================
+__register("Library.Charts", function(script, require)
+local Theme = require(script.Parent.Theme)
+local Util = require(script.Parent.Util)
+
+local C = Theme.Colors
+local create, tween, corner, stroke, label = Util.create, Util.tween, Util.corner, Util.stroke, Util.label
+
+local Charts = {}
+
+-- 1. Chunky split horizontal blue progress bar (matches Health Score bar)
+function Charts.BlueBar(parent, size, position)
+	local root = create("Frame", {
+		Name = "BlueProgressBar",
+		Position = position or UDim2.new(0, 0, 1, -24),
+		Size = size or UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+	}, parent)
+
+	local track = create("Frame", {
+		Name = "Track",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.blueTrack,
+		BorderSizePixel = 0,
+	}, root)
+	corner(track, 6)
+
+	local fill = create("Frame", {
+		Name = "Fill",
+		Size = UDim2.new(0.65, -2, 1, 0),
+		BackgroundColor3 = C.blue,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, root)
+	corner(fill, 6)
+
+	local divider = create("Frame", {
+		Name = "Gap",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.65, -2, 0, 0),
+		Size = UDim2.new(0, 3, 1, 0),
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, root)
+
+	local api = { Instance = root }
+	function api:SetRatio(ratio, animate)
+		ratio = math.clamp(ratio or 0, 0.08, 1)
+		local info = animate and Theme.Tween.Slow or nil
+		local isFull = ratio >= 0.99
+		tween(fill, info, { Size = UDim2.new(ratio, isFull and 0 or -2, 1, 0) })
+		divider.Visible = not isFull
+		tween(divider, info, { Position = UDim2.new(ratio, -2, 0, 0) })
+	end
+	return api
+end
+
+-- 2. Green horizontal slider indicator bar (matches Hydration bar)
+function Charts.GreenProgress(parent, size, position)
+	local root = create("Frame", {
+		Name = "GreenProgressBar",
+		Position = position or UDim2.new(0, 0, 1, -24),
+		Size = size or UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, parent)
+	corner(root, 6)
+
+	create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#121A15")),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#1F5E34")),
+			ColorSequenceKeypoint.new(1, C.green),
+		}),
+	}, root)
+
+	local rail = create("Frame", {
+		Name = "Rail",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.new(1, -20, 0, 2),
+		BackgroundColor3 = Color3.fromHex("#7CF0A8"),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, root)
+	corner(rail, 1)
+
+	local handle = create("Frame", {
+		Name = "Handle",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.68, 0.5),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = C.green,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, rail)
+	corner(handle, 999)
+	stroke(handle, C.pureWhite, 2, 0)
+
+	local api = { Instance = root }
+	function api:SetRatio(ratio, animate)
+		ratio = math.clamp(ratio or 0.5, 0.04, 0.96)
+		tween(handle, animate and Theme.Tween.Slow or nil, {
+			Position = UDim2.fromScale(ratio, 0.5),
+		})
+	end
+	return api
+end
+
+-- 3. 5-segment horizontal pill status indicator (matches Blood Pressure pills)
+function Charts.SegmentedBar(parent, size, position)
+	local root = create("Frame", {
+		Name = "SegmentedBar",
+		Position = position or UDim2.new(0, 0, 1, -22),
+		Size = size or UDim2.new(1, 0, 0, 18),
+		BackgroundTransparency = 1,
+	}, parent)
+
+	local palette = {
+		C.green,
+		C.green,
+		C.yellow,
+		C.amber,
+		C.red,
+	}
+
+	local segments = {}
+	local count = #palette
+	for i = 1, count do
+		local seg = create("Frame", {
+			Name = "Seg_" .. i,
+			Position = UDim2.new((i - 1) / count, i == 1 and 0 or 2, 0, 0),
+			Size = UDim2.new(1 / count, (i == 1 or i == count) and -2 or -4, 1, 0),
+			BackgroundColor3 = palette[i],
+			BorderSizePixel = 0,
+		}, root)
+		corner(seg, 5)
+		segments[i] = seg
+	end
+
+	local api = { Instance = root, Segments = segments }
+	function api:SetWeights(weights)
+		for i, seg in segments do
+			local active = not weights or weights[i] ~= false
+			seg.BackgroundTransparency = active and 0 or 0.65
+		end
+	end
+	return api
+end
+
+-- 4. Smooth multi-segment circular donut chart (matches Health Status chart)
+function Charts.Donut(parent, diameter, thickness, position, bgColor)
+	diameter = diameter or 84
+	thickness = thickness or 11
+	bgColor = bgColor or C.card
+
+	local root = create("Frame", {
+		Name = "DonutChart",
+		Position = position or UDim2.fromOffset(0, 0),
+		Size = UDim2.fromOffset(diameter, diameter),
+		BackgroundTransparency = 1,
+	}, parent)
+
+	local ringCount = 72
+	local radius = (diameter - thickness) * 0.5
+	local cx = diameter * 0.5
+	local cy = diameter * 0.5
+	local stepRad = (math.pi * 2) / ringCount
+	local arcW = (radius * stepRad) + 1.8
+
+	local ringBars = {}
+	for i = 1, ringCount do
+		-- Start at top-right (-90 deg) going clockwise
+		local angleRad = ((i - 1) / ringCount) * math.pi * 2 - math.pi * 0.5
+		local px = cx + math.cos(angleRad) * radius
+		local py = cy + math.sin(angleRad) * radius
+		local bar = create("Frame", {
+			Name = "Arc_" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(px, py),
+			Size = UDim2.fromOffset(thickness, arcW),
+			Rotation = math.deg(angleRad),
+			BackgroundColor3 = C.cardSecondary,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, root)
+		corner(bar, 2)
+		ringBars[i] = bar
+	end
+
+	local innerSize = diameter - thickness * 2 + 2
+	local inner = create("Frame", {
+		Name = "InnerHole",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(innerSize, innerSize),
+		BackgroundColor3 = bgColor,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, root)
+	corner(inner, 999)
+
+	local valueLabel = label({
+		Name = "Percent",
+		Size = UDim2.fromScale(1, 1),
+		Text = "0%",
+		TextSize = 16,
+		Font = Theme.Fonts.Bold,
+		TextColor3 = C.text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 5,
+	}, inner)
+
+	local api = { Instance = root, Label = valueLabel }
+	-- segments = { { ratio = 0.5, color = Color3 }, ... }
+	function api:SetData(centerText, segDefs)
+		valueLabel.Text = tostring(centerText or "0%")
+		local total = 0
+		for _, def in segDefs do
+			total = total + math.max(0, def.ratio or 0)
+		end
+		if total <= 0 then
+			for _, bar in ringBars do
+				bar.BackgroundColor3 = C.selected
+			end
+			return
+		end
+		local cursor = 0
+		local ranges = {}
+		for _, def in segDefs do
+			local span = (math.max(0, def.ratio or 0) / total) * ringCount
+			local startIdx = cursor + 1
+			local endIdx = cursor + span
+			table.insert(ranges, { s = startIdx, e = endIdx, color = def.color })
+			cursor = endIdx
+		end
+		for i, bar in ringBars do
+			local chosen = C.selected
+			for _, r in ranges do
+				if i >= r.s and i <= r.e + 0.001 then
+					chosen = r.color
+					break
+				end
+			end
+			bar.BackgroundColor3 = chosen
+		end
+	end
+
+	return api
+end
+
+-- 5. Overlapping multi-line flowing wave chart (supports UDim2 size or pixel width/height)
+function Charts.WaveLines(parent, sizeOrWidth, heightOrPos, maybePos)
+	local size, position, fallbackW, fallbackH
+	if typeof(sizeOrWidth) == "UDim2" then
+		size = sizeOrWidth
+		position = heightOrPos or UDim2.new(0, 0, 1, -44)
+		fallbackW = size.X.Offset > 0 and size.X.Offset or 180
+		fallbackH = size.Y.Offset > 0 and size.Y.Offset or 44
+	else
+		fallbackW = tonumber(sizeOrWidth) or 180
+		fallbackH = tonumber(heightOrPos) or 44
+		size = UDim2.fromOffset(fallbackW, fallbackH)
+		position = maybePos or UDim2.new(0, 12, 1, -54)
+	end
+
+	local root = create("Frame", {
+		Name = "WaveChart",
+		Position = position,
+		Size = size,
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+	}, parent)
+
+	local lastArg = 1
+	local function render(arg)
+		Util.clearChildren(root, false)
+		local width = (root.AbsoluteSize and root.AbsoluteSize.X > 16) and root.AbsoluteSize.X or fallbackW
+		local height = (root.AbsoluteSize and root.AbsoluteSize.Y > 8) and root.AbsoluteSize.Y or fallbackH
+		local steps = 26
+		local curves
+		if type(arg) == "table" and #arg > 0 then
+			curves = {}
+			for i, c in arg do
+				table.insert(curves, {
+					color = c.color or C.textSoft,
+					amp = math.clamp((c.amp or 0.6) * 0.45, 0.1, 0.42),
+					freq = c.freq or 1.8,
+					phase = c.phase or (i * 0.8),
+					thick = c.thickness or c.thick or 1.5,
+					trans = c.transparency or c.trans or 0.2,
+					z = c.z or i,
+				})
+			end
+		else
+			local seed = tonumber(arg) or 1
+			curves = {
+				{ color = C.muted, amp = 0.28, freq = 1.65, phase = 0.4 + seed * 0.15, thick = 1.3, trans = 0.35, z = 1 },
+				{ color = C.red, amp = 0.34, freq = 1.85, phase = 1.8 + seed * 0.22, thick = 1.5, trans = 0.15, z = 2 },
+				{ color = C.textSoft, amp = 0.30, freq = 2.05, phase = 3.1 + seed * 0.1, thick = 1.6, trans = 0.25, z = 3 },
+			}
+		end
+		for _, curve in curves do
+			local prevX, prevY
+			for i = 0, steps do
+				local t = i / steps
+				local x = t * width
+				local wave = math.sin(t * math.pi * 2 * curve.freq + curve.phase)
+					+ 0.25 * math.cos(t * math.pi * 4 + curve.phase * 0.7)
+				local env = 0.55 + 0.45 * math.sin(t * math.pi)
+				local y = (height * 0.54) - (wave * env * height * curve.amp)
+				y = math.clamp(y, 3, height - 3)
+				if prevX then
+					Util.line(root, prevX, prevY, x, y, curve.thick, curve.color, curve.trans, curve.z)
+				end
+				prevX, prevY = x, y
+			end
+		end
+	end
+
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if root.Parent then
+			render(lastArg)
+		end
+	end)
+
+	local api = { Instance = root }
+	function api:SetSeries(arg)
+		lastArg = arg
+		render(arg)
+	end
+	return api
+end
+
+-- 6. Stepped blue histogram bar chart (matches Glucoge Label card)
+function Charts.SteppedBars(parent, size, position)
+	local root = create("Frame", {
+		Name = "SteppedBarChart",
+		Position = position or UDim2.new(0, 14, 1, -50),
+		Size = size or UDim2.new(1, -28, 0, 40),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+	}, parent)
+
+	local api = { Instance = root }
+	function api:SetValues(values)
+		Util.clearChildren(root, false)
+		values = values or { 4, 7, 11, 10, 7, 6, 9, 10, 7, 5, 8, 6 }
+		local count = math.max(1, #values)
+		local maxVal = 1
+		for _, v in values do
+			if v > maxVal then
+				maxVal = v
+			end
+		end
+		for i, v in values do
+			local ratio = math.clamp(v / maxVal, 0.18, 1)
+			local col = create("Frame", {
+				Name = "Col_" .. i,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale((i - 1) / count, 1),
+				Size = UDim2.new(1 / count, 1, ratio, 0),
+				BackgroundColor3 = C.pureWhite,
+				BorderSizePixel = 0,
+			}, root)
+			create("UIGradient", {
+				Rotation = 90,
+				Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, C.blue),
+					ColorSequenceKeypoint.new(0.28, Color3.fromHex("#1F4B99")),
+					ColorSequenceKeypoint.new(1, Color3.fromHex("#0E1D38")),
+				}),
+			}, col)
+			create("Frame", {
+				Name = "Cap",
+				Size = UDim2.new(1, 0, 0, 2),
+				BackgroundColor3 = C.blue,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}, col)
+		end
+	end
+	return api
+end
+
+return Charts
+end)
+
+-- ============================================================================
+-- [7/8] Module: Library.Widgets (source: Widgets.lua)
+-- ============================================================================
+__register("Library.Widgets", function(script, require)
+local Theme = require(script.Parent.Theme)
+local Util = require(script.Parent.Util)
+local Icons = require(script.Parent.Icons)
+local Charts = require(script.Parent.Charts)
+
+local C = Theme.Colors
+local F = Theme.Fonts
+local T = Theme.Tween
+local R = Theme.Radius
+
+local create, tween, label, corner, stroke, padding =
+	Util.create, Util.tween, Util.label, Util.corner, Util.stroke, Util.padding
+
+local Widgets = {}
+
+local function resolveTone(tone)
+	if tone == "green" or tone == "success" then
+		return C.green, C.greenPillBg
+	elseif tone == "red" or tone == "danger" or tone == "error" then
+		return C.red, C.redPillBg
+	elseif tone == "yellow" or tone == "warning" then
+		return C.yellow, C.yellowPillBg
+	elseif tone == "amber" then
+		return C.amber, C.yellowPillBg
+	end
+	return C.blue, C.bluePillBg
+end
+
+local function makeHeaderIcon(parent, iconKey, color)
+	local pill = create("Frame", {
+		Name = "IconPill",
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = C.cardSecondary,
+		BorderSizePixel = 0,
+	}, parent)
+	corner(pill, R.Pill)
+	stroke(pill, C.border, 1)
+	Icons.create(pill, iconKey or "dot", 12, color or C.textSoft)
+	return pill
+end
+
+-- 1. Top KPI Stat Row (unified 3-compartment bar + optional donut card, OR standalone cards)
+-- Supports Chart = "blue" | "green" | "segments" | "donut" | nil
+function Widgets.StatRow(tab, cards, height)
+	cards = cards or {}
+	local count = #cards
+	if count == 0 then
+		return {}
+	end
+	height = height or 172
+	tab.sectionCounter += 1
+
+	local row = create("Frame", {
+		Name = "StatRow",
+		LayoutOrder = tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1,
+	}, tab.Scroller)
+
+	local gap = 12
+	local handles = {}
+	local donutIdx = nil
+	for i, cfg in cards do
+		if cfg.Chart == "donut" then
+			donutIdx = i
+		end
+	end
+
+	-- Calculate proportional widths so 3 KPIs + 1 Donut match the sleek modern layout
+	local hasUnified = count >= 3 and donutIdx == count
+	local leftCount = hasUnified and (count - 1) or count
+	local leftContainer
+	if hasUnified then
+		leftContainer = Util.card(row, {
+			Name = "UnifiedMetrics",
+			Size = UDim2.new(0.71, -6, 1, 0),
+		}, R.Card)
+	end
+
+	for i, cfg in cards do
+		local cell
+		local isDonut = cfg.Chart == "donut"
+		if hasUnified and not isDonut then
+			local share = 1 / leftCount
+			cell = create("Frame", {
+				Name = "Stat_" .. i,
+				Position = UDim2.fromScale((i - 1) * share, 0),
+				Size = UDim2.fromScale(share, 1),
+				BackgroundTransparency = 1,
+			}, leftContainer)
+			if i > 1 then
+				create("Frame", {
+					Name = "Sep",
+					Position = UDim2.new(0, 0, 0, 18),
+					Size = UDim2.new(0, 1, 1, -36),
+					BackgroundColor3 = C.borderSubtle,
+					BorderSizePixel = 0,
+				}, cell)
+			end
+		elseif hasUnified and isDonut then
+			cell = Util.card(row, {
+				Name = "Stat_" .. i,
+				Position = UDim2.new(0.71, 6, 0, 0),
+				Size = UDim2.new(0.29, -6, 1, 0),
+			}, R.Card)
+		else
+			local share = 1 / count
+			cell = Util.card(row, {
+				Name = "Stat_" .. i,
+				Position = UDim2.new((i - 1) * share, i > 1 and (gap * 0.5) or 0, 0, 0),
+				Size = UDim2.new(share, -(gap * (count - 1) / count), 1, 0),
+			}, R.Card)
+		end
+
+		padding(cell, 16, 16, 16, 16)
+
+		-- Header icon + title
+		local hdr = create("Frame", {
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+		}, cell)
+		makeHeaderIcon(hdr, cfg.Icon or "analytics", cfg.IconColor or C.textSoft)
+		local titleLbl = label({
+			Position = UDim2.fromOffset(32, 0),
+			Size = UDim2.new(1, -32, 1, 0),
+			Text = cfg.Title or "Metric",
+			TextSize = 12,
+			Font = F.Medium,
+			TextColor3 = C.textSoft,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, hdr)
+
+		local handle = { Instance = cell, TitleLabel = titleLbl }
+
+		if isDonut then
+			local donut = Charts.Donut(cell, 74, 10, UDim2.fromOffset(0, 31))
+			local segs = cfg.Segments or {
+				{ ratio = 55, color = C.green },
+				{ ratio = 30, color = C.blue },
+				{ ratio = 15, color = C.yellow },
+			}
+			donut:SetData(tostring(cfg.Value or "0%"), segs)
+			handle.Chart = donut
+
+			if type(cfg.Legend) == "table" then
+				local leg = create("Frame", {
+					Position = UDim2.fromOffset(86, 37),
+					Size = UDim2.new(1, -86, 0, 64),
+					BackgroundTransparency = 1,
+				}, cell)
+				Util.list(leg, 8)
+				for idx, item in cfg.Legend do
+					local lrow = create("Frame", {
+						LayoutOrder = idx,
+						Size = UDim2.new(1, 0, 0, 14),
+						BackgroundTransparency = 1,
+					}, leg)
+					local dot = create("Frame", {
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.fromScale(0, 0.5),
+						Size = UDim2.fromOffset(6, 6),
+						BackgroundColor3 = item.Color or resolveTone(item.Tone),
+						BorderSizePixel = 0,
+					}, lrow)
+					corner(dot, R.Pill)
+					label({
+						Position = UDim2.fromOffset(12, 0),
+						Size = UDim2.new(1, -12, 1, 0),
+						Text = tostring(item.Text or ""),
+						TextSize = 10,
+						Font = F.Regular,
+						TextColor3 = C.textSoft,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					}, lrow)
+				end
+			end
+
+			if cfg.BannerTitle or cfg.Subtitle then
+				local banner = create("Frame", {
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.fromScale(0, 1),
+					Size = UDim2.new(1, 0, 0, 28),
+					BackgroundColor3 = C.cardSecondary,
+					BorderSizePixel = 0,
+				}, cell)
+				corner(banner, 8)
+				stroke(banner, C.borderSubtle, 1)
+				local bDot = create("Frame", {
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 8, 0.5, 0),
+					Size = UDim2.fromOffset(12, 12),
+					BackgroundColor3 = C.greenPillBg,
+					BorderSizePixel = 0,
+				}, banner)
+				corner(bDot, R.Pill)
+				Icons.create(bDot, "check", 7, C.green)
+				local bLbl = label({
+					Position = UDim2.fromOffset(26, 0),
+					Size = UDim2.new(1, -32, 1, 0),
+					Text = cfg.BannerTitle or cfg.Subtitle or "",
+					TextSize = 10,
+					Font = F.Medium,
+					TextColor3 = C.textSoft,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, banner)
+				function handle:SetSubtitle(txt)
+					bLbl.Text = tostring(txt or "")
+				end
+			end
+
+			function handle:SetData(centerText, newSegs)
+				donut:SetData(tostring(centerText or ""), newSegs or segs)
+			end
+			function handle:SetValue(val)
+				donut:SetData(tostring(val or ""), segs)
+			end
+		elseif cfg.Chart == "segments" then
+			local metrics = cfg.Metrics or {}
+			local mRow = create("Frame", {
+				Position = UDim2.new(0, 0, 1, -68),
+				Size = UDim2.new(1, 0, 0, 38),
+				BackgroundTransparency = 1,
+			}, cell)
+			local mCount = math.max(1, #metrics)
+			local mLabels = {}
+			for mi, m in metrics do
+				local col = create("Frame", {
+					Position = UDim2.fromScale((mi - 1) / mCount, 0),
+					Size = UDim2.fromScale(1 / mCount, 1),
+					BackgroundTransparency = 1,
+				}, mRow)
+				label({
+					Size = UDim2.new(1, -4, 0, 13),
+					Text = string.upper(tostring(m.Label or "")),
+					TextSize = 8,
+					Font = F.Medium,
+					TextColor3 = C.secondary,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, col)
+				local vl = label({
+					Position = UDim2.fromOffset(0, 14),
+					Size = UDim2.new(1, -6, 0, 20),
+					RichText = true,
+					Text = m.Unit and string.format('%s<font color="#858585" size="8"> %s</font>', Util.escape(m.Value), Util.escape(m.Unit))
+						or Util.escape(m.Value or ""),
+					TextSize = 11,
+					Font = F.Bold,
+					TextColor3 = C.text,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, col)
+				mLabels[mi] = vl
+			end
+			local segBar = Charts.SegmentedBar(cell, UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 1, -18))
+			if cfg.Weights then
+				segBar:SetWeights(cfg.Weights)
+			end
+			handle.Chart = segBar
+			function handle:SetWeights(w)
+				segBar:SetWeights(w)
+			end
+			function handle:SetMetric(index, value, unit)
+				local lbl = mLabels[index]
+				if lbl then
+					lbl.Text = unit and string.format('%s<font color="#858585" size="8"> %s</font>', Util.escape(value), Util.escape(unit))
+						or Util.escape(value)
+				end
+			end
+		else
+			local topY = 44
+			if cfg.Caption then
+				local cap = label({
+					Position = UDim2.fromOffset(0, 36),
+					Size = UDim2.new(1, 0, 0, 14),
+					Text = tostring(cfg.Caption),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = C.secondary,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, cell)
+				handle.CaptionLabel = cap
+				topY = 54
+			end
+
+			local function formatVal(v, suf)
+				if suf and suf ~= "" then
+					return string.format('%s<font color="#555555" size="14">%s</font>', Util.escape(v), Util.escape(suf))
+				end
+				return Util.escape(v or "")
+			end
+
+			local valLbl = label({
+				Position = UDim2.fromOffset(0, topY),
+				Size = UDim2.new(1, 0, 0, 32),
+				RichText = true,
+				Text = formatVal(cfg.Value or "0", cfg.Suffix),
+				TextSize = 26,
+				Font = F.Bold,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, cell)
+			handle.ValueLabel = valLbl
+
+			local subLbl = label({
+				Position = UDim2.fromOffset(0, topY + 32),
+				Size = UDim2.new(1, 0, 0, 15),
+				Text = cfg.Subtitle or "",
+				TextSize = 10,
+				Font = F.Regular,
+				TextColor3 = C.secondary,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Visible = cfg.Subtitle ~= nil and cfg.Subtitle ~= "",
+			}, cell)
+			handle.SubtitleLabel = subLbl
+
+			if cfg.Chart == "blue" then
+				local bar = Charts.BlueBar(cell, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20))
+				bar:SetRatio(cfg.Ratio or 0.65, false)
+				handle.Chart = bar
+				function handle:SetRatio(r, anim)
+					bar:SetRatio(r, anim)
+				end
+			elseif cfg.Chart == "green" then
+				if type(cfg.Tiers) == "table" and #cfg.Tiers > 0 then
+					local tRow = create("Frame", {
+						Position = UDim2.new(0, 0, 1, -38),
+						Size = UDim2.new(1, 0, 0, 14),
+						BackgroundTransparency = 1,
+					}, cell)
+					local tc = #cfg.Tiers
+					for ti, tname in cfg.Tiers do
+						label({
+							Position = UDim2.fromScale((ti - 1) / tc, 0),
+							Size = UDim2.fromScale(1 / tc, 1),
+							Text = tostring(tname),
+							TextSize = 9,
+							Font = F.Regular,
+							TextColor3 = ti == (cfg.ActiveTier or tc) and C.textSoft or C.muted,
+							TextXAlignment = ti == 1 and Enum.TextXAlignment.Left
+								or (ti == tc and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center),
+						}, tRow)
+					end
+				end
+				local bar = Charts.GreenProgress(cell, UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -22))
+				bar:SetRatio(cfg.Ratio or 0.72, false)
+				handle.Chart = bar
+				function handle:SetRatio(r, anim)
+					bar:SetRatio(r, anim)
+				end
+			end
+
+			function handle:SetValue(v, suf)
+				valLbl.Text = formatVal(v, suf ~= nil and suf or cfg.Suffix)
+			end
+			function handle:SetSubtitle(txt)
+				subLbl.Text = tostring(txt or "")
+				subLbl.Visible = subLbl.Text ~= ""
+			end
+		end
+
+		handles[i] = handle
+	end
+
+	return handles
+end
+
+-- 2. Split 2-column row: Left (Mini Charts + Quick Actions) & Right (Data Table)
+-- Also usable individually via AddChartRow, AddQuickActions, AddTable.
+function Widgets.buildMiniChartCard(parent, cfg, props)
+	local card = Util.card(parent, props or {}, R.Card)
+	padding(card, 14, 16, 12, 16)
+
+	label({
+		Size = UDim2.new(1, -30, 0, 16),
+		Text = cfg.Title or "Activity",
+		TextSize = 11,
+		Font = F.Medium,
+		TextColor3 = C.textSoft,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, card)
+
+	if cfg.Icon then
+		local badge = create("Frame", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(22, 22),
+			BackgroundColor3 = C.cardSecondary,
+			BorderSizePixel = 0,
+		}, card)
+		corner(badge, R.Pill)
+		stroke(badge, C.borderSubtle, 1)
+		Icons.create(badge, cfg.Icon, 11, C.secondary)
+	end
+
+	local valLbl = label({
+		Position = UDim2.fromOffset(0, 20),
+		Size = UDim2.new(1, -26, 0, 20),
+		Text = tostring(cfg.Value or ""),
+		TextSize = 14,
+		Font = F.Bold,
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, card)
+
+	local subLbl = label({
+		Position = UDim2.fromOffset(0, 39),
+		Size = UDim2.new(1, 0, 0, 12),
+		Text = tostring(cfg.Subtitle or ""),
+		TextSize = 9,
+		Font = F.Regular,
+		TextColor3 = C.muted,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, card)
+
+	local chart
+	if cfg.Kind == "bars" then
+		chart = Charts.SteppedBars(card, UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 1, -44))
+		chart:SetValues(cfg.Values or { 4, 7, 11, 10, 8, 6, 9, 10, 7, 5, 8, 6 })
+	else
+		chart = Charts.WaveLines(card, UDim2.new(1, 0, 0, 44), UDim2.new(0, 0, 1, -44))
+		chart:SetSeries(cfg.Series or {
+			{ freq = 2.0, phase = 0.2, amp = 0.72, color = C.textSoft, thickness = 1.6, transparency = 0.05 },
+			{ freq = 2.0, phase = 0.5, amp = 0.68, color = C.red, thickness = 1.4, transparency = 0.2 },
+			{ freq = 1.7, phase = 2.1, amp = 0.56, color = C.muted, thickness = 1.2, transparency = 0.45 },
+		})
+	end
+
+	local api = { Instance = card, Chart = chart }
+	function api:SetValue(v)
+		valLbl.Text = tostring(v or "")
+	end
+	function api:SetSubtitle(s)
+		subLbl.Text = tostring(s or "")
+	end
+	function api:SetValues(vals)
+		if chart.SetValues then
+			chart:SetValues(vals)
+		end
+	end
+	function api:SetSeries(ser)
+		if chart.SetSeries then
+			chart:SetSeries(ser)
+		end
+	end
+	return api
+end
+
+function Widgets.ChartRow(tab, cards, height)
+	cards = cards or {}
+	local count = math.max(1, #cards)
+	height = height or 126
+	tab.sectionCounter += 1
+
+	local row = create("Frame", {
+		Name = "ChartRow",
+		LayoutOrder = tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1,
+	}, tab.Scroller)
+
+	local gap = 12
+	local handles = {}
+	for i, cfg in cards do
+		local share = 1 / count
+		handles[i] = Widgets.buildMiniChartCard(row, cfg, {
+			Name = "Chart_" .. i,
+			Position = UDim2.new((i - 1) * share, i > 1 and (gap * 0.5) or 0, 0, 0),
+			Size = UDim2.new(share, -(gap * (count - 1) / count), 1, 0),
+		})
+	end
+	return handles
+end
+
+-- 3. Quick Actions 2-column hairline-divided card
+function Widgets.QuickActions(tab, cfg, parentOverride, propsOverride)
+	cfg = cfg or {}
+	local actions = cfg.Actions or {}
+	local rowsCount = math.max(1, math.ceil(#actions / 2))
+	local cardHeight = 46 + rowsCount * 38
+
+	local parent = parentOverride
+	local props = propsOverride
+	if not parent then
+		tab.sectionCounter += 1
+		parent = tab.Scroller
+		props = {
+			Name = "QuickActions",
+			LayoutOrder = tab.sectionCounter,
+			Size = UDim2.new(1, 0, 0, cardHeight),
+		}
+	end
+
+	local qaCard = Util.card(parent, props, R.Card)
+	padding(qaCard, 14, 16, 12, 16)
+	label({
+		Size = UDim2.new(1, 0, 0, 20),
+		Text = cfg.Title or "Quick Actions",
+		TextSize = 13,
+		Font = F.Medium,
+		TextColor3 = C.text,
+	}, qaCard)
+
+	for r = 1, rowsCount - 1 do
+		create("Frame", {
+			Position = UDim2.fromOffset(0, 26 + r * 38 - 3),
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = C.borderSubtle,
+			BorderSizePixel = 0,
+		}, qaCard)
+	end
+	if #actions >= 2 then
+		create("Frame", {
+			Position = UDim2.new(0.5, 0, 0, 28),
+			Size = UDim2.new(0, 1, 0, rowsCount * 38 - 10),
+			BackgroundColor3 = C.borderSubtle,
+			BorderSizePixel = 0,
+		}, qaCard)
+	end
+
+	for idx, def in actions do
+		local col = (idx - 1) % 2
+		local r = math.floor((idx - 1) / 2)
+		local qBtn = create("TextButton", {
+			Name = "QA_" .. idx,
+			Position = UDim2.new(col * 0.5, col == 1 and 8 or 0, 0, 26 + r * 38),
+			Size = UDim2.new(0.5, -8, 0, 32),
+			BackgroundColor3 = C.cardSecondary,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+		}, qaCard)
+		corner(qBtn, 8)
+
+		local ic = Icons.create(qBtn, def.Icon or "plus", 13, C.textSoft, UDim2.new(0, 12, 0.5, 0), 3)
+		label({
+			Position = UDim2.fromOffset(26, 0),
+			Size = UDim2.new(1, def.Hint and -72 or -32, 1, 0),
+			Text = tostring(def.Name or "Action"),
+			TextSize = 11,
+			Font = F.Medium,
+			TextColor3 = C.textSoft,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, qBtn)
+		if def.Hint then
+			label({
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -8, 0, 0),
+				Size = UDim2.fromOffset(36, 32),
+				Text = tostring(def.Hint),
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextXAlignment = Enum.TextXAlignment.Right,
+			}, qBtn)
+		end
+
+		qBtn.MouseEnter:Connect(function()
+			tween(qBtn, T.Fast, { BackgroundTransparency = 0 })
+			ic.setColor(C.blue, T.Fast)
+		end)
+		qBtn.MouseLeave:Connect(function()
+			tween(qBtn, T.Fast, { BackgroundTransparency = 1 })
+			ic.setColor(C.textSoft, T.Fast)
+		end)
+		qBtn.MouseButton1Click:Connect(function()
+			if type(def.Callback) == "function" then
+				task.spawn(def.Callback)
+			end
+		end)
+	end
+
+	return { Instance = qaCard }
+end
+
+-- 4. Modern dark rounded data Table with colored avatar badges & tinted status pills
+function Widgets.Table(tab, cfg, parentOverride, propsOverride)
+	cfg = cfg or {}
+	local columns = cfg.Columns or { "Name", "Info", "Status" }
+	local rowsData = cfg.Rows or {}
+
+	local parent = parentOverride
+	local props = propsOverride
+	if not parent then
+		tab.sectionCounter += 1
+		parent = tab.Scroller
+		props = {
+			Name = "DataTable",
+			LayoutOrder = tab.sectionCounter,
+			Size = UDim2.new(1, 0, 0, math.max(170, 86 + #rowsData * 46)),
+		}
+	end
+
+	local card = Util.card(parent, props, R.Card)
+	padding(card, 16, 18, 12, 18)
+
+	label({
+		Size = UDim2.new(1, -28, 0, 20),
+		Text = cfg.Title or "Records",
+		TextSize = 14,
+		Font = F.Medium,
+		TextColor3 = C.text,
+	}, card)
+
+	local colCount = math.max(1, #columns)
+	local colWidths = {}
+	if colCount == 1 then
+		colWidths = { 1 }
+	elseif colCount == 2 then
+		colWidths = { 0.68, 0.32 }
+	elseif colCount == 3 then
+		colWidths = { 0.48, 0.28, 0.24 }
+	elseif colCount == 4 then
+		colWidths = { 0.38, 0.22, 0.20, 0.20 }
+	else
+		local first = 0.34
+		local rem = (1 - first) / (colCount - 1)
+		colWidths[1] = first
+		for i = 2, colCount do
+			colWidths[i] = rem
+		end
+	end
+
+	local colOffsets = {}
+	local acc = 0
+	for i = 1, colCount do
+		colOffsets[i] = acc
+		acc += colWidths[i]
+	end
+
+	local hdr = create("Frame", {
+		Position = UDim2.fromOffset(0, 32),
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+	}, card)
+	for i, colName in columns do
+		label({
+			Position = UDim2.fromScale(colOffsets[i], 0),
+			Size = UDim2.fromScale(colWidths[i], 1),
+			Text = tostring(colName),
+			TextSize = 10,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = i == colCount and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+		}, hdr)
+	end
+
+	local body = create("ScrollingFrame", {
+		Name = "Rows",
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 1, -56),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = C.selected,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+	}, card)
+	Util.list(body, 0)
+
+	local api = { Instance = card, Body = body }
+
+	function api:SetRows(listRows)
+		rowsData = listRows or {}
+		Util.clearChildren(body, true)
+		for idx, rowItem in rowsData do
+			local rBtn = create("TextButton", {
+				Name = "Row_" .. idx,
+				LayoutOrder = idx,
+				Size = UDim2.new(1, 0, 0, 46),
+				BackgroundColor3 = C.hover,
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+			}, body)
+			corner(rBtn, 10)
+
+			if idx < #rowsData then
+				create("Frame", {
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.fromScale(0, 1),
+					Size = UDim2.new(1, 0, 0, 1),
+					BackgroundColor3 = C.borderSubtle,
+					BorderSizePixel = 0,
+				}, rBtn)
+			end
+
+			local toneFg, toneBg = resolveTone(rowItem.Tone or rowItem.StatusTone)
+			local badgeText = rowItem.Badge or string.upper(string.sub(tostring(rowItem.Title or "?"), 1, 2))
+			local avatar = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 4, 0.5, 0),
+				Size = UDim2.fromOffset(28, 28),
+				BackgroundColor3 = toneBg,
+				BorderSizePixel = 0,
+			}, rBtn)
+			corner(avatar, R.Pill)
+			stroke(avatar, toneFg, 1, 0.55)
+			label({
+				Size = UDim2.fromScale(1, 1),
+				Text = badgeText,
+				TextSize = 10,
+				Font = F.Bold,
+				TextColor3 = toneFg,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, avatar)
+
+			label({
+				Position = UDim2.new(0, 40, 0, rowItem.Subtitle and 8 or 15),
+				Size = UDim2.new(colWidths[1], -46, 0, 15),
+				Text = tostring(rowItem.Title or ""),
+				TextSize = 11,
+				Font = F.Medium,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, rBtn)
+			if rowItem.Subtitle then
+				label({
+					Position = UDim2.new(0, 40, 0, 24),
+					Size = UDim2.new(colWidths[1], -46, 0, 13),
+					Text = tostring(rowItem.Subtitle),
+					TextSize = 9,
+					Font = F.Regular,
+					TextColor3 = C.muted,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, rBtn)
+			end
+
+			local values = rowItem.Values or {}
+			for ci = 2, colCount - 1 do
+				label({
+					Position = UDim2.fromScale(colOffsets[ci], 0),
+					Size = UDim2.new(colWidths[ci], -6, 1, 0),
+					Text = tostring(values[ci - 1] or ""),
+					TextSize = 11,
+					Font = F.Regular,
+					TextColor3 = C.textSoft,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}, rBtn)
+			end
+
+			if colCount >= 2 and rowItem.Status then
+				local sFg, sBg = resolveTone(rowItem.StatusTone or rowItem.Tone)
+				local pill = create("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(colOffsets[colCount] + colWidths[colCount] * 0.5, 0, 0.5, 0),
+					Size = UDim2.fromOffset(78, 24),
+					BackgroundColor3 = sBg,
+					BorderSizePixel = 0,
+				}, rBtn)
+				corner(pill, 7)
+				label({
+					Size = UDim2.fromScale(1, 1),
+					Text = tostring(rowItem.Status),
+					TextSize = 10,
+					Font = F.Medium,
+					TextColor3 = sFg,
+					TextXAlignment = Enum.TextXAlignment.Center,
+				}, pill)
+			end
+
+			rBtn.MouseEnter:Connect(function()
+				tween(rBtn, T.Fast, { BackgroundTransparency = 0 })
+			end)
+			rBtn.MouseLeave:Connect(function()
+				tween(rBtn, T.Fast, { BackgroundTransparency = 1 })
+			end)
+			rBtn.MouseButton1Click:Connect(function()
+				if type(rowItem.Callback) == "function" then
+					task.spawn(rowItem.Callback, rowItem)
+				elseif type(cfg.OnRowClick) == "function" then
+					task.spawn(cfg.OnRowClick, rowItem)
+				end
+			end)
+		end
+	end
+
+	function api:AddRow(rowItem)
+		table.insert(rowsData, rowItem)
+		api:SetRows(rowsData)
+	end
+
+	api:SetRows(rowsData)
+	return api
+end
+
+-- 5. Combined 2-column dashboard middle band (Left: 2 mini charts + QuickActions | Right: Table)
+function Widgets.DashboardGrid(tab, cfg)
+	cfg = cfg or {}
+	local height = cfg.Height or 256
+	tab.sectionCounter += 1
+
+	local band = create("Frame", {
+		Name = "DashboardGrid",
+		LayoutOrder = tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1,
+	}, tab.Scroller)
+
+	local leftW = 0.40
+	local chartH = 122
+	local gap = 12
+	local chartHandles = {}
+	local chartsCfg = cfg.Charts or {}
+	if #chartsCfg == 1 then
+		chartHandles[1] = Widgets.buildMiniChartCard(band, chartsCfg[1], {
+			Name = "MiniChart_1",
+			Size = UDim2.new(leftW, -6, 0, chartH),
+		})
+	elseif #chartsCfg >= 2 then
+		local leftHolder = create("Frame", {
+			Size = UDim2.new(leftW, -6, 0, chartH),
+			BackgroundTransparency = 1,
+		}, band)
+		chartHandles[1] = Widgets.buildMiniChartCard(leftHolder, chartsCfg[1], {
+			Name = "MiniChart_1",
+			Size = UDim2.new(0.5, -6, 1, 0),
+		})
+		chartHandles[2] = Widgets.buildMiniChartCard(leftHolder, chartsCfg[2], {
+			Name = "MiniChart_2",
+			Position = UDim2.new(0.5, 6, 0, 0),
+			Size = UDim2.new(0.5, -6, 1, 0),
+		})
+	end
+
+	local qaHandle = Widgets.QuickActions(tab, cfg.QuickActions or {}, band, {
+		Name = "QuickActions",
+		Position = UDim2.fromOffset(0, chartH + gap),
+		Size = UDim2.new(leftW, -6, 1, -(chartH + gap)),
+	})
+
+	local tableHandle = Widgets.Table(tab, cfg.Table or {}, band, {
+		Name = "DataTable",
+		Position = UDim2.new(leftW, 6, 0, 0),
+		Size = UDim2.new(1 - leftW, -6, 1, 0),
+	})
+
+	return {
+		Instance = band,
+		Charts = chartHandles,
+		QuickActions = qaHandle,
+		Table = tableHandle,
+	}
+end
+
+-- 6. Bottom wide horizontal Card Strip with prev/next arrows & optional action button
+function Widgets.CardStrip(tab, cfg)
+	cfg = cfg or {}
+	tab.sectionCounter += 1
+
+	local panel = Util.card(tab.Scroller, {
+		Name = "CardStrip",
+		LayoutOrder = tab.sectionCounter,
+		Size = UDim2.new(1, 0, 0, cfg.Footer and 172 or 150),
+	}, R.Card)
+	padding(panel, 16, 18, 12, 18)
+
+	local top = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1,
+	}, panel)
+	label({
+		Size = UDim2.new(0.55, 0, 1, 0),
+		Text = cfg.Title or "Items",
+		TextSize = 14,
+		Font = F.Medium,
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, top)
+
+	local rightBar = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.new(0.45, 0, 0, 28),
+		BackgroundTransparency = 1,
+	}, top)
+	Util.hlist(rightBar, 8, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+	local function navArrow(key, order, fn)
+		local b = create("TextButton", {
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = C.cardSecondary,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+		}, rightBar)
+		corner(b, R.Pill)
+		stroke(b, C.border, 1)
+		Icons.create(b, key, 11, C.textSoft)
+		b.MouseEnter:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = C.cardHover })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = C.cardSecondary })
+		end)
+		b.MouseButton1Click:Connect(fn)
+	end
+
+	local dock = create("Frame", {
+		Position = UDim2.fromOffset(0, 40),
+		Size = UDim2.new(1, 0, 0, 82),
+		BackgroundColor3 = C.sidebarSecondary,
+		BorderSizePixel = 0,
+	}, panel)
+	corner(dock, 14)
+	stroke(dock, C.borderSubtle, 1)
+
+	local scroller = create("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 0,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(),
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+	}, dock)
+	padding(scroller, 9, 10, 9, 10)
+	Util.hlist(scroller, 10, Enum.VerticalAlignment.Center)
+
+	navArrow("chevleft", 1, function()
+		scroller.CanvasPosition = Vector2.new(math.max(0, scroller.CanvasPosition.X - 210), 0)
+	end)
+	navArrow("chevright", 2, function()
+		scroller.CanvasPosition = Vector2.new(scroller.CanvasPosition.X + 210, 0)
+	end)
+
+	if cfg.ActionLabel then
+		local aBtn = create("TextButton", {
+			LayoutOrder = 3,
+			Size = UDim2.fromOffset(math.max(92, #cfg.ActionLabel * 7 + 34), 28),
+			BackgroundColor3 = C.cardSecondary,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+		}, rightBar)
+		corner(aBtn, R.Pill)
+		stroke(aBtn, C.border, 1)
+		label({
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -28, 1, 0),
+			Text = cfg.ActionLabel,
+			TextSize = 11,
+			Font = F.Medium,
+			TextColor3 = C.text,
+		}, aBtn)
+		Icons.create(aBtn, "plus", 10, C.textSoft, UDim2.new(1, -14, 0.5, 0))
+		aBtn.MouseEnter:Connect(function()
+			tween(aBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+		end)
+		aBtn.MouseLeave:Connect(function()
+			tween(aBtn, T.Fast, { BackgroundColor3 = C.cardSecondary })
+		end)
+		aBtn.MouseButton1Click:Connect(function()
+			if type(cfg.OnAction) == "function" then
+				task.spawn(cfg.OnAction)
+			end
+		end)
+	end
+
+	if type(cfg.Footer) == "table" and #cfg.Footer > 0 then
+		local foot = create("Frame", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 16),
+			BackgroundTransparency = 1,
+		}, panel)
+		local fc = #cfg.Footer
+		for i, txt in cfg.Footer do
+			label({
+				Position = UDim2.fromScale((i - 1) / fc, 0),
+				Size = UDim2.fromScale(1 / fc, 1),
+				Text = tostring(txt),
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextXAlignment = i == 1 and Enum.TextXAlignment.Left
+					or (i == fc and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center),
+			}, foot)
+		end
+	end
+
+	local api = { Instance = panel, Scroller = scroller }
+
+	function api:SetItems(items)
+		Util.clearChildren(scroller, true)
+		for idx, it in (items or {}) do
+			local fg, bg = resolveTone(it.Tone or "blue")
+			local card = create("TextButton", {
+				Name = "Item_" .. idx,
+				LayoutOrder = idx,
+				Size = UDim2.fromOffset(206, 62),
+				BackgroundColor3 = C.card,
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+			}, scroller)
+			corner(card, R.SubCard)
+			local st = stroke(card, C.border, 1)
+
+			local icTile = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 12, 0.5, 0),
+				Size = UDim2.fromOffset(32, 32),
+				BackgroundColor3 = bg,
+				BorderSizePixel = 0,
+			}, card)
+			corner(icTile, 9)
+			stroke(icTile, fg, 1, 0.5)
+			Icons.create(icTile, it.Icon or "star", 15, fg)
+
+			label({
+				Position = UDim2.fromOffset(52, 14),
+				Size = UDim2.new(1, -84, 0, 16),
+				Text = tostring(it.Title or "Item"),
+				TextSize = 11,
+				Font = F.Medium,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, card)
+			label({
+				Position = UDim2.fromOffset(52, 31),
+				Size = UDim2.new(1, -84, 0, 13),
+				Text = tostring(it.Subtitle or ""),
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = it.Active and C.green or C.secondary,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, card)
+
+			local ind = create("Frame", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -12, 0.5, 0),
+				Size = UDim2.fromOffset(18, 18),
+				BackgroundColor3 = it.Active and C.green or C.cardSecondary,
+				BorderSizePixel = 0,
+			}, card)
+			corner(ind, R.Pill)
+			if it.Active then
+				Icons.create(ind, "check", 10, C.black)
+			else
+				stroke(ind, C.border, 1)
+				Icons.create(ind, "check", 9, C.muted)
+			end
+
+			card.MouseEnter:Connect(function()
+				tween(card, T.Fast, { BackgroundColor3 = C.cardHover })
+				tween(st, T.Fast, { Color = C.borderFocus })
+			end)
+			card.MouseLeave:Connect(function()
+				tween(card, T.Fast, { BackgroundColor3 = C.card })
+				tween(st, T.Fast, { Color = C.border })
+			end)
+			card.MouseButton1Click:Connect(function()
+				if type(it.Callback) == "function" then
+					task.spawn(it.Callback, it)
+				end
+			end)
+		end
+	end
+
+	api:SetItems(cfg.Items)
+	return api
+end
+
+return Widgets
+end)
+
+-- ============================================================================
+-- [8/8] Module: Library (source: Library.lua)
 -- ============================================================================
 __register("Library", function(script, require)
 local Players = game:GetService("Players")
@@ -2377,18 +4148,25 @@ local Util = require(script.Util)
 local Icons = require(script.Icons)
 local TabsBar = require(script.TabsBar)
 local Elements = require(script.Elements)
+local Charts = require(script.Charts)
+local Widgets = require(script.Widgets)
 
 local C = Theme.Colors
+local F = Theme.Fonts
 local T = Theme.Tween
 local S = Theme.Sizes
+local R = Theme.Radius
 
-local create, tween, label = Util.create, Util.tween, Util.label
+local create, tween, label, corner, stroke, padding =
+	Util.create, Util.tween, Util.label, Util.corner, Util.stroke, Util.padding
 
 local Library = {}
 Library.Icons = Icons
 Library.Theme = Theme
 Library.TabsBar = TabsBar
-Library.Version = "2.1.0"
+Library.Charts = Charts
+Library.Widgets = Widgets
+Library.Version = "3.0.0"
 
 local Window = {}
 Window.__index = Window
@@ -2437,7 +4215,7 @@ local function createFadeGroup(parent, name)
 	return group
 end
 
-local function createScroller(parent, padding)
+local function createScroller(parent, pad)
 	local scroller = create("ScrollingFrame", {
 		Name = "Scroller",
 		Size = UDim2.fromScale(1, 1),
@@ -2451,7 +4229,7 @@ local function createScroller(parent, padding)
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ClipsDescendants = true,
 	}, parent)
-	Util.padding(scroller, padding[1], padding[2], padding[3], padding[4])
+	padding(scroller, pad[1], pad[2], pad[3], pad[4])
 	return scroller
 end
 
@@ -2469,8 +4247,14 @@ function Window.new(config)
 	end
 
 	local self = setmetatable({}, Window)
-	self.Title = config.Title or "Window"
-	self.Size = config.Size or Vector2.new(920, 640)
+	local lp = Players.LocalPlayer
+	local displayName = (lp and (lp.DisplayName or lp.Name)) or "Developer"
+
+	self.Title = config.Title or "Lunor UI"
+	self.Greeting = config.Greeting or ("Welcome Back, " .. displayName)
+	self.Size = config.Size or Vector2.new(1180, 760)
+	self.ToggleKey = config.ToggleKey
+	self.sidebarOpen = config.SidebarOpen ~= false
 	self.maid = Util.Maid.new()
 	self.Hover = Util.newHover()
 	self.TabChanged = Util.Signal.new()
@@ -2479,12 +4263,16 @@ function Window.new(config)
 	self.navs = {}
 	self.navsById = {}
 	self.tabsById = {}
+	self.searchIndex = {}
+	self.notifHistory = {}
+	self.unreadNotifs = 0
 	self.tabCounter = 0
 	self.notifyCounter = 0
 	self.activeNav = nil
+	self.activePopover = nil
 
-	local parent = config.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
-	local name = config.Name or "UILibrary"
+	local parent = config.Parent or lp:WaitForChild("PlayerGui")
+	local name = config.Name or "LunorUILibrary"
 	local old = parent:FindFirstChild(name)
 	if old then
 		old:Destroy()
@@ -2506,12 +4294,12 @@ function Window.new(config)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(self.Size.X, self.Size.Y),
-		BackgroundColor3 = C.background,
+		BackgroundColor3 = C.window,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, self.Gui)
-	Util.corner(container, 16)
-	Util.stroke(container, C.border, 1)
+	corner(container, R.Window)
+	stroke(container, C.border, 1)
 	self.Container = container
 
 	local uiScale = create("UIScale", { Scale = 1 }, container)
@@ -2521,7 +4309,7 @@ function Window.new(config)
 			return
 		end
 		local viewport = cam.ViewportSize
-		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.35)
+		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.25)
 		uiScale.Scale = math.max(scale, 0.35)
 	end
 	updateScale()
@@ -2530,13 +4318,14 @@ function Window.new(config)
 	end
 	self.UIScale = uiScale
 
+	-- Toast notification stack
 	self.NotifyHolder = create("Frame", {
 		Name = "Notifications",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 16),
-		Size = UDim2.new(0, 280, 1, -32),
+		Position = UDim2.new(1, -18, 0, 18),
+		Size = UDim2.new(0, 290, 1, -36),
 		BackgroundTransparency = 1,
-		ZIndex = 20,
+		ZIndex = 40,
 	}, self.Gui)
 	create("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -2550,16 +4339,17 @@ function Window.new(config)
 		if not cam then
 			return
 		end
-		local viewport = cam.ViewportSize
-		notifyScale.Scale = math.clamp((viewport.X - 16) / 312, 0.6, 1)
+		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 16) / 322, 0.6, 1)
 	end
 	updateNotifyScale()
 	if Workspace.CurrentCamera then
 		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
 	end
 
-	-- Mount the custom TabsBar (NavigationBar 76px + Divider + Logo + TabsSidebar 260px)
+	-- Mount custom 2-column TabsBar (NavigationBar capsule + TabsSidebar card)
 	local shell = TabsBar.mountShell(container, {
+		OuterPad = S.OuterPad,
+		Gap = S.Gap,
 		NavWidth = config.NavWidth or S.Nav,
 		SidebarWidth = config.SidebarWidth or S.Sidebar,
 		Logo = config.Logo,
@@ -2572,45 +4362,253 @@ function Window.new(config)
 	self.BottomNavList = shell.BottomNavList
 	self.SidebarHolder = shell.SidebarHolder
 
-	local contentOffset = shell.TotalWidth
+	-- Main right-hand workspace area (Header + transparent PageHolder for sleek cards)
+	local contentX = self.sidebarOpen and shell.TotalWidth or shell.CollapsedWidth
+	shell.SidebarHolder.Visible = self.sidebarOpen
+
 	local content = create("Frame", {
 		Name = "Content",
-		Position = UDim2.new(0, contentOffset, 0, 8),
-		Size = UDim2.new(1, -(contentOffset + 8), 1, -16),
-		BackgroundColor3 = C.panel,
+		Position = UDim2.fromOffset(contentX, S.OuterPad),
+		Size = UDim2.new(1, -(contentX + S.OuterPad), 1, -(S.OuterPad * 2)),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
+		ClipsDescendants = false,
 	}, container)
-	Util.corner(content, 14)
-	Util.stroke(content, C.border, 1)
 	self.ContentFrame = content
+
+	-- Top Header Bar matching the modern Lunor design
+	local header = create("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, S.Topbar),
+		BackgroundTransparency = 1,
+		ZIndex = 10,
+	}, content)
+	self.Header = header
+
+	local dragHandle = create("TextButton", {
+		Name = "DragBar",
+		Size = UDim2.new(1, -310, 1, 0),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 9,
+	}, header)
+
+	-- Sidebar collapse/expand button
+	local sbBtn = create("TextButton", {
+		Name = "SidebarToggle",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = C.card,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, header)
+	corner(sbBtn, 10)
+	local sbStroke = stroke(sbBtn, C.border, 1)
+	local sbIcon = Icons.create(sbBtn, "sidebar", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+	sbBtn.MouseEnter:Connect(function()
+		tween(sbBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+		tween(sbStroke, T.Fast, { Color = C.borderFocus })
+		sbIcon.setColor(C.text, T.Fast)
+	end)
+	sbBtn.MouseLeave:Connect(function()
+		tween(sbBtn, T.Fast, { BackgroundColor3 = C.card })
+		tween(sbStroke, T.Fast, { Color = C.border })
+		sbIcon.setColor(C.textSoft, T.Fast)
+	end)
+	sbBtn.MouseButton1Click:Connect(function()
+		self:ToggleSidebar()
+	end)
 
 	self.Breadcrumb = label({
 		Name = "Breadcrumb",
-		Position = UDim2.fromOffset(24, 0),
-		Size = UDim2.new(1, -48, 0, S.Topbar),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 44, 0.5, 0),
+		Size = UDim2.new(1, -366, 0, 32),
 		Text = "",
-		TextSize = 13,
+		TextSize = 18,
+		Font = F.Medium,
 		RichText = true,
-		TextColor3 = C.secondary,
-	}, content)
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 11,
+	}, header)
 
-	create("Frame", {
-		Name = "TopbarDivider",
-		Position = UDim2.new(0, 0, 0, S.Topbar),
-		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = C.border,
+	-- Right header cluster: Pill Search + Bell button + User avatar circle
+	local rightCluster = create("Frame", {
+		Name = "HeaderControls",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(312, 38),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	}, header)
+	Util.hlist(rightCluster, 10, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+	local searchPill = create("Frame", {
+		Name = "SearchPill",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(216, 38),
+		BackgroundColor3 = C.card,
 		BorderSizePixel = 0,
-	}, content)
+		ZIndex = 12,
+	}, rightCluster)
+	corner(searchPill, R.Pill)
+	local searchStroke = stroke(searchPill, C.border, 1)
+	Icons.create(searchPill, "search", 14, C.secondary, UDim2.new(0, 18, 0.5, 0), 13)
 
+	local searchBox = create("TextBox", {
+		Name = "SearchInput",
+		Position = UDim2.fromOffset(34, 0),
+		Size = UDim2.new(1, -46, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Text = "",
+		PlaceholderText = config.SearchPlaceholder or "Search",
+		PlaceholderColor3 = C.muted,
+		TextColor3 = C.text,
+		TextSize = 12,
+		Font = F.Regular,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
+		ZIndex = 13,
+	}, searchPill)
+	self.SearchBox = searchBox
+
+	-- Notification bell circle button
+	local bellBtn = create("TextButton", {
+		Name = "NotificationsButton",
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = C.card,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 12,
+	}, rightCluster)
+	corner(bellBtn, R.Pill)
+	local bellStroke = stroke(bellBtn, C.border, 1)
+	Icons.create(bellBtn, "bell", 16, C.textSoft, UDim2.fromScale(0.5, 0.5), 13)
+
+	local bellDot = create("Frame", {
+		Name = "UnreadDot",
+		Position = UDim2.new(1, -11, 0, 7),
+		Size = UDim2.fromOffset(7, 7),
+		BackgroundColor3 = C.blue,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 14,
+	}, bellBtn)
+	corner(bellDot, R.Pill)
+	stroke(bellDot, C.card, 1.5)
+	self._bellDot = bellDot
+
+	bellBtn.MouseEnter:Connect(function()
+		tween(bellBtn, T.Fast, { BackgroundColor3 = C.cardHover })
+		tween(bellStroke, T.Fast, { Color = C.borderFocus })
+	end)
+	bellBtn.MouseLeave:Connect(function()
+		tween(bellBtn, T.Fast, { BackgroundColor3 = C.card })
+		tween(bellStroke, T.Fast, { Color = C.border })
+	end)
+
+	-- User profile avatar circle button
+	local avatarBtn = create("TextButton", {
+		Name = "AvatarButton",
+		LayoutOrder = 3,
+		Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = Color3.fromHex("#1F2937"),
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 12,
+	}, rightCluster)
+	corner(avatarBtn, R.Pill)
+	stroke(avatarBtn, C.textSoft, 1.4, 0.15)
+
+	local avatarInitial = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = string.upper(string.sub(displayName, 1, 1)),
+		TextSize = 14,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 13,
+	}, avatarBtn)
+
+	if lp and lp.UserId and lp.UserId > 0 then
+		local avatarImg = create("ImageLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = "",
+			Visible = false,
+			ZIndex = 14,
+		}, avatarBtn)
+		corner(avatarImg, R.Pill)
+		task.spawn(function()
+			local ok, url, ready = pcall(
+				Players.GetUserThumbnailAsync,
+				Players,
+				lp.UserId,
+				Enum.ThumbnailType.HeadShot,
+				Enum.ThumbnailSize.Size100x100
+			)
+			if ok and ready and url and url ~= "" and avatarImg.Parent then
+				avatarImg.Image = url
+				avatarImg.Visible = true
+				avatarInitial.Visible = false
+			end
+		end)
+	end
+
+	-- PageHost (below Header)
 	self.PageHolder = create("Frame", {
 		Name = "PageHolder",
-		Position = UDim2.new(0, 0, 0, S.Topbar + 1),
-		Size = UDim2.new(1, 0, 1, -(S.Topbar + 1)),
+		Position = UDim2.fromOffset(0, S.Topbar + 10),
+		Size = UDim2.new(1, 0, 1, -(S.Topbar + 10)),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 	}, content)
 
+	-- Build interactive popovers (Search results, Notification log, Profile menu)
+	self:_buildPopovers(container, displayName, lp and lp.Name or "developer")
+
+	searchBox.Focused:Connect(function()
+		tween(searchStroke, T.Fast, { Color = C.blue })
+		if searchBox.Text ~= "" then
+			self:_showSearchResults(searchBox.Text)
+		end
+	end)
+	searchBox.FocusLost:Connect(function()
+		tween(searchStroke, T.Fast, { Color = C.border })
+	end)
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local q = searchBox.Text
+		if q == "" then
+			if self.activePopover == "search" then
+				self:_closePopovers()
+			end
+		else
+			self:_showSearchResults(q)
+		end
+	end)
+
+	bellBtn.MouseButton1Click:Connect(function()
+		self.unreadNotifs = 0
+		bellDot.Visible = false
+		self:_rebuildNotifPopover()
+		self:_togglePopover("notif")
+	end)
+
+	avatarBtn.MouseButton1Click:Connect(function()
+		self:_togglePopover("profile")
+	end)
+
+	-- Window dragging (header + sidebar top title strip)
 	if config.Draggable ~= false then
 		local function bindDrag(target)
 			local dragging = false
@@ -2656,23 +4654,15 @@ function Window.new(config)
 			end))
 		end
 
-		local dragBar = create("TextButton", {
-			Name = "DragBar",
-			Size = UDim2.new(1, 0, 0, S.Topbar),
-			BackgroundTransparency = 1,
-			AutoButtonColor = false,
-			Text = "",
-		}, content)
-		bindDrag(dragBar)
-
-		local sidebarDrag = create("TextButton", {
+		bindDrag(dragHandle)
+		local sbDrag = create("TextButton", {
 			Name = "SidebarDragBar",
-			Size = UDim2.new(1, 0, 0, 62),
+			Size = UDim2.new(1, 0, 0, 52),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
 			Text = "",
 		}, shell.SidebarHolder)
-		bindDrag(sidebarDrag)
+		bindDrag(sbDrag)
 	end
 
 	self.maid:Give(UserInputService.InputChanged:Connect(function(input)
@@ -2696,25 +4686,413 @@ function Window.new(config)
 	return self
 end
 
+function Window:_buildPopovers(container, displayName, userName)
+	local backdrop = create("TextButton", {
+		Name = "PopoverBackdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 48,
+	}, container)
+	backdrop.MouseButton1Click:Connect(function()
+		self:_closePopovers()
+	end)
+	self._popoverBackdrop = backdrop
+	self._popovers = {}
+
+	-- Search popover
+	local sPop = Util.card(container, {
+		Name = "SearchPopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -110, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(290, 236),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(sPop, 10, 10, 10, 10)
+	local sList = create("ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = C.selected,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 53,
+	}, sPop)
+	Util.list(sList, 4)
+	self._searchList = sList
+	self._popovers.search = sPop
+
+	-- Notifications popover
+	local nPop = Util.card(container, {
+		Name = "NotifPopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -62, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(286, 250),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(nPop, 12, 12, 12, 12)
+	label({
+		Size = UDim2.new(1, -60, 0, 20),
+		Text = "Notifications",
+		TextSize = 13,
+		Font = F.Bold,
+		TextColor3 = C.text,
+		ZIndex = 53,
+	}, nPop)
+	local clearBtn = create("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(48, 20),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "Clear",
+		TextSize = 11,
+		Font = F.Medium,
+		TextColor3 = C.blue,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 53,
+	}, nPop)
+	clearBtn.MouseButton1Click:Connect(function()
+		table.clear(self.notifHistory)
+		self:_rebuildNotifPopover()
+	end)
+	local nList = create("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 28),
+		Size = UDim2.new(1, 0, 1, -28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = C.selected,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 53,
+	}, nPop)
+	Util.list(nList, 6)
+	self._notifList = nList
+	self._popovers.notif = nPop
+
+	-- Profile popover
+	local pPop = Util.card(container, {
+		Name = "ProfilePopover",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -S.OuterPad, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(224, 158),
+		BackgroundColor3 = C.cardSecondary,
+		Visible = false,
+		ZIndex = 52,
+	}, 14, C.borderFocus)
+	padding(pPop, 12, 12, 12, 12)
+	Util.list(pPop, 6)
+	label({
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 18),
+		Text = displayName,
+		TextSize = 13,
+		Font = F.Bold,
+		TextColor3 = C.text,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 53,
+	}, pPop)
+	label({
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "@" .. userName .. " • " .. self.Title,
+		TextSize = 10,
+		Font = F.Regular,
+		TextColor3 = C.secondary,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 53,
+	}, pPop)
+	create("Frame", {
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = C.border,
+		BorderSizePixel = 0,
+		ZIndex = 53,
+	}, pPop)
+
+	local function menuItem(order, text, iconKey, fn)
+		local b = create("TextButton", {
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundColor3 = C.cardHover,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 53,
+		}, pPop)
+		corner(b, 8)
+		Icons.create(b, iconKey, 13, C.textSoft, UDim2.new(0, 14, 0.5, 0), 54)
+		label({
+			Position = UDim2.fromOffset(30, 0),
+			Size = UDim2.new(1, -36, 1, 0),
+			Text = text,
+			TextSize = 11,
+			Font = F.Medium,
+			TextColor3 = C.textSoft,
+			ZIndex = 54,
+		}, b)
+		b.MouseEnter:Connect(function()
+			tween(b, T.Fast, { BackgroundTransparency = 0 })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, T.Fast, { BackgroundTransparency = 1 })
+		end)
+		b.MouseButton1Click:Connect(function()
+			self:_closePopovers()
+			fn()
+		end)
+	end
+
+	menuItem(4, "Toggle Tabs Sidebar", "sidebar", function()
+		self:ToggleSidebar()
+	end)
+	menuItem(5, "Print Config JSON", "save", function()
+		print(self:SaveConfig())
+		self:Notify({ Title = "Config Exported", Content = "Printed JSON snapshot to output.", Type = "success", Duration = 2.5 })
+	end)
+	menuItem(6, "Hide Window" .. (self.ToggleKey and (" (" .. self.ToggleKey.Name .. ")") or ""), "close", function()
+		self:SetVisible(false)
+	end)
+
+	self._popovers.profile = pPop
+end
+
+function Window:_closePopovers()
+	self.activePopover = nil
+	if self._popoverBackdrop then
+		self._popoverBackdrop.Visible = false
+	end
+	for _, pop in self._popovers do
+		pop.Visible = false
+	end
+end
+
+function Window:_togglePopover(key)
+	if self.activePopover == key then
+		self:_closePopovers()
+		return
+	end
+	self:_closePopovers()
+	local pop = self._popovers[key]
+	if pop then
+		self.activePopover = key
+		self._popoverBackdrop.Visible = true
+		pop.Visible = true
+	end
+end
+
+function Window:_rebuildNotifPopover()
+	Util.clearChildren(self._notifList, true)
+	if #self.notifHistory == 0 then
+		label({
+			Size = UDim2.new(1, 0, 0, 56),
+			Text = "No notifications yet.",
+			TextSize = 11,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, self._notifList)
+		return
+	end
+	for idx = #self.notifHistory, 1, -1 do
+		local n = self.notifHistory[idx]
+		local card = create("Frame", {
+			LayoutOrder = #self.notifHistory - idx + 1,
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = C.card,
+			BorderSizePixel = 0,
+			ZIndex = 54,
+		}, self._notifList)
+		corner(card, 10)
+		stroke(card, C.borderSubtle, 1)
+		local dot = create("Frame", {
+			Position = UDim2.fromOffset(10, 12),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = n.color,
+			BorderSizePixel = 0,
+			ZIndex = 55,
+		}, card)
+		corner(dot, R.Pill)
+		label({
+			Position = UDim2.fromOffset(22, 7),
+			Size = UDim2.new(1, -74, 0, 15),
+			Text = n.title,
+			TextSize = 11,
+			Font = F.Bold,
+			TextColor3 = C.text,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 55,
+		}, card)
+		label({
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 8),
+			Size = UDim2.fromOffset(48, 13),
+			Text = n.time,
+			TextSize = 9,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 55,
+		}, card)
+		label({
+			Position = UDim2.fromOffset(22, 23),
+			Size = UDim2.new(1, -30, 0, 14),
+			Text = n.content ~= "" and n.content or "Notification",
+			TextSize = 10,
+			Font = F.Regular,
+			TextColor3 = C.secondary,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 55,
+		}, card)
+	end
+end
+
+function Window:_registerSearch(kind, name, subtitle, tab)
+	table.insert(self.searchIndex, {
+		kind = kind,
+		name = tostring(name or ""),
+		subtitle = tostring(subtitle or ""),
+		tab = tab,
+	})
+end
+
+function Window:_showSearchResults(query)
+	query = string.lower(tostring(query or ""))
+	Util.clearChildren(self._searchList, true)
+	local hits = {}
+	for _, tab in self.tabsById do
+		if not tab.destroyed then
+			local hay = string.lower(tab.Name .. " " .. tab.Nav.Title)
+			if string.find(hay, query, 1, true) then
+				table.insert(hits, {
+					title = tab.Name,
+					sub = "Tab • " .. tab.Nav.Title,
+					icon = tab.IconKey,
+					tab = tab,
+				})
+			end
+		end
+	end
+	for _, entry in self.searchIndex do
+		if entry.tab and not entry.tab.destroyed then
+			if string.find(string.lower(entry.name), query, 1, true) then
+				table.insert(hits, {
+					title = entry.name,
+					sub = entry.kind .. " • " .. entry.tab.Name,
+					icon = "layers",
+					tab = entry.tab,
+				})
+			end
+		end
+	end
+	if #hits == 0 then
+		label({
+			Size = UDim2.new(1, 0, 0, 48),
+			Text = 'No matches for "' .. query .. '"',
+			TextSize = 11,
+			Font = F.Regular,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, self._searchList)
+	else
+		for i = 1, math.min(#hits, 14) do
+			local h = hits[i]
+			local row = create("TextButton", {
+				LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, 38),
+				BackgroundColor3 = C.card,
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+				ZIndex = 54,
+			}, self._searchList)
+			corner(row, 9)
+			Icons.create(row, h.icon or "dot", 14, C.blue, UDim2.new(0, 16, 0.5, 0), 55)
+			label({
+				Position = UDim2.fromOffset(32, 6),
+				Size = UDim2.new(1, -40, 0, 14),
+				Text = h.title,
+				TextSize = 11,
+				Font = F.Medium,
+				TextColor3 = C.text,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 55,
+			}, row)
+			label({
+				Position = UDim2.fromOffset(32, 20),
+				Size = UDim2.new(1, -40, 0, 12),
+				Text = h.sub,
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 55,
+			}, row)
+			row.MouseEnter:Connect(function()
+				tween(row, T.Fast, { BackgroundColor3 = C.cardHover })
+			end)
+			row.MouseLeave:Connect(function()
+				tween(row, T.Fast, { BackgroundColor3 = C.card })
+			end)
+			row.MouseButton1Click:Connect(function()
+				self:_closePopovers()
+				self.SearchBox.Text = ""
+				h.tab:Select()
+			end)
+		end
+	end
+	self.activePopover = "search"
+	self._popoverBackdrop.Visible = true
+	self._popovers.search.Visible = true
+end
+
+function Window:SetSidebarOpen(open, instant)
+	open = open == true
+	if self.sidebarOpen == open then
+		return
+	end
+	self.sidebarOpen = open
+	local shell = self.Shell
+	local info = not instant and T.Slow or nil
+	local targetX = open and shell.TotalWidth or shell.CollapsedWidth
+	shell.SidebarHolder.Visible = open
+	tween(self.ContentFrame, info, {
+		Position = UDim2.fromOffset(targetX, shell.OuterPad),
+		Size = UDim2.new(1, -(targetX + shell.OuterPad), 1, -(shell.OuterPad * 2)),
+	})
+	task.defer(function()
+		self.Hover:Refresh()
+	end)
+end
+
+function Window:ToggleSidebar()
+	self:SetSidebarOpen(not self.sidebarOpen)
+end
+
 function Window:_updateBreadcrumb()
 	local nav = self.activeNav
 	local tab = nav and nav.activeTab
-	local root = string.format('<font color="#%s">%s</font>', C.secondary:ToHex(), Util.escape(self.Title))
-	if nav and tab then
+	local root = string.format('<font color="#%s">%s</font>', C.text:ToHex(), Util.escape(self.Greeting))
+	if tab and not tab.HideBreadcrumb then
 		self.Breadcrumb.Text = string.format(
-			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
+			'%s  <font color="#%s" size="13">/</font>  <font color="#%s" size="13">%s</font>',
 			root,
 			C.muted:ToHex(),
-			C.text:ToHex(),
+			C.secondary:ToHex(),
 			Util.escape(tab.Name)
-		)
-	elseif nav then
-		self.Breadcrumb.Text = string.format(
-			'%s  <font color="#%s">/</font>  <font color="#%s">%s</font>',
-			root,
-			C.muted:ToHex(),
-			C.text:ToHex(),
-			Util.escape(nav.Title)
 		)
 	else
 		self.Breadcrumb.Text = root
@@ -2758,7 +5136,7 @@ function Window:_activate(nav, tab)
 	end
 
 	if target then
-		setShown(target.Page, true, 10)
+		setShown(target.Page, true, 8)
 	end
 
 	self:_updateBreadcrumb()
@@ -2774,6 +5152,7 @@ function Window:AddNav(cfg)
 		Window = self,
 		Id = id,
 		Title = cfg.Title or id,
+		Subtitle = cfg.Subtitle,
 		groups = {},
 		activeTab = nil,
 		hovered = false,
@@ -2782,13 +5161,15 @@ function Window:AddNav(cfg)
 	local navHost = cfg.Bottom and self.BottomNavList or self.NavList
 	local btnState = TabsBar.createNavButton(navHost, {
 		Id = id,
+		Title = nav.Title,
 		Icon = cfg.Icon or "dot",
 		Badge = cfg.Badge,
+		BadgeColor = cfg.BadgeColor,
 	}, #self.navs + 1, self.Hover, self.maid, function()
 		return self.activeNav == nav
 	end, function()
 		self:_activate(nav)
-	end)
+	end, self.Shell)
 
 	nav._btnState = btnState
 	nav.Wrapper = btnState.Wrapper
@@ -2798,7 +5179,7 @@ function Window:AddNav(cfg)
 	nav.BadgeLabel = btnState.BadgeLabel
 
 	nav.Sidebar = createFadeGroup(self.SidebarHolder, id)
-	nav.Scroller, nav.TitleLabel = TabsBar.createSidebarPanel(nav.Sidebar, nav.Title, self.Hover, self.maid)
+	nav.Scroller, nav.TitleLabel = TabsBar.createSidebarPanel(nav.Sidebar, nav.Title, self.Hover, self.maid, nav.Subtitle)
 
 	table.insert(self.navs, nav)
 	self.navsById[id] = nav
@@ -2831,35 +5212,54 @@ end
 
 function Window:Notify(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
-	self.notifyCounter = self.notifyCounter + 1
+	self.notifyCounter += 1
 	local duration = cfg.Duration or 4
-	local tone = C.accent
+	local tone = C.blue
 	if cfg.Type == "error" then
-		tone = C.danger
+		tone = C.red
 	elseif cfg.Type == "success" then
-		tone = C.success
+		tone = C.green
+	elseif cfg.Type == "warning" then
+		tone = C.yellow
+	end
+
+	-- Save in notification history log
+	table.insert(self.notifHistory, {
+		title = cfg.Title or "Notification",
+		content = cfg.Content or "",
+		color = tone,
+		time = Util.formatClock(),
+	})
+	if #self.notifHistory > 25 then
+		table.remove(self.notifHistory, 1)
+	end
+	if self.activePopover ~= "notif" then
+		self.unreadNotifs += 1
+		self._bellDot.Visible = true
+	else
+		self:_rebuildNotifPopover()
 	end
 
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(280, 0),
+		Size = UDim2.fromOffset(290, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
 
 	local card = create("Frame", {
 		Name = "Card",
-		Position = UDim2.fromOffset(320, 0),
+		Position = UDim2.fromOffset(330, 0),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.card,
+		BackgroundColor3 = C.cardSecondary,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
-	Util.corner(card, 10)
-	Util.stroke(card, C.border, 1)
-	Util.padding(card, 12, 14, 14, 14)
+	corner(card, 12)
+	stroke(card, C.border, 1)
+	padding(card, 12, 14, 14, 14)
 	Util.list(card, 3)
 
 	label({
@@ -2868,8 +5268,8 @@ function Window:Notify(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cfg.Title or "Notification",
-		TextSize = 13,
-		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		Font = F.Bold,
 		TextColor3 = C.text,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -2882,7 +5282,8 @@ function Window:Notify(cfg)
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = cfg.Content,
-			TextSize = 12,
+			TextSize = 11,
+			Font = F.Regular,
 			TextColor3 = C.secondary,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
@@ -2907,7 +5308,7 @@ function Window:Notify(cfg)
 			return
 		end
 		closed = true
-		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(320, 0) })
+		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(330, 0) })
 		t.Completed:Once(function()
 			wrapper:Destroy()
 		end)
@@ -3080,7 +5481,7 @@ end
 function Group:AddTab(cfg)
 	cfg = type(cfg) == "string" and { Name = cfg } or cfg or {}
 	local window, nav = self.Window, self.Nav
-	window.tabCounter = window.tabCounter + 1
+	window.tabCounter += 1
 
 	local id = cfg.Id or ("tab_" .. window.tabCounter)
 	if window.tabsById[id] then
@@ -3100,6 +5501,7 @@ function Group:AddTab(cfg)
 		Count = cfg.Count,
 		Locked = locked,
 		Pinned = locked,
+		HideBreadcrumb = cfg.HideBreadcrumb == true,
 		sectionCounter = 0,
 		maid = Util.Maid.new(),
 		Destroyed = Util.Signal.new(),
@@ -3136,8 +5538,8 @@ function Group:AddTab(cfg)
 	tab.Actions = rowObj.Actions
 
 	tab.Page = createFadeGroup(window.PageHolder, id)
-	tab.Scroller = createScroller(tab.Page, { 24, 24, 24, 24 })
-	Util.list(tab.Scroller, 14)
+	tab.Scroller = createScroller(tab.Page, { 2, 4, 14, 0 })
+	Util.list(tab.Scroller, 12)
 
 	local header = create("Frame", {
 		Name = "Header",
@@ -3145,15 +5547,17 @@ function Group:AddTab(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		Visible = cfg.HideHeader ~= true,
 	}, tab.Scroller)
+	padding(header, 2, 4, 4, 2)
 	Util.list(header, 4)
 	tab.PageTitle = label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 28),
 		Text = cfg.Title or tab.Name,
-		TextSize = 26,
-		Font = Enum.Font.GothamBold,
+		TextSize = 21,
+		Font = F.Bold,
 		TextColor3 = C.text,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, header)
@@ -3163,7 +5567,8 @@ function Group:AddTab(cfg)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cfg.Description or "",
-		TextSize = 13,
+		TextSize = 12,
+		Font = F.Regular,
 		TextColor3 = C.secondary,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -3264,22 +5669,43 @@ function Tab:Destroy()
 	end
 end
 
+-- General-purpose modern dashboard widgets on Tab
+function Tab:AddStatRow(cards, height)
+	return Widgets.StatRow(self, cards, height)
+end
+
+function Tab:AddChartRow(cards, height)
+	return Widgets.ChartRow(self, cards, height)
+end
+
+function Tab:AddQuickActions(cfg)
+	return Widgets.QuickActions(self, cfg)
+end
+
+function Tab:AddTable(cfg)
+	return Widgets.Table(self, cfg)
+end
+
+function Tab:AddDashboardGrid(cfg)
+	return Widgets.DashboardGrid(self, cfg)
+end
+
+function Tab:AddCardStrip(cfg)
+	return Widgets.CardStrip(self, cfg)
+end
+
 function Tab:AddSection(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
-	self.sectionCounter = self.sectionCounter + 1
+	self.sectionCounter += 1
 
-	local card = create("Frame", {
+	local card = Util.card(self.Scroller, {
 		Name = "Section",
 		LayoutOrder = self.sectionCounter,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.card,
-		BorderSizePixel = 0,
-	}, self.Scroller)
-	Util.corner(card, 12)
-	Util.stroke(card, C.border, 1)
-	Util.padding(card, 8, 8, 8, 8)
-	Util.list(card, 2)
+	}, R.Card)
+	padding(card, 12, 12, 12, 12)
+	Util.list(card, 4)
 
 	local section = setmetatable({
 		Window = self.Window,
@@ -3294,14 +5720,15 @@ function Tab:AddSection(cfg)
 		local title = label({
 			Name = "Title",
 			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 26),
 			Text = cfg.Title,
 			TextSize = 13,
-			Font = Enum.Font.GothamBold,
+			Font = F.Bold,
 			TextColor3 = C.text,
 		}, card)
-		Util.padding(title, 0, 0, 0, 6)
+		padding(title, 0, 0, 0, 8)
 		section.TitleLabel = title
+		self.Window:_registerSearch("Section", cfg.Title, self.Name, self)
 	end
 
 	section.Body = create("Frame", {
@@ -3318,10 +5745,16 @@ function Tab:AddSection(cfg)
 end
 
 function Section:AddButton(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Button", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Button(self, cfg)
 end
 
 function Section:AddToggle(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Toggle", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Toggle(self, cfg)
 end
 
@@ -3329,19 +5762,35 @@ function Section:AddLabel(cfg)
 	return Elements.Label(self, cfg)
 end
 
+function Section:AddParagraph(cfg)
+	return Elements.Paragraph(self, cfg)
+end
+
 function Section:AddSlider(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Slider", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Slider(self, cfg)
 end
 
 function Section:AddDropdown(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Dropdown", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Dropdown(self, cfg)
 end
 
 function Section:AddInput(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Input", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Input(self, cfg)
 end
 
 function Section:AddKeybind(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Keybind", cfg.Name, self.Tab.Name, self.Tab)
+	end
 	return Elements.Keybind(self, cfg)
 end
 
