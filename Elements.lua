@@ -288,9 +288,11 @@ function Elements.Button(section, cfg)
 	else
 		icon = Icons.create(chip, "arrowright", 13, baseText, UDim2.fromScale(0.5, 0.5), 3)
 	end
-	local press = create("UIScale", { Scale = 1 }, row)
+	local chipScale = create("UIScale", { Name = "PopScale", Scale = 1 }, chip)
+	local isHovered = false
 
 	hoverRow(section, row, function(hovered)
+		isHovered = hovered
 		tween(chip, T.Fast, { BackgroundColor3 = hovered and hoverBg or baseBg })
 		tween(chipStroke, T.Fast, { Color = hovered and hoverStroke or baseStroke })
 		icon.setColor(hovered and hoverText or baseText, T.Fast)
@@ -311,8 +313,14 @@ function Elements.Button(section, cfg)
 	local object = { Instance = row, Type = "Button", Callback = cfg.Callback }
 
 	function object:Fire()
-		Util.ripple(row, rippleColor, 0.88, 0.42)
-		Util.pop(chip, 1.08)
+		Util.ripple(row, rippleColor, 0.87, 0.34)
+		Util.pop(chip, 1.07)
+		if rowMeta and rowMeta.stroke then
+			rowMeta.stroke.Color = hoverStroke
+			tween(rowMeta.stroke, T.Slow, {
+				Color = isHovered and Color3.fromHex("#363636") or Color3.fromHex("#242424"),
+			})
+		end
 		safeCall(self.Callback)
 	end
 
@@ -320,13 +328,16 @@ function Elements.Button(section, cfg)
 		object:Fire()
 	end)
 	hit.MouseButton1Down:Connect(function()
-		tween(press, T.Press, { Scale = 0.985 })
+		tween(chipScale, T.Press, { Scale = 0.92 })
+		tween(row, T.Press, { BackgroundColor3 = Color3.fromHex("#1F1F1F") })
 	end)
 	hit.MouseButton1Up:Connect(function()
-		tween(press, T.Spring or T.Fast, { Scale = 1 })
+		tween(chipScale, T.Spring or T.Fast, { Scale = 1 })
+		tween(row, T.Fast, { BackgroundColor3 = isHovered and Color3.fromHex("#1C1C1C") or Color3.fromHex("#151515") })
 	end)
 	hit.MouseLeave:Connect(function()
-		tween(press, T.Fast, { Scale = 1 })
+		tween(chipScale, T.Fast, { Scale = 1 })
+		tween(row, T.Fast, { BackgroundColor3 = isHovered and Color3.fromHex("#1C1C1C") or Color3.fromHex("#151515") })
 	end)
 
 	return finish(section, cfg, object, row, title, detail)
@@ -693,11 +704,9 @@ function Elements.Dropdown(section, cfg)
 		Visible = false,
 	}, info)
 	Util.corner(list, 8)
-	Util.stroke(list, Color3.fromHex("#242424"), 1)
+	local listStroke = Util.stroke(list, Color3.fromHex("#242424"), 1)
 	Util.padding(list, 4, 4, 4, 4)
 	Util.list(list, 2)
-
-	local listScale = create("UIScale", { Scale = 1 }, list)
 
 	local function refreshText()
 		local names = {}
@@ -741,8 +750,10 @@ function Elements.Dropdown(section, cfg)
 	function object:Open()
 		self.Opened = true
 		list.Visible = true
-		listScale.Scale = 0.96
-		tween(listScale, T.Spring or T.Fast, { Scale = 1 })
+		list.BackgroundTransparency = 0.4
+		listStroke.Transparency = 0.8
+		tween(list, T.Fast, { BackgroundTransparency = 0 })
+		tween(listStroke, T.Fast, { Transparency = 0 })
 		tween(arrow.holder, T.Spring or T.Slow, { Rotation = 180 })
 		tween(pillStroke, T.Fast, { Color = C.accentLight })
 	end

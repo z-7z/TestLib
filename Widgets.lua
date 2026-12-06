@@ -3676,7 +3676,8 @@ function Widgets.CardGrid(tab, cfg, parentOverride, propsOverride)
 				end
 
 				local function trigger()
-					Util.ripple(tile, fg, 0.86, 0.44)
+					tween(tileScale, T.Spring or T.Fast, { Scale = 1 })
+					Util.ripple(tile, fg, 0.86, 0.36)
 					if it.Toggleable then
 						applyActiveState(not isActive, true)
 					else

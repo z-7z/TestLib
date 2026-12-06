@@ -26,7 +26,7 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.3.0"
+Library.Version = "3.4.0"
 
 local Window = {}
 Window.__index = Window
@@ -189,20 +189,22 @@ function Window.new(config)
 	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
 	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- Toast notification stack
+	-- Floating obsidian-glass toast notification stack (defaults to BottomRight so it never overlaps the header)
+	self._notifyPosition = config.NotifyPosition or "BottomRight"
+	self._activeToasts = {}
 	self.NotifyHolder = create("Frame", {
 		Name = "Notifications",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -18, 0, 18),
-		Size = UDim2.new(0, 290, 1, -36),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -18, 1, -18),
+		Size = UDim2.new(0, 336, 1, -36),
 		BackgroundTransparency = 1,
 		ZIndex = 40,
 	}, self.Gui)
-	create("UIListLayout", {
-		Padding = UDim.new(0, 8),
+	self._notifyLayout = create("UIListLayout", {
+		Padding = UDim.new(0, 10),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
-		VerticalAlignment = Enum.VerticalAlignment.Top,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
 	}, self.NotifyHolder)
 	local notifyScale = create("UIScale", { Scale = 1 }, self.NotifyHolder)
 	local function updateNotifyScale()
@@ -210,12 +212,13 @@ function Window.new(config)
 		if not cam then
 			return
 		end
-		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 16) / 322, 0.6, 1)
+		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 24) / 360, 0.64, 1)
 	end
 	updateNotifyScale()
 	if Workspace.CurrentCamera then
 		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateNotifyScale))
 	end
+	self:SetNotifyPosition(self._notifyPosition)
 
 	-- Mount custom 2-column TabsBar (NavigationBar capsule + TabsSidebar card)
 	local shell = TabsBar.mountShell(container, {
@@ -615,11 +618,12 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "SearchPopover",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -110, 0, S.OuterPad + S.Topbar + 6),
-		Size = UDim2.fromOffset(290, 236),
-		BackgroundColor3 = C.cardSecondary,
+		Size = UDim2.fromOffset(296, 244),
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		Visible = false,
+		ClipsDescendants = true,
 		ZIndex = 52,
-	}, 14, C.borderFocus)
+	}, 16, Color3.fromHex("#2B2B2B"))
 	padding(sPop, 10, 10, 10, 10)
 	local sList = create("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1),
@@ -636,45 +640,132 @@ function Window:_buildPopovers(container, displayName, userName)
 	self._searchList = sList
 	self._popovers.search = sPop
 
-	-- Notifications popover
+	-- Notifications popover (matching obsidian glass card style)
 	local nPop = Util.card(container, {
 		Name = "NotifPopover",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -62, 0, S.OuterPad + S.Topbar + 6),
-		Size = UDim2.fromOffset(286, 250),
-		BackgroundColor3 = C.cardSecondary,
+		Position = UDim2.new(1, -56, 0, S.OuterPad + S.Topbar + 6),
+		Size = UDim2.fromOffset(328, 294),
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		Visible = false,
+		ClipsDescendants = true,
 		ZIndex = 52,
-	}, 14, C.borderFocus)
-	padding(nPop, 12, 12, 12, 12)
+	}, 16, Color3.fromHex("#2B2B2B"), "subtle")
+	Util.topHighlight(nPop, 0.68, 56)
+
+	local nHdrBg = create("Frame", {
+		Name = "HeaderBg",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundColor3 = Color3.fromHex("#131313"),
+		BorderSizePixel = 0,
+		ZIndex = 52,
+	}, nPop)
+	corner(nHdrBg, 16)
+	create("Frame", {
+		Position = UDim2.new(0, 0, 1, -16),
+		Size = UDim2.new(1, 0, 0, 16),
+		BackgroundColor3 = Color3.fromHex("#131313"),
+		BorderSizePixel = 0,
+		ZIndex = 52,
+	}, nHdrBg)
+
+	local nHdr = create("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 53,
+	}, nPop)
+	padding(nHdr, 0, 12, 0, 12)
+
+	local nIcBox = create("Frame", {
+		Name = "IconTile",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
+		BorderSizePixel = 0,
+		ZIndex = 54,
+	}, nHdr)
+	corner(nIcBox, 8)
+	stroke(nIcBox, Color3.fromHex("#323232"), 1)
+	Icons.create(nIcBox, "bell", 12, C.pureWhite, UDim2.fromScale(0.5, 0.5), 55)
+
 	label({
-		Size = UDim2.new(1, -60, 0, 20),
+		Position = UDim2.fromOffset(35, 0),
+		Size = UDim2.fromOffset(96, 48),
 		Text = "Notifications",
-		TextSize = 13,
+		TextSize = 12,
 		Font = F.Bold,
 		TextColor3 = C.text,
-		ZIndex = 53,
-	}, nPop)
+		ZIndex = 54,
+	}, nHdr)
+
+	local nCountPill = create("Frame", {
+		Name = "CountPill",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 126, 0.5, 0),
+		Size = UDim2.fromOffset(24, 18),
+		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+		BorderSizePixel = 0,
+		ZIndex = 54,
+	}, nHdr)
+	corner(nCountPill, R.Pill)
+	stroke(nCountPill, Color3.fromHex("#303030"), 1)
+	local nCountLbl = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "0",
+		TextSize = 9,
+		Font = F.Mono,
+		TextColor3 = C.textSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 55,
+	}, nCountPill)
+	self._notifCountLbl = nCountLbl
+
 	local clearBtn = create("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(48, 20),
-		BackgroundTransparency = 1,
+		Name = "ClearBtn",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(62, 24),
+		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
 		AutoButtonColor = false,
-		Text = "Clear",
-		TextSize = 11,
+		Text = "Clear all",
+		TextSize = 10,
 		Font = F.Medium,
-		TextColor3 = C.accentLight,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 53,
-	}, nPop)
+		TextColor3 = C.textSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BorderSizePixel = 0,
+		ZIndex = 54,
+	}, nHdr)
+	corner(clearBtn, R.Pill)
+	local clearStroke = stroke(clearBtn, Color3.fromHex("#2E2E2E"), 1)
+	clearBtn.MouseEnter:Connect(function()
+		tween(clearBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#282828"), TextColor3 = C.pureWhite })
+		tween(clearStroke, T.Fast, { Color = Color3.fromHex("#424242") })
+	end)
+	clearBtn.MouseLeave:Connect(function()
+		tween(clearBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#1C1C1C"), TextColor3 = C.textSoft })
+		tween(clearStroke, T.Fast, { Color = Color3.fromHex("#2E2E2E") })
+	end)
 	clearBtn.MouseButton1Click:Connect(function()
+		Util.pop(clearBtn, 0.94)
 		table.clear(self.notifHistory)
 		self:_rebuildNotifPopover()
 	end)
+
+	create("Frame", {
+		Name = "HeaderDivider",
+		Position = UDim2.fromOffset(0, 48),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
+		BorderSizePixel = 0,
+		ZIndex = 54,
+	}, nPop)
+
 	local nList = create("ScrollingFrame", {
-		Position = UDim2.fromOffset(0, 28),
-		Size = UDim2.new(1, 0, 1, -28),
+		Position = UDim2.fromOffset(0, 49),
+		Size = UDim2.new(1, 0, 1, -49),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -684,6 +775,7 @@ function Window:_buildPopovers(container, displayName, userName)
 		CanvasSize = UDim2.new(),
 		ZIndex = 53,
 	}, nPop)
+	padding(nList, 10, 10, 10, 10)
 	Util.list(nList, 6)
 	self._notifList = nList
 	self._popovers.notif = nPop
@@ -693,11 +785,12 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "ProfilePopover",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -S.OuterPad, 0, S.OuterPad + S.Topbar + 6),
-		Size = UDim2.fromOffset(224, 158),
-		BackgroundColor3 = C.cardSecondary,
+		Size = UDim2.fromOffset(228, 162),
+		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		Visible = false,
+		ClipsDescendants = true,
 		ZIndex = 52,
-	}, 14, C.borderFocus)
+	}, 16, Color3.fromHex("#2B2B2B"))
 	padding(pPop, 12, 12, 12, 12)
 	Util.list(pPop, 6)
 	label({
@@ -805,40 +898,78 @@ end
 
 function Window:_rebuildNotifPopover()
 	Util.clearChildren(self._notifList, true)
+	if self._notifCountLbl then
+		self._notifCountLbl.Text = tostring(#self.notifHistory)
+	end
 	if #self.notifHistory == 0 then
+		local empty = create("Frame", {
+			Size = UDim2.new(1, 0, 0, 220),
+			BackgroundTransparency = 1,
+			ZIndex = 54,
+		}, self._notifList)
+		local ic = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, -18),
+			Size = UDim2.fromOffset(38, 38),
+			BackgroundColor3 = Color3.fromHex("#161616"),
+			BorderSizePixel = 0,
+			ZIndex = 54,
+		}, empty)
+		corner(ic, 11)
+		stroke(ic, Color3.fromHex("#282828"), 1)
+		Icons.create(ic, "bell", 16, C.muted, UDim2.fromScale(0.5, 0.5), 55)
 		label({
-			Size = UDim2.new(1, 0, 0, 56),
-			Text = "No notifications yet.",
-			TextSize = 11,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 16),
+			Size = UDim2.new(1, -24, 0, 16),
+			Text = "All caught up",
+			TextSize = 12,
+			Font = F.Bold,
+			TextColor3 = C.textSoft,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 54,
+		}, empty)
+		label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 33),
+			Size = UDim2.new(1, -24, 0, 14),
+			Text = "New alerts will appear here.",
+			TextSize = 10,
 			Font = F.Regular,
 			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 54,
-		}, self._notifList)
+		}, empty)
 		return
 	end
 	for idx = #self.notifHistory, 1, -1 do
 		local n = self.notifHistory[idx]
 		local card = create("Frame", {
 			LayoutOrder = #self.notifHistory - idx + 1,
-			Size = UDim2.new(1, 0, 0, 44),
-			BackgroundColor3 = C.card,
+			Size = UDim2.new(1, 0, 0, 52),
+			BackgroundColor3 = Color3.fromHex("#141414"),
 			BorderSizePixel = 0,
+			ClipsDescendants = true,
 			ZIndex = 54,
 		}, self._notifList)
-		corner(card, 10)
-		stroke(card, C.borderSubtle, 1)
-		local dot = create("Frame", {
-			Position = UDim2.fromOffset(10, 12),
-			Size = UDim2.fromOffset(6, 6),
-			BackgroundColor3 = n.color,
+		corner(card, 11)
+		local cStroke = stroke(card, Color3.fromHex("#232323"), 1)
+
+		local icBox = create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			Size = UDim2.fromOffset(30, 30),
+			BackgroundColor3 = n.bg or C.accentPillBg,
 			BorderSizePixel = 0,
 			ZIndex = 55,
 		}, card)
-		corner(dot, R.Pill)
+		corner(icBox, 9)
+		stroke(icBox, n.color or C.accentLight, 1, 0.52)
+		Icons.create(icBox, n.icon or "sparkle", 13, n.color or C.accentLight, UDim2.fromScale(0.5, 0.5), 56)
+
 		label({
-			Position = UDim2.fromOffset(22, 7),
-			Size = UDim2.new(1, -74, 0, 15),
+			Position = UDim2.fromOffset(49, 10),
+			Size = UDim2.new(1, -104, 0, 15),
 			Text = n.title,
 			TextSize = 11,
 			Font = F.Bold,
@@ -848,25 +979,41 @@ function Window:_rebuildNotifPopover()
 		}, card)
 		label({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 8),
-			Size = UDim2.fromOffset(48, 13),
+			Position = UDim2.new(1, -10, 0, 11),
+			Size = UDim2.fromOffset(44, 13),
 			Text = n.time,
 			TextSize = 9,
-			Font = F.Regular,
-			TextColor3 = C.muted,
+			Font = F.Mono,
+			TextColor3 = Color3.fromHex("#6E6E6E"),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 55,
 		}, card)
 		label({
-			Position = UDim2.fromOffset(22, 23),
-			Size = UDim2.new(1, -30, 0, 14),
+			Position = UDim2.fromOffset(49, 27),
+			Size = UDim2.new(1, -59, 0, 14),
 			Text = n.content ~= "" and n.content or "Notification",
 			TextSize = 10,
 			Font = F.Regular,
-			TextColor3 = C.secondary,
+			TextColor3 = Color3.fromHex("#848484"),
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 55,
 		}, card)
+
+		local rowHit = create("TextButton", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 56,
+		}, card)
+		rowHit.MouseEnter:Connect(function()
+			tween(card, T.Fast, { BackgroundColor3 = Color3.fromHex("#1B1B1B") })
+			tween(cStroke, T.Fast, { Color = Color3.fromHex("#353535") })
+		end)
+		rowHit.MouseLeave:Connect(function()
+			tween(card, T.Fast, { BackgroundColor3 = Color3.fromHex("#141414") })
+			tween(cStroke, T.Fast, { Color = Color3.fromHex("#232323") })
+		end)
 	end
 end
 
@@ -1146,25 +1293,52 @@ function Window:GetTab(id)
 	return self.tabsById[id]
 end
 
+function Window:SetNotifyPosition(position)
+	local pos = tostring(position or "BottomRight")
+	self._notifyPosition = pos
+	local isLeft = pos == "TopLeft" or pos == "BottomLeft"
+	local isTop = pos == "TopLeft" or pos == "TopRight"
+	self.NotifyHolder.AnchorPoint = Vector2.new(isLeft and 0 or 1, isTop and 0 or 1)
+	self.NotifyHolder.Position = UDim2.new(isLeft and 0 or 1, isLeft and 18 or -18, isTop and 0 or 1, isTop and 18 or -18)
+	if self._notifyLayout then
+		self._notifyLayout.HorizontalAlignment = isLeft and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
+		self._notifyLayout.VerticalAlignment = isTop and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Bottom
+	end
+end
+
 function Window:Notify(cfg)
 	cfg = type(cfg) == "string" and { Title = cfg } or cfg or {}
 	self.notifyCounter += 1
-	local duration = cfg.Duration or 4
-	local tone = C.accent
-	if cfg.Type == "error" then
-		tone = C.red
-	elseif cfg.Type == "success" then
-		tone = C.green
-	elseif cfg.Type == "warning" then
-		tone = C.yellow
+	local duration = cfg.Duration ~= nil and cfg.Duration or 4
+	local kind = string.lower(tostring(cfg.Type or "info"))
+
+	-- Resolve matching obsidian-glass tone, icon, tile fill & pill tag
+	local fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
+		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", false
+	if kind == "success" then
+		fg, bg, deepCol, defaultIcon, defaultTag = C.green, C.greenPillBg, Color3.fromHex("#197B48"), "checkcircle", "Success"
+	elseif kind == "warning" then
+		fg, bg, deepCol, defaultIcon, defaultTag = C.yellow, C.yellowPillBg, Color3.fromHex("#9E741B"), "alert", "Warning"
+	elseif kind == "error" or kind == "danger" then
+		fg, bg, deepCol, defaultIcon, defaultTag = C.red, C.redPillBg, Color3.fromHex("#99262B"), "close", "Error"
+	elseif kind == "aurora" or kind == "featured" then
+		fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
+			Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), C.accent, "star", "Featured", true
 	end
+
+	local iconKey = cfg.Icon or defaultIcon
+	local tagText = cfg.Tag or defaultTag
+	local clockStr = Util.formatClock()
 
 	-- Save in notification history log
 	table.insert(self.notifHistory, {
 		title = cfg.Title or "Notification",
 		content = cfg.Content or "",
-		color = tone,
-		time = Util.formatClock(),
+		color = fg,
+		bg = bg,
+		icon = iconKey,
+		tag = tagText,
+		time = clockStr,
 	})
 	if #self.notifHistory > 25 then
 		table.remove(self.notifHistory, 1)
@@ -1179,101 +1353,298 @@ function Window:Notify(cfg)
 		self:_rebuildNotifPopover()
 	end
 
+	-- Keep at most 4 simultaneous visible toasts so stack stays clean
+	self._activeToasts = self._activeToasts or {}
+	while #self._activeToasts >= 4 do
+		local oldest = table.remove(self._activeToasts, 1)
+		if oldest and oldest.Close then
+			oldest:Close()
+		end
+	end
+
+	local isLeft = self._notifyPosition == "TopLeft" or self._notifyPosition == "BottomLeft"
+	local slideStart = isLeft and -38 or 38
+
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(296, 0),
+		Size = UDim2.fromOffset(332, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
 
-	local card = create("Frame", {
+	local card = create("CanvasGroup", {
 		Name = "Card",
-		Position = UDim2.fromOffset(340, 0),
+		Position = UDim2.fromOffset(slideStart, 0),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromHex("#141414"),
+		BackgroundColor3 = Color3.fromHex("#0E0E0E"),
+		GroupTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
-	corner(card, 12)
-	stroke(card, Color3.fromHex("#2B2B2B"), 1)
-	Util.topHighlight(card, 0.82, 4)
+	corner(card, 15)
+	local cardStroke = stroke(card, isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), 1)
 
-	local accentBar = create("Frame", {
-		Name = "AccentStripe",
-		Position = UDim2.new(0, 6, 0, 10),
-		Size = UDim2.new(0, 3, 1, -20),
-		BackgroundColor3 = tone,
+	-- Seamless vertical top atmospheric tint matching CardGrid & bento cards
+	local wash = create("Frame", {
+		Name = "ToneWash",
+		Size = UDim2.fromScale(1, 0.85),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, card)
+	corner(wash, 15)
+	if isAurora then
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#E8A7C8")),
+				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#A845A8")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0E0E0E")),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.78),
+				NumberSequenceKeypoint.new(0.50, 0.92),
+				NumberSequenceKeypoint.new(0.88, 0.99),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, wash)
+	else
+		create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, fg),
+				ColorSequenceKeypoint.new(0.65, fg),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#0E0E0E")),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.86),
+				NumberSequenceKeypoint.new(0.50, 0.95),
+				NumberSequenceKeypoint.new(0.88, 0.99),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, wash)
+	end
+
+	Util.topHighlight(card, 0.62, 5)
+
+	-- Tinted glass 34x34 leading icon tile (identical to CardGrid & Elements)
+	local icTile = create("Frame", {
+		Name = "IconTile",
+		Position = UDim2.fromOffset(13, 13),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
-	corner(accentBar, 99)
+	corner(icTile, 10)
+	stroke(icTile, fg, 1, 0.45)
+	Icons.create(icTile, iconKey, 15, fg, UDim2.fromScale(0.5, 0.5), 4)
+
+	-- Compact top-right close button (x)
+	local closeBtn = create("TextButton", {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -11, 0, 11),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
+		BackgroundTransparency = 0.5,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, card)
+	corner(closeBtn, R.Pill)
+	local closeIcon = Icons.create(closeBtn, "close", 9, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
+
+	-- Subtle status tag pill beside close button
+	local tagW = math.clamp(#tostring(tagText) * 5.6 + 20, 44, 76)
+	local tagPill = create("Frame", {
+		Name = "Tag",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -38, 0, 13),
+		Size = UDim2.fromOffset(tagW, 18),
+		BackgroundColor3 = bg,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, card)
+	corner(tagPill, R.Pill)
+	stroke(tagPill, fg, 1, 0.60)
+	local tagDot = create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 0),
+		Size = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = fg,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, tagPill)
+	corner(tagDot, R.Pill)
+	label({
+		Position = UDim2.fromOffset(13, 0),
+		Size = UDim2.new(1, -16, 1, 0),
+		Text = tostring(tagText),
+		TextSize = 8,
+		Font = F.Medium,
+		TextColor3 = fg,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, tagPill)
+
+	local hasAction = cfg.ActionText ~= nil and cfg.ActionText ~= ""
+	local hasContent = cfg.Content ~= nil and cfg.Content ~= ""
+	local bottomPad = duration > 0 and 18 or 13
 
 	local body = create("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, 0, 0, hasContent and 0 or 58),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
-		ZIndex = 2,
+		ZIndex = 3,
 	}, card)
-	padding(body, 11, 14, 13, 18)
-	Util.list(body, 3)
+	padding(body, 13, 14, bottomPad, 57)
+	Util.list(body, 4)
 
 	label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, -(tagW + 34), 0, 17),
 		Text = cfg.Title or "Notification",
 		TextSize = 12,
 		Font = F.Bold,
-		TextColor3 = C.text,
-		TextWrapped = true,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = C.pureWhite,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
 	}, body)
 
-	if cfg.Content and cfg.Content ~= "" then
+	if hasContent then
 		label({
 			Name = "Content",
 			LayoutOrder = 2,
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			Text = cfg.Content,
+			Text = tostring(cfg.Content),
 			TextSize = 11,
 			Font = F.Regular,
-			TextColor3 = C.secondary,
+			TextColor3 = Color3.fromHex("#8E8E8E"),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 4,
 		}, body)
 	end
 
-	local bar = create("Frame", {
-		Name = "Progress",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 2),
-		BackgroundColor3 = tone,
-		BorderSizePixel = 0,
-		ZIndex = 4,
-	}, card)
-
 	local closed = false
 	local toast = {}
-	local toastScale = create("UIScale", { Scale = 1 }, card)
 
 	function toast:Close()
 		if closed then
 			return
 		end
 		closed = true
-		tween(toastScale, T.Fast, { Scale = 0.94 })
-		local t = tween(card, T.Fast, { Position = UDim2.fromOffset(340, 0) })
-		t.Completed:Once(function()
+		local list = self._list
+		local idx = list and table.find(list, toast)
+		if idx then
+			table.remove(list, idx)
+		end
+		local t = tween(card, T.Fast, {
+			Position = UDim2.fromOffset(slideStart, 0),
+			GroupTransparency = 1,
+		})
+		if t then
+			t.Completed:Once(function()
+				if wrapper.Parent then
+					wrapper:Destroy()
+				end
+			end)
+		elseif wrapper.Parent then
 			wrapper:Destroy()
+		end
+	end
+	toast._list = self._activeToasts
+	table.insert(self._activeToasts, toast)
+
+	if hasAction then
+		local actRow = create("Frame", {
+			Name = "ActionRow",
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundTransparency = 1,
+			ZIndex = 6,
+		}, body)
+		padding(actRow, 4, 0, 0, 0)
+		local actStr = tostring(cfg.ActionText)
+		local aw = math.clamp(#actStr * 6.8 + 24, 58, 120)
+		local actBtn = create("TextButton", {
+			Name = "ActionBtn",
+			Size = UDim2.fromOffset(aw, 23),
+			BackgroundColor3 = C.pureWhite,
+			AutoButtonColor = false,
+			Text = actStr,
+			TextSize = 10,
+			Font = F.Bold,
+			TextColor3 = Color3.fromHex("#090909"),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, actRow)
+		corner(actBtn, R.Pill)
+		actBtn.MouseEnter:Connect(function()
+			tween(actBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#E4E4E4") })
 		end)
+		actBtn.MouseLeave:Connect(function()
+			tween(actBtn, T.Fast, { BackgroundColor3 = C.pureWhite })
+		end)
+		actBtn.MouseButton1Click:Connect(function()
+			Util.pop(actBtn, 0.92)
+			if type(cfg.OnAction) == "function" then
+				task.spawn(cfg.OnAction)
+			end
+			toast:Close()
+		end)
+		label({
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 2),
+			Size = UDim2.fromOffset(48, 14),
+			Text = clockStr,
+			TextSize = 9,
+			Font = F.Mono,
+			TextColor3 = Color3.fromHex("#646464"),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 4,
+		}, actRow)
 	end
 
+	-- Floating inset pill progress track (matches rounded obsidian aesthetic)
+	local barTrack = create("Frame", {
+		Name = "ProgressTrack",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -7),
+		Size = UDim2.new(1, -26, 0, 3),
+		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = duration > 0,
+		ZIndex = 4,
+	}, card)
+	corner(barTrack, R.Pill)
+
+	local bar = create("Frame", {
+		Name = "Progress",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, barTrack)
+	corner(bar, R.Pill)
+	create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, deepCol),
+			ColorSequenceKeypoint.new(1, fg),
+		}),
+	}, bar)
+
+	-- Hover & click bindings
 	local hit = create("TextButton", {
 		Name = "Hit",
 		Size = UDim2.fromScale(1, 1),
@@ -1282,19 +1653,42 @@ function Window:Notify(cfg)
 		AutoButtonColor = false,
 		ZIndex = 5,
 	}, card)
+	hit.MouseEnter:Connect(function()
+		tween(card, T.Fast, { BackgroundColor3 = Color3.fromHex("#131313") })
+		tween(cardStroke, T.Fast, { Color = fg, Transparency = 0.42 })
+	end)
+	hit.MouseLeave:Connect(function()
+		tween(card, T.Fast, { BackgroundColor3 = Color3.fromHex("#0E0E0E") })
+		tween(cardStroke, T.Fast, { Color = isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), Transparency = 0 })
+	end)
 	hit.MouseButton1Click:Connect(function()
 		toast:Close()
 	end)
 
-	tween(card, T.Spring or T.Slow, { Position = UDim2.fromOffset(0, 0) })
+	closeBtn.MouseEnter:Connect(function()
+		tween(closeBtn, T.Fast, { BackgroundTransparency = 0, BackgroundColor3 = Color3.fromHex("#2A2A2A") })
+		closeIcon.setColor(C.pureWhite, T.Fast)
+	end)
+	closeBtn.MouseLeave:Connect(function()
+		tween(closeBtn, T.Fast, { BackgroundTransparency = 0.5, BackgroundColor3 = Color3.fromHex("#1C1C1C") })
+		closeIcon.setColor(Color3.fromHex("#7D7D7D"), T.Fast)
+	end)
+	closeBtn.MouseButton1Click:Connect(function()
+		toast:Close()
+	end)
+
+	-- Smooth obsidian slide + fade-in entrance
+	tween(card, T.Smooth or T.Slow, {
+		Position = UDim2.fromOffset(0, 0),
+		GroupTransparency = 0,
+	})
+	Util.pop(icTile, 1.14)
 
 	if duration > 0 then
-		tween(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+		tween(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
 		task.delay(duration, function()
 			toast:Close()
 		end)
-	else
-		bar.Visible = false
 	end
 
 	return toast

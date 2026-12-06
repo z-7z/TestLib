@@ -586,7 +586,8 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			tween(addScale, T.Fast, { Scale = 1 })
 		end)
 		hit.MouseButton1Click:Connect(function()
-			Util.ripple(addFrame, C.pureWhite, 0.88, 0.36)
+			tween(addScale, T.Spring or T.Fast, { Scale = 1 })
+			Util.ripple(addFrame, C.pureWhite, 0.88, 0.32)
 			if onAdd then
 				onAdd()
 			end
@@ -808,7 +809,8 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		tween(rowScale, T.Fast, { Scale = 1 })
 	end)
 	hit.MouseButton1Click:Connect(function()
-		Util.ripple(row, C.pureWhite, 0.90, 0.36)
+		tween(rowScale, T.Spring or T.Fast, { Scale = 1 })
+		Util.ripple(row, C.pureWhite, 0.90, 0.32)
 		if callbacks.onSelect then
 			callbacks.onSelect()
 		end

@@ -505,32 +505,47 @@ function Util.newHover()
 	return hover
 end
 
--- Soft circular expanding ink ripple inside a ClipsDescendants container.
+-- Pure-scale expanding frosted glass sheen inside a rounded button/card.
+-- Uses ZERO pixel offsets (Size stays strictly within 0..1 Scale) so it can
+-- NEVER expand AutomaticSize.Y / AutomaticCanvasSize ancestors in Roblox.
 function Util.ripple(parent, color, startAlpha, duration)
 	if not parent or not parent.Parent then
 		return
 	end
-	local size = parent.AbsoluteSize
-	local maxDim = math.max(size.X > 0 and size.X or 160, size.Y > 0 and size.Y or 40) * 1.45
-	local ring = Util.create("Frame", {
+	local parentCorner = parent:FindFirstChildOfClass("UICorner")
+	local wave = Util.create("Frame", {
 		Name = "Ripple",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(10, 10),
-		BackgroundColor3 = color or C.pureWhite,
-		BackgroundTransparency = startAlpha or 0.84,
+		Size = UDim2.fromScale(0.18, 1),
+		BackgroundColor3 = C.pureWhite,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 12,
 	}, parent)
-	Util.corner(ring, 999)
-	local info = TweenInfo.new(duration or 0.42, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-	local t = TweenService:Create(ring, info, {
-		Size = UDim2.fromOffset(maxDim, maxDim),
+	if parentCorner then
+		Util.create("UICorner", { CornerRadius = parentCorner.CornerRadius }, wave)
+	end
+	local peak = math.clamp(startAlpha or 0.86, 0.55, 0.96)
+	Util.create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(color or C.pureWhite),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.22, peak),
+			NumberSequenceKeypoint.new(0.5, math.max(0.5, peak - 0.04)),
+			NumberSequenceKeypoint.new(0.78, peak),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, wave)
+	local info = TweenInfo.new(duration or 0.36, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+	local t = TweenService:Create(wave, info, {
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 	})
 	t.Completed:Once(function()
-		if ring.Parent then
-			ring:Destroy()
+		if wave.Parent then
+			wave:Destroy()
 		end
 	end)
 	t:Play()
@@ -602,6 +617,7 @@ function Util.pulseDot(dot, maid, period)
 		ZIndex = math.max(1, dot.ZIndex - 1),
 	}, dot)
 	Util.corner(ring, 999)
+	local ringScale = Util.create("UIScale", { Scale = 1 }, ring)
 	local p = period or 1.8
 	local function stop()
 		alive = false
@@ -618,15 +634,19 @@ function Util.pulseDot(dot, maid, period)
 			return
 		end
 		if dot.Visible then
-			ring.Size = UDim2.fromScale(1, 1)
+			ringScale.Scale = 1
 			ring.BackgroundColor3 = dot.BackgroundColor3
 			ring.BackgroundTransparency = 0.45
-			local t = TweenService:Create(
+			TweenService:Create(
+				ringScale,
+				TweenInfo.new(p * 0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+				{ Scale = 2.8 }
+			):Play()
+			TweenService:Create(
 				ring,
 				TweenInfo.new(p * 0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-				{ Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1 }
-			)
-			t:Play()
+				{ BackgroundTransparency = 1 }
+			):Play()
 		end
 		task.delay(p, tickPulse)
 	end
