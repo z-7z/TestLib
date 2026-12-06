@@ -26,7 +26,8 @@ Library.Theme = Theme
 Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
-Library.Version = "3.4.0"
+Library.Sound = Util.Sound
+Library.Version = "3.5.0"
 
 local Window = {}
 Window.__index = Window
@@ -189,19 +190,33 @@ function Window.new(config)
 	tween(uiScale, T.Spring or T.Smooth, { Scale = self._baseScale })
 	tween(container, T.Smooth or T.Slow, { Position = UDim2.fromScale(0.5, 0.5) })
 
-	-- Floating obsidian-glass toast notification stack (defaults to BottomRight so it never overlaps the header)
+	-- Configure subtle UI Sound Engine from window options
+	if config.Sounds ~= nil then
+		Util.Sound.setEnabled(config.Sounds)
+	end
+	if config.SoundVolume ~= nil then
+		Util.Sound.setVolume(config.SoundVolume)
+	end
+	if config.SoundPreset ~= nil then
+		Util.Sound.setPreset(config.SoundPreset)
+	end
+	if type(config.SoundPack) == "table" then
+		Util.Sound.setOverrides(config.SoundPack)
+	end
+
+	-- Compact floating obsidian-glass toast notification stack (defaults to BottomRight)
 	self._notifyPosition = config.NotifyPosition or "BottomRight"
 	self._activeToasts = {}
 	self.NotifyHolder = create("Frame", {
 		Name = "Notifications",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -18),
-		Size = UDim2.new(0, 336, 1, -36),
+		Position = UDim2.new(1, -12, 1, -12),
+		Size = UDim2.new(0, 248, 1, -24),
 		BackgroundTransparency = 1,
 		ZIndex = 40,
 	}, self.Gui)
 	self._notifyLayout = create("UIListLayout", {
-		Padding = UDim.new(0, 10),
+		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -212,7 +227,7 @@ function Window.new(config)
 		if not cam then
 			return
 		end
-		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 24) / 360, 0.64, 1)
+		notifyScale.Scale = math.clamp((cam.ViewportSize.X - 24) / 310, 0.72, 0.96)
 	end
 	updateNotifyScale()
 	if Workspace.CurrentCamera then
@@ -302,6 +317,7 @@ function Window.new(config)
 		tween(sbScale, T.Spring or T.Fast, { Scale = 1 })
 	end)
 	sbBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
 		self:ToggleSidebar()
 	end)
 
@@ -645,25 +661,25 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "NotifPopover",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -56, 0, S.OuterPad + S.Topbar + 6),
-		Size = UDim2.fromOffset(328, 294),
+		Size = UDim2.fromOffset(276, 238),
 		BackgroundColor3 = Color3.fromHex("#0D0D0D"),
 		Visible = false,
 		ClipsDescendants = true,
 		ZIndex = 52,
-	}, 16, Color3.fromHex("#2B2B2B"), "subtle")
+	}, 14, Color3.fromHex("#2B2B2B"), "subtle")
 	Util.topHighlight(nPop, 0.68, 56)
 
 	local nHdrBg = create("Frame", {
 		Name = "HeaderBg",
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundColor3 = Color3.fromHex("#131313"),
 		BorderSizePixel = 0,
 		ZIndex = 52,
 	}, nPop)
-	corner(nHdrBg, 16)
+	corner(nHdrBg, 14)
 	create("Frame", {
-		Position = UDim2.new(0, 0, 1, -16),
-		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.new(0, 0, 1, -14),
+		Size = UDim2.new(1, 0, 0, 14),
 		BackgroundColor3 = Color3.fromHex("#131313"),
 		BorderSizePixel = 0,
 		ZIndex = 52,
@@ -671,31 +687,31 @@ function Window:_buildPopovers(container, displayName, userName)
 
 	local nHdr = create("Frame", {
 		Name = "Header",
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 53,
 	}, nPop)
-	padding(nHdr, 0, 12, 0, 12)
+	padding(nHdr, 0, 10, 0, 10)
 
 	local nIcBox = create("Frame", {
 		Name = "IconTile",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(26, 26),
+		Size = UDim2.fromOffset(22, 22),
 		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
 		BorderSizePixel = 0,
 		ZIndex = 54,
 	}, nHdr)
-	corner(nIcBox, 8)
+	corner(nIcBox, 7)
 	stroke(nIcBox, Color3.fromHex("#323232"), 1)
-	Icons.create(nIcBox, "bell", 12, C.pureWhite, UDim2.fromScale(0.5, 0.5), 55)
+	Icons.create(nIcBox, "bell", 10, C.pureWhite, UDim2.fromScale(0.5, 0.5), 55)
 
 	label({
-		Position = UDim2.fromOffset(35, 0),
-		Size = UDim2.fromOffset(96, 48),
+		Position = UDim2.fromOffset(29, 0),
+		Size = UDim2.fromOffset(82, 38),
 		Text = "Notifications",
-		TextSize = 12,
+		TextSize = 11,
 		Font = F.Bold,
 		TextColor3 = C.text,
 		ZIndex = 54,
@@ -704,8 +720,8 @@ function Window:_buildPopovers(container, displayName, userName)
 	local nCountPill = create("Frame", {
 		Name = "CountPill",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 126, 0.5, 0),
-		Size = UDim2.fromOffset(24, 18),
+		Position = UDim2.new(0, 109, 0.5, 0),
+		Size = UDim2.fromOffset(20, 15),
 		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 		BorderSizePixel = 0,
 		ZIndex = 54,
@@ -715,7 +731,7 @@ function Window:_buildPopovers(container, displayName, userName)
 	local nCountLbl = label({
 		Size = UDim2.fromScale(1, 1),
 		Text = "0",
-		TextSize = 9,
+		TextSize = 8,
 		Font = F.Mono,
 		TextColor3 = C.textSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -727,11 +743,11 @@ function Window:_buildPopovers(container, displayName, userName)
 		Name = "ClearBtn",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(62, 24),
+		Size = UDim2.fromOffset(52, 20),
 		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
 		AutoButtonColor = false,
 		Text = "Clear all",
-		TextSize = 10,
+		TextSize = 9,
 		Font = F.Medium,
 		TextColor3 = C.textSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -749,6 +765,7 @@ function Window:_buildPopovers(container, displayName, userName)
 		tween(clearStroke, T.Fast, { Color = Color3.fromHex("#2E2E2E") })
 	end)
 	clearBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
 		Util.pop(clearBtn, 0.94)
 		table.clear(self.notifHistory)
 		self:_rebuildNotifPopover()
@@ -756,7 +773,7 @@ function Window:_buildPopovers(container, displayName, userName)
 
 	create("Frame", {
 		Name = "HeaderDivider",
-		Position = UDim2.fromOffset(0, 48),
+		Position = UDim2.fromOffset(0, 38),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Color3.fromHex("#1F1F1F"),
 		BorderSizePixel = 0,
@@ -764,8 +781,8 @@ function Window:_buildPopovers(container, displayName, userName)
 	}, nPop)
 
 	local nList = create("ScrollingFrame", {
-		Position = UDim2.fromOffset(0, 49),
-		Size = UDim2.new(1, 0, 1, -49),
+		Position = UDim2.fromOffset(0, 39),
+		Size = UDim2.new(1, 0, 1, -39),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -775,8 +792,8 @@ function Window:_buildPopovers(container, displayName, userName)
 		CanvasSize = UDim2.new(),
 		ZIndex = 53,
 	}, nPop)
-	padding(nList, 10, 10, 10, 10)
-	Util.list(nList, 6)
+	padding(nList, 8, 8, 8, 8)
+	Util.list(nList, 5)
 	self._notifList = nList
 	self._popovers.notif = nPop
 
@@ -881,12 +898,14 @@ end
 
 function Window:_togglePopover(key)
 	if self.activePopover == key then
+		Util.playSound("close")
 		self:_closePopovers()
 		return
 	end
 	self:_closePopovers()
 	local pop = self._popovers[key]
 	if pop then
+		Util.playSound("open")
 		self.activePopover = key
 		self._popoverBackdrop.Visible = true
 		pop.Visible = true
@@ -903,27 +922,27 @@ function Window:_rebuildNotifPopover()
 	end
 	if #self.notifHistory == 0 then
 		local empty = create("Frame", {
-			Size = UDim2.new(1, 0, 0, 220),
+			Size = UDim2.new(1, 0, 0, 180),
 			BackgroundTransparency = 1,
 			ZIndex = 54,
 		}, self._notifList)
 		local ic = create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, -18),
-			Size = UDim2.fromOffset(38, 38),
+			Position = UDim2.new(0.5, 0, 0.5, -16),
+			Size = UDim2.fromOffset(32, 32),
 			BackgroundColor3 = Color3.fromHex("#161616"),
 			BorderSizePixel = 0,
 			ZIndex = 54,
 		}, empty)
-		corner(ic, 11)
+		corner(ic, 9)
 		stroke(ic, Color3.fromHex("#282828"), 1)
-		Icons.create(ic, "bell", 16, C.muted, UDim2.fromScale(0.5, 0.5), 55)
+		Icons.create(ic, "bell", 14, C.muted, UDim2.fromScale(0.5, 0.5), 55)
 		label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 16),
-			Size = UDim2.new(1, -24, 0, 16),
+			Position = UDim2.new(0.5, 0, 0.5, 13),
+			Size = UDim2.new(1, -20, 0, 14),
 			Text = "All caught up",
-			TextSize = 12,
+			TextSize = 11,
 			Font = F.Bold,
 			TextColor3 = C.textSoft,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -931,10 +950,10 @@ function Window:_rebuildNotifPopover()
 		}, empty)
 		label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 33),
-			Size = UDim2.new(1, -24, 0, 14),
+			Position = UDim2.new(0.5, 0, 0.5, 28),
+			Size = UDim2.new(1, -20, 0, 12),
 			Text = "New alerts will appear here.",
-			TextSize = 10,
+			TextSize = 9,
 			Font = F.Regular,
 			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -946,32 +965,32 @@ function Window:_rebuildNotifPopover()
 		local n = self.notifHistory[idx]
 		local card = create("Frame", {
 			LayoutOrder = #self.notifHistory - idx + 1,
-			Size = UDim2.new(1, 0, 0, 52),
+			Size = UDim2.new(1, 0, 0, 42),
 			BackgroundColor3 = Color3.fromHex("#141414"),
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 54,
 		}, self._notifList)
-		corner(card, 11)
+		corner(card, 9)
 		local cStroke = stroke(card, Color3.fromHex("#232323"), 1)
 
 		local icBox = create("Frame", {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 10, 0.5, 0),
-			Size = UDim2.fromOffset(30, 30),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
 			BackgroundColor3 = n.bg or C.accentPillBg,
 			BorderSizePixel = 0,
 			ZIndex = 55,
 		}, card)
-		corner(icBox, 9)
+		corner(icBox, 7)
 		stroke(icBox, n.color or C.accentLight, 1, 0.52)
-		Icons.create(icBox, n.icon or "sparkle", 13, n.color or C.accentLight, UDim2.fromScale(0.5, 0.5), 56)
+		Icons.create(icBox, n.icon or "sparkle", 11, n.color or C.accentLight, UDim2.fromScale(0.5, 0.5), 56)
 
 		label({
-			Position = UDim2.fromOffset(49, 10),
-			Size = UDim2.new(1, -104, 0, 15),
+			Position = UDim2.fromOffset(39, 7),
+			Size = UDim2.new(1, -86, 0, 13),
 			Text = n.title,
-			TextSize = 11,
+			TextSize = 10,
 			Font = F.Bold,
 			TextColor3 = C.text,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -979,20 +998,20 @@ function Window:_rebuildNotifPopover()
 		}, card)
 		label({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 11),
-			Size = UDim2.fromOffset(44, 13),
+			Position = UDim2.new(1, -8, 0, 8),
+			Size = UDim2.fromOffset(38, 12),
 			Text = n.time,
-			TextSize = 9,
+			TextSize = 8,
 			Font = F.Mono,
 			TextColor3 = Color3.fromHex("#6E6E6E"),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 55,
 		}, card)
 		label({
-			Position = UDim2.fromOffset(49, 27),
-			Size = UDim2.new(1, -59, 0, 14),
+			Position = UDim2.fromOffset(39, 22),
+			Size = UDim2.new(1, -47, 0, 12),
 			Text = n.content ~= "" and n.content or "Notification",
-			TextSize = 10,
+			TextSize = 9,
 			Font = F.Regular,
 			TextColor3 = Color3.fromHex("#848484"),
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1293,13 +1312,41 @@ function Window:GetTab(id)
 	return self.tabsById[id]
 end
 
+function Window:SetSoundsEnabled(enabled)
+	Util.Sound.setEnabled(enabled)
+end
+
+function Window:IsSoundsEnabled()
+	return Util.Sound.Enabled
+end
+
+function Window:SetSoundVolume(volume)
+	Util.Sound.setVolume(volume)
+end
+
+function Window:GetSoundVolume()
+	return Util.Sound.Volume
+end
+
+function Window:SetSoundPreset(preset)
+	Util.Sound.setPreset(preset)
+end
+
+function Window:SetSounds(overrides)
+	Util.Sound.setOverrides(overrides)
+end
+
+function Window:PlaySound(name, pitchScale)
+	Util.playSound(name, pitchScale)
+end
+
 function Window:SetNotifyPosition(position)
 	local pos = tostring(position or "BottomRight")
 	self._notifyPosition = pos
 	local isLeft = pos == "TopLeft" or pos == "BottomLeft"
 	local isTop = pos == "TopLeft" or pos == "TopRight"
 	self.NotifyHolder.AnchorPoint = Vector2.new(isLeft and 0 or 1, isTop and 0 or 1)
-	self.NotifyHolder.Position = UDim2.new(isLeft and 0 or 1, isLeft and 18 or -18, isTop and 0 or 1, isTop and 18 or -18)
+	self.NotifyHolder.Position = UDim2.new(isLeft and 0 or 1, isLeft and 12 or -12, isTop and 0 or 1, isTop and 12 or -12)
 	if self._notifyLayout then
 		self._notifyLayout.HorizontalAlignment = isLeft and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
 		self._notifyLayout.VerticalAlignment = isTop and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Bottom
@@ -1312,18 +1359,25 @@ function Window:Notify(cfg)
 	local duration = cfg.Duration ~= nil and cfg.Duration or 4
 	local kind = string.lower(tostring(cfg.Type or "info"))
 
-	-- Resolve matching obsidian-glass tone, icon, tile fill & pill tag
-	local fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
-		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", false
+	-- Resolve matching obsidian-glass tone, icon, tile fill, pill tag & sound
+	local fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
+		C.accentLight, C.accentPillBg, C.accentDeep, "sparkle", "Info", "notify", false
 	if kind == "success" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.green, C.greenPillBg, Color3.fromHex("#197B48"), "checkcircle", "Success"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.green, C.greenPillBg, Color3.fromHex("#197B48"), "checkcircle", "Success", "success"
 	elseif kind == "warning" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.yellow, C.yellowPillBg, Color3.fromHex("#9E741B"), "alert", "Warning"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.yellow, C.yellowPillBg, Color3.fromHex("#9E741B"), "alert", "Warning", "warning"
 	elseif kind == "error" or kind == "danger" then
-		fg, bg, deepCol, defaultIcon, defaultTag = C.red, C.redPillBg, Color3.fromHex("#99262B"), "close", "Error"
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName =
+			C.red, C.redPillBg, Color3.fromHex("#99262B"), "close", "Error", "error"
 	elseif kind == "aurora" or kind == "featured" then
-		fg, bg, deepCol, defaultIcon, defaultTag, isAurora =
-			Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), C.accent, "star", "Featured", true
+		fg, bg, deepCol, defaultIcon, defaultTag, soundName, isAurora =
+			Color3.fromHex("#F09CD8"), Color3.fromHex("#251624"), C.accent, "star", "Featured", "success", true
+	end
+
+	if not cfg.Silent then
+		Util.playSound(soundName)
 	end
 
 	local iconKey = cfg.Icon or defaultIcon
@@ -1363,12 +1417,13 @@ function Window:Notify(cfg)
 	end
 
 	local isLeft = self._notifyPosition == "TopLeft" or self._notifyPosition == "BottomLeft"
-	local slideStart = isLeft and -38 or 38
+	local slideStart = isLeft and -28 or 28
 
+	-- Compact 244px obsidian-glass toast wrapper
 	local wrapper = create("Frame", {
 		Name = "Toast",
 		LayoutOrder = self.notifyCounter,
-		Size = UDim2.fromOffset(332, 0),
+		Size = UDim2.fromOffset(244, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 	}, self.NotifyHolder)
@@ -1383,10 +1438,10 @@ function Window:Notify(cfg)
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, wrapper)
-	corner(card, 15)
+	corner(card, 11)
 	local cardStroke = stroke(card, isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), 1)
 
-	-- Seamless vertical top atmospheric tint matching CardGrid & bento cards
+	-- Seamless vertical top atmospheric tint matching bento cards
 	local wash = create("Frame", {
 		Name = "ToneWash",
 		Size = UDim2.fromScale(1, 0.85),
@@ -1395,7 +1450,7 @@ function Window:Notify(cfg)
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, card)
-	corner(wash, 15)
+	corner(wash, 11)
 	if isAurora then
 		create("UIGradient", {
 			Rotation = 90,
@@ -1428,64 +1483,64 @@ function Window:Notify(cfg)
 		}, wash)
 	end
 
-	Util.topHighlight(card, 0.62, 5)
+	Util.topHighlight(card, 0.64, 5)
 
-	-- Tinted glass 34x34 leading icon tile (identical to CardGrid & Elements)
+	-- Compact 24x24 tinted glass leading icon tile
 	local icTile = create("Frame", {
 		Name = "IconTile",
-		Position = UDim2.fromOffset(13, 13),
-		Size = UDim2.fromOffset(34, 34),
+		Position = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(24, 24),
 		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
-	corner(icTile, 10)
+	corner(icTile, 7)
 	stroke(icTile, fg, 1, 0.45)
-	Icons.create(icTile, iconKey, 15, fg, UDim2.fromScale(0.5, 0.5), 4)
+	Icons.create(icTile, iconKey, 11, fg, UDim2.fromScale(0.5, 0.5), 4)
 
-	-- Compact top-right close button (x)
+	-- Tiny top-right close button (x)
 	local closeBtn = create("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -11, 0, 11),
-		Size = UDim2.fromOffset(22, 22),
+		Position = UDim2.new(1, -7, 0, 7),
+		Size = UDim2.fromOffset(17, 17),
 		BackgroundColor3 = Color3.fromHex("#1C1C1C"),
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = 0.55,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 7,
 	}, card)
 	corner(closeBtn, R.Pill)
-	local closeIcon = Icons.create(closeBtn, "close", 9, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
+	local closeIcon = Icons.create(closeBtn, "close", 7, Color3.fromHex("#7D7D7D"), UDim2.fromScale(0.5, 0.5), 8)
 
-	-- Subtle status tag pill beside close button
-	local tagW = math.clamp(#tostring(tagText) * 5.6 + 20, 44, 76)
+	-- Slim status tag pill beside close button
+	local tagW = math.clamp(#tostring(tagText) * 4.6 + 15, 34, 58)
 	local tagPill = create("Frame", {
 		Name = "Tag",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -38, 0, 13),
-		Size = UDim2.fromOffset(tagW, 18),
+		Position = UDim2.new(1, -28, 0, 9),
+		Size = UDim2.fromOffset(tagW, 13),
 		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
 	corner(tagPill, R.Pill)
-	stroke(tagPill, fg, 1, 0.60)
+	stroke(tagPill, fg, 0.9, 0.60)
 	local tagDot = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		Size = UDim2.fromOffset(4, 4),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		Size = UDim2.fromOffset(3, 3),
 		BackgroundColor3 = fg,
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, tagPill)
 	corner(tagDot, R.Pill)
 	label({
-		Position = UDim2.fromOffset(13, 0),
-		Size = UDim2.new(1, -16, 1, 0),
+		Position = UDim2.fromOffset(9, 0),
+		Size = UDim2.new(1, -11, 1, 0),
 		Text = tostring(tagText),
-		TextSize = 8,
+		TextSize = 7,
 		Font = F.Medium,
 		TextColor3 = fg,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -1494,24 +1549,24 @@ function Window:Notify(cfg)
 
 	local hasAction = cfg.ActionText ~= nil and cfg.ActionText ~= ""
 	local hasContent = cfg.Content ~= nil and cfg.Content ~= ""
-	local bottomPad = duration > 0 and 18 or 13
+	local bottomPad = duration > 0 and 11 or 8
 
 	local body = create("Frame", {
 		Name = "Inner",
-		Size = UDim2.new(1, 0, 0, hasContent and 0 or 58),
+		Size = UDim2.new(1, 0, 0, hasContent and 0 or 41),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	}, card)
-	padding(body, 13, 14, bottomPad, 57)
-	Util.list(body, 4)
+	padding(body, 8, 9, bottomPad, 40)
+	Util.list(body, 2)
 
 	label({
 		Name = "Title",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, -(tagW + 34), 0, 17),
+		Size = UDim2.new(1, -(tagW + 24), 0, 14),
 		Text = cfg.Title or "Notification",
-		TextSize = 12,
+		TextSize = 10,
 		Font = F.Bold,
 		TextColor3 = C.pureWhite,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1525,9 +1580,9 @@ function Window:Notify(cfg)
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = tostring(cfg.Content),
-			TextSize = 11,
+			TextSize = 9,
 			Font = F.Regular,
-			TextColor3 = Color3.fromHex("#8E8E8E"),
+			TextColor3 = Color3.fromHex("#929292"),
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			ZIndex = 4,
@@ -1568,20 +1623,20 @@ function Window:Notify(cfg)
 		local actRow = create("Frame", {
 			Name = "ActionRow",
 			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 21),
 			BackgroundTransparency = 1,
 			ZIndex = 6,
 		}, body)
-		padding(actRow, 4, 0, 0, 0)
+		padding(actRow, 3, 0, 0, 0)
 		local actStr = tostring(cfg.ActionText)
-		local aw = math.clamp(#actStr * 6.8 + 24, 58, 120)
+		local aw = math.clamp(#actStr * 5.8 + 18, 46, 98)
 		local actBtn = create("TextButton", {
 			Name = "ActionBtn",
-			Size = UDim2.fromOffset(aw, 23),
+			Size = UDim2.fromOffset(aw, 17),
 			BackgroundColor3 = C.pureWhite,
 			AutoButtonColor = false,
 			Text = actStr,
-			TextSize = 10,
+			TextSize = 8,
 			Font = F.Bold,
 			TextColor3 = Color3.fromHex("#090909"),
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -1596,6 +1651,7 @@ function Window:Notify(cfg)
 			tween(actBtn, T.Fast, { BackgroundColor3 = C.pureWhite })
 		end)
 		actBtn.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			Util.pop(actBtn, 0.92)
 			if type(cfg.OnAction) == "function" then
 				task.spawn(cfg.OnAction)
@@ -1604,10 +1660,10 @@ function Window:Notify(cfg)
 		end)
 		label({
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 0, 0.5, 2),
-			Size = UDim2.fromOffset(48, 14),
+			Position = UDim2.new(1, 0, 0.5, 1),
+			Size = UDim2.fromOffset(42, 12),
 			Text = clockStr,
-			TextSize = 9,
+			TextSize = 8,
 			Font = F.Mono,
 			TextColor3 = Color3.fromHex("#646464"),
 			TextXAlignment = Enum.TextXAlignment.Right,
@@ -1615,12 +1671,12 @@ function Window:Notify(cfg)
 		}, actRow)
 	end
 
-	-- Floating inset pill progress track (matches rounded obsidian aesthetic)
+	-- Slim inset 2px pill countdown bar
 	local barTrack = create("Frame", {
 		Name = "ProgressTrack",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -7),
-		Size = UDim2.new(1, -26, 0, 3),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.new(1, -18, 0, 2),
 		BackgroundColor3 = Color3.fromHex("#1E1E1E"),
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -1662,6 +1718,7 @@ function Window:Notify(cfg)
 		tween(cardStroke, T.Fast, { Color = isAurora and Color3.fromHex("#4A2A48") or Color3.fromHex("#282828"), Transparency = 0 })
 	end)
 	hit.MouseButton1Click:Connect(function()
+		Util.playSound("close")
 		toast:Close()
 	end)
 
@@ -1670,10 +1727,11 @@ function Window:Notify(cfg)
 		closeIcon.setColor(C.pureWhite, T.Fast)
 	end)
 	closeBtn.MouseLeave:Connect(function()
-		tween(closeBtn, T.Fast, { BackgroundTransparency = 0.5, BackgroundColor3 = Color3.fromHex("#1C1C1C") })
+		tween(closeBtn, T.Fast, { BackgroundTransparency = 0.55, BackgroundColor3 = Color3.fromHex("#1C1C1C") })
 		closeIcon.setColor(Color3.fromHex("#7D7D7D"), T.Fast)
 	end)
 	closeBtn.MouseButton1Click:Connect(function()
+		Util.playSound("close")
 		toast:Close()
 	end)
 
@@ -2351,6 +2409,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				ZIndex = 6,
 			}, hdr)
 			hBtn.MouseButton1Click:Connect(function()
+				Util.playSound("click")
 				section:SetCollapsed(not section.collapsed)
 			end)
 		end

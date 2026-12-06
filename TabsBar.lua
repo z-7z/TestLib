@@ -319,6 +319,7 @@ function TabsBar.createNavButton(host, cfg, order, hover, maid, isActiveFn, onCl
 	end))
 
 	button.MouseButton1Click:Connect(function()
+		Util.playSound("tab")
 		Util.pop(icon.holder, 1.18)
 		if onClick then
 			onClick()
@@ -510,6 +511,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 		end))
 
 		hit.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			collapsed = not collapsed
 			items.Visible = not collapsed
 			tween(arrow.holder, T.Spring or T.Slow, { Rotation = collapsed and -90 or 0 })
@@ -586,6 +588,7 @@ function TabsBar.createGroup(scroller, cfg, order, hover, maid, onToggle, onAdd)
 			tween(addScale, T.Fast, { Scale = 1 })
 		end)
 		hit.MouseButton1Click:Connect(function()
+			Util.playSound("click")
 			tween(addScale, T.Spring or T.Fast, { Scale = 1 })
 			Util.ripple(addFrame, C.pureWhite, 0.88, 0.32)
 			if onAdd then
@@ -809,6 +812,7 @@ function TabsBar.createTabRow(itemsParent, scroller, cfg, order, editable, hover
 		tween(rowScale, T.Fast, { Scale = 1 })
 	end)
 	hit.MouseButton1Click:Connect(function()
+		Util.playSound("tab")
 		tween(rowScale, T.Spring or T.Fast, { Scale = 1 })
 		Util.ripple(row, C.pureWhite, 0.90, 0.32)
 		if callbacks.onSelect then
