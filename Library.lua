@@ -27,7 +27,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.8.0"
+Library.Version = "3.9.0"
 Library.ActiveWindows = {}
 
 local function getGlobalRegistry()
@@ -174,7 +174,11 @@ function Window.new(config)
 	self.tabCounter = 0
 	self.notifyCounter = 0
 	self.activeNav = nil
+	self.activeTab = nil
 	self.activePopover = nil
+	self._commands = {}
+	self._keybinds = {}
+	self._userScale = math.clamp(tonumber(config.Scale) or 1, 0.65, 1.45)
 
 	-- Re-execute singleton guard (cleanly unloads previous mounted window + loops)
 	local uniqueId = tostring(config.UniqueId or config.Name or self.Title or "LunorUILibrary")
@@ -226,16 +230,18 @@ function Window.new(config)
 	self._visible = true
 	local function updateScale()
 		local cam = Workspace.CurrentCamera
-		if not cam then
-			return
+		local autoScale = 1
+		if cam then
+			local viewport = cam.ViewportSize
+			autoScale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.25)
 		end
-		local viewport = cam.ViewportSize
-		local scale = math.min((viewport.X - 24) / self.Size.X, (viewport.Y - 24) / self.Size.Y, 1.25)
-		self._baseScale = math.max(scale, 0.35)
+		self._autoScale = math.max(autoScale, 0.35)
+		self._baseScale = math.clamp(self._autoScale * (self._userScale or 1), 0.35, 1.65)
 		if self._visible then
 			uiScale.Scale = self._baseScale
 		end
 	end
+	self._updateScale = updateScale
 	updateScale()
 	if Workspace.CurrentCamera then
 		self.maid:Give(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
@@ -418,7 +424,7 @@ function Window.new(config)
 	local searchBox = create("TextBox", {
 		Name = "SearchInput",
 		Position = UDim2.fromOffset(34, 0),
-		Size = UDim2.new(1, -46, 1, 0),
+		Size = UDim2.new(1, -86, 1, 0),
 		BackgroundTransparency = 1,
 		ClearTextOnFocus = false,
 		Text = "",
@@ -432,6 +438,38 @@ function Window.new(config)
 		ZIndex = 13,
 	}, searchPill)
 	self.SearchBox = searchBox
+
+	-- Quick Command Palette (Ctrl+K) pill badge inside SearchPill (1-tap on mobile & PC)
+	if config.CommandPalette ~= false then
+		local cmdHint = create("TextButton", {
+			Name = "CommandHint",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -7, 0.5, 0),
+			Size = UDim2.fromOffset(42, 22),
+			BackgroundColor3 = Color3.fromHex("#121212"),
+			AutoButtonColor = false,
+			Text = "Ctrl K",
+			TextSize = 9,
+			Font = Enum.Font.Code,
+			TextColor3 = C.secondary,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			BorderSizePixel = 0,
+			ZIndex = 14,
+		}, searchPill)
+		corner(cmdHint, 99)
+		local cmdStroke = stroke(cmdHint, Color3.fromHex("#282828"), 1)
+		cmdHint.MouseEnter:Connect(function()
+			tween(cmdHint, T.Fast, { BackgroundColor3 = Color3.fromHex("#1E1E1E"), TextColor3 = C.pureWhite })
+			tween(cmdStroke, T.Fast, { Color = Color3.fromHex("#444444") })
+		end)
+		cmdHint.MouseLeave:Connect(function()
+			tween(cmdHint, T.Fast, { BackgroundColor3 = Color3.fromHex("#121212"), TextColor3 = C.secondary })
+			tween(cmdStroke, T.Fast, { Color = Color3.fromHex("#282828") })
+		end)
+		cmdHint.MouseButton1Click:Connect(function()
+			self:ToggleCommandPalette()
+		end)
+	end
 
 	-- Notification bell circle button
 	local bellBtn = create("TextButton", {
@@ -713,6 +751,25 @@ function Window.new(config)
 		self.maid:Give(UserInputService.InputBegan:Connect(function(input, processed)
 			if not processed and input.KeyCode == config.ToggleKey then
 				self:Toggle()
+			end
+		end))
+	end
+
+	if config.CommandPalette ~= false then
+		local cmdKey = config.CommandKey or Enum.KeyCode.K
+		self.maid:Give(UserInputService.InputBegan:Connect(function(input, processed)
+			if input.KeyCode == cmdKey then
+				local ctrlHeld = false
+				pcall(function()
+					if type(UserInputService.IsKeyDown) == "function" then
+						ctrlHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+							or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+							or UserInputService:IsKeyDown(Enum.KeyCode.LeftMeta)
+					end
+				end)
+				if ctrlHeld or (config.CommandKey and not processed) then
+					self:ToggleCommandPalette()
+				end
 			end
 		end))
 	end
@@ -1461,6 +1518,7 @@ function Window:_activate(nav, tab)
 		end
 	end
 
+	self.activeTab = target
 	if target then
 		setShown(target.Page, true, 12, 0)
 	end
@@ -1534,6 +1592,56 @@ end
 
 function Window:GetTab(id)
 	return self.tabsById[id]
+end
+
+function Window:GetActiveTab()
+	return self.activeTab or (self.activeNav and self.activeNav.activeTab) or nil
+end
+
+function Window:SetScale(multiplier, instant)
+	self._userScale = math.clamp(tonumber(multiplier) or 1, 0.65, 1.45)
+	local base = self._autoScale or 1
+	self._baseScale = math.clamp(base * self._userScale, 0.35, 1.65)
+	if self._visible and self.UIScale then
+		if instant then
+			self.UIScale.Scale = self._baseScale
+		else
+			tween(self.UIScale, T.Fast, { Scale = self._baseScale })
+		end
+	end
+	return self._userScale
+end
+
+function Window:GetScale()
+	return self._userScale or 1
+end
+
+function Window:Center(instant)
+	if not self.Container then
+		return
+	end
+	local goal = UDim2.fromScale(0.5, 0.5)
+	if instant then
+		self.Container.Position = goal
+	else
+		tween(self.Container, T.Smooth or T.Fast, { Position = goal })
+	end
+end
+
+function Window:SetTitle(newTitle, newSubtitle)
+	if newTitle ~= nil then
+		self.Title = tostring(newTitle)
+		if self.FloatingButton then
+			local lbl = self.FloatingButton:FindFirstChild("Label")
+			if lbl then
+				lbl.Text = self.Title
+			end
+		end
+	end
+	if newSubtitle ~= nil then
+		self.Subtitle = tostring(newSubtitle)
+	end
+	self:_updateBreadcrumb()
 end
 
 function Window:SetSoundsEnabled(enabled)
@@ -2656,12 +2764,48 @@ function Window:CreateWatermark(cfg)
 		ZIndex = 47,
 	}, pill)
 
+	-- Smooth touch + mouse dragging clamped to viewport (enabled by default)
+	if cfg.Draggable ~= false then
+		local dragging = false
+		local startPt, startPos = Vector2.zero, pill.Position
+		pill.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				startPt = Vector2.new(inp.Position.X, inp.Position.Y)
+				startPos = pill.Position
+			end
+		end)
+		self.maid:Give(UserInputService.InputChanged:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+				local delta = Vector2.new(inp.Position.X, inp.Position.Y) - startPt
+				local cam = Workspace.CurrentCamera
+				local vw = cam and cam.ViewportSize.X or 1280
+				local vh = cam and cam.ViewportSize.Y or 720
+				local pw = math.max(80, pill.AbsoluteSize.X)
+				local nx = startPos.X.Scale * vw + startPos.X.Offset + delta.X
+				local ny = startPos.Y.Scale * vh + startPos.Y.Offset + delta.Y
+				pill.Position = UDim2.fromOffset(
+					math.clamp(nx, 8, math.max(8, vw - pw - 8)),
+					math.clamp(ny, 8, math.max(8, vh - 36))
+				)
+			end
+		end))
+		self.maid:Give(UserInputService.InputEnded:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+				dragging = false
+			end
+		end))
+	end
+
 	local wm = { Instance = pill, Label = txt, Dot = dot }
 	function wm:SetText(s)
 		txt.Text = tostring(s or "")
 	end
 	function wm:SetVisible(v)
 		pill.Visible = v == true
+	end
+	function wm:IsVisible()
+		return pill.Visible == true
 	end
 	function wm:SetPosition(udim2)
 		pill.Position = udim2
@@ -2672,6 +2816,844 @@ function Window:CreateWatermark(cfg)
 	self.maid:Give(wm)
 	self.Watermark = wm
 	return wm
+end
+
+-- ============================================================================
+-- Floating Top-Level Tooltip Engine (never clipped by ScrollingFrames)
+-- ============================================================================
+function Window:_ensureTooltip()
+	if self._tooltipFrame and self._tooltipFrame.Parent then
+		return self._tooltipFrame
+	end
+	local tip = create("Frame", {
+		Name = "FloatingTooltip",
+		Size = UDim2.new(0, 0, 0, 26),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 72,
+	}, self.Gui)
+	corner(tip, 8)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#171717")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#090909")),
+		}),
+	}, tip)
+	stroke(tip, Color3.fromHex("#343434"), 1, 0.08)
+	padding(tip, 5, 10, 5, 10)
+	local lbl = label({
+		Name = "TipText",
+		Size = UDim2.new(0, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Text = "",
+		TextSize = 10,
+		Font = F.Medium,
+		TextColor3 = Color3.fromHex("#E6E6E6"),
+		TextWrapped = true,
+		ZIndex = 73,
+	}, tip)
+	create("UISizeConstraint", { MaxSize = Vector2.new(280, 120) }, lbl)
+	self._tooltipFrame = tip
+	self._tooltipLabel = lbl
+	return tip
+end
+
+function Window:_showTooltip(text, owner)
+	if self._destroyed or type(text) ~= "string" or text == "" then
+		return
+	end
+	local tip = self:_ensureTooltip()
+	self._tooltipOwner = owner
+	self._tooltipLabel.Text = text
+	local cam = Workspace.CurrentCamera
+	local vw = cam and cam.ViewportSize.X or 1280
+	local vh = cam and cam.ViewportSize.Y or 720
+	local estW = math.clamp(#text * 5.8 + 24, 80, 300)
+	local ax, ay = vw * 0.5 - estW * 0.5, 48
+	if owner and owner.AbsolutePosition and owner.AbsoluteSize then
+		ax = owner.AbsolutePosition.X + math.min(24, owner.AbsoluteSize.X * 0.1)
+		ay = owner.AbsolutePosition.Y - 32
+		if ay < 10 then
+			ay = owner.AbsolutePosition.Y + owner.AbsoluteSize.Y + 6
+		end
+	end
+	tip.Position = UDim2.fromOffset(
+		math.clamp(ax, 10, math.max(10, vw - estW - 10)),
+		math.clamp(ay, 10, math.max(10, vh - 44))
+	)
+	tip.Visible = true
+end
+
+function Window:_hideTooltip(owner)
+	if owner ~= nil and self._tooltipOwner ~= nil and self._tooltipOwner ~= owner then
+		return
+	end
+	self._tooltipOwner = nil
+	if self._tooltipFrame then
+		self._tooltipFrame.Visible = false
+	end
+end
+
+-- ============================================================================
+-- Compact Draggable Active Keybinds HUD (Window:CreateKeybindList)
+-- ============================================================================
+function Window:_registerKeybind(kbObj)
+	for _, existing in ipairs(self._keybinds) do
+		if existing == kbObj then
+			return
+		end
+	end
+	table.insert(self._keybinds, kbObj)
+	self:_refreshKeybindList()
+end
+
+function Window:_unregisterKeybind(kbObj)
+	for i, existing in ipairs(self._keybinds) do
+		if existing == kbObj then
+			table.remove(self._keybinds, i)
+			break
+		end
+	end
+	self:_refreshKeybindList()
+end
+
+function Window:_refreshKeybindList()
+	if self.KeybindList and type(self.KeybindList.Refresh) == "function" then
+		self.KeybindList:Refresh()
+	end
+end
+
+function Window:CreateKeybindList(cfg)
+	cfg = cfg or {}
+	if self.KeybindList and self.KeybindList.Destroy then
+		self.KeybindList:Destroy()
+	end
+
+	local panel = create("Frame", {
+		Name = "KeybindListHUD",
+		Position = cfg.Position or UDim2.fromOffset(14, 52),
+		Size = UDim2.fromOffset(math.clamp(cfg.Width or 210, 170, 300), 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		Visible = cfg.Visible == true,
+		ZIndex = 46,
+	}, self.Gui)
+	corner(panel, 13)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#121212")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#060606")),
+		}),
+	}, panel)
+	stroke(panel, Color3.fromHex("#2B2B2B"), 1, 0.1)
+	padding(panel, 9, 10, 9, 10)
+	Util.list(panel, 6)
+
+	local hdr = create("Frame", {
+		Name = "Header",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+		ZIndex = 47,
+	}, panel)
+	Icons.create(hdr, "keyboard", 13, C.pureWhite, UDim2.new(0, 7, 0.5, 0), 48)
+	label({
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -48, 1, 0),
+		Text = tostring(cfg.Title or "Keybinds"),
+		TextSize = 11,
+		Font = F.Bold,
+		TextColor3 = C.pureWhite,
+		ZIndex = 48,
+	}, hdr)
+	local cntLbl = label({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(28, 16),
+		Text = "0",
+		TextSize = 9,
+		Font = Enum.Font.Code,
+		TextColor3 = C.secondary,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 48,
+	}, hdr)
+
+	local div = create("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#222222"),
+		BorderSizePixel = 0,
+		ZIndex = 47,
+	}, panel)
+	local _ = div
+
+	local rowsHolder = create("Frame", {
+		Name = "Rows",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 47,
+	}, panel)
+	local rowsLayout = Util.list(rowsHolder, 4)
+
+	-- Draggable header/card
+	if cfg.Draggable ~= false then
+		local dragging = false
+		local startPt, startPos = Vector2.zero, panel.Position
+		panel.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				startPt = Vector2.new(inp.Position.X, inp.Position.Y)
+				startPos = panel.Position
+			end
+		end)
+		self.maid:Give(UserInputService.InputChanged:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+				local delta = Vector2.new(inp.Position.X, inp.Position.Y) - startPt
+				local cam = Workspace.CurrentCamera
+				local vw = cam and cam.ViewportSize.X or 1280
+				local vh = cam and cam.ViewportSize.Y or 720
+				local nx = startPos.X.Scale * vw + startPos.X.Offset + delta.X
+				local ny = startPos.Y.Scale * vh + startPos.Y.Offset + delta.Y
+				panel.Position = UDim2.fromOffset(
+					math.clamp(nx, 8, math.max(8, vw - panel.Size.X.Offset - 8)),
+					math.clamp(ny, 8, math.max(8, vh - 60))
+				)
+			end
+		end))
+		self.maid:Give(UserInputService.InputEnded:Connect(function(inp)
+			if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+				dragging = false
+			end
+		end))
+	end
+
+	local win = self
+	local hud = { Instance = panel }
+	function hud:Refresh()
+		for _, c in ipairs(rowsHolder:GetChildren()) do
+			if c ~= rowsLayout then
+				c:Destroy()
+			end
+		end
+		local boundCount = 0
+		for i, kb in ipairs(win._keybinds) do
+			local keyVal = type(kb.GetValue) == "function" and kb:GetValue() or kb.Value
+			if keyVal then
+				boundCount += 1
+				local keyName = typeof(keyVal) == "EnumItem" and keyVal.Name or tostring(keyVal)
+				local r = create("Frame", {
+					Name = "KB_" .. i,
+					LayoutOrder = i,
+					Size = UDim2.new(1, 0, 0, 20),
+					BackgroundTransparency = 1,
+					ZIndex = 47,
+				}, rowsHolder)
+				label({
+					Size = UDim2.new(1, -56, 1, 0),
+					Text = tostring(kb.Name or kb._flag or "Keybind"),
+					TextSize = 10,
+					Font = F.Regular,
+					TextColor3 = C.textSoft,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 48,
+				}, r)
+				local badgeW = math.clamp(math.floor(#keyName * 6.2 + 14), 24, 90)
+				local badge = create("Frame", {
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.fromScale(1, 0.5),
+					Size = UDim2.fromOffset(badgeW, 17),
+					BackgroundColor3 = Color3.fromHex("#161616"),
+					BorderSizePixel = 0,
+					ZIndex = 48,
+				}, r)
+				corner(badge, 5)
+				stroke(badge, Color3.fromHex("#303030"), 1)
+				label({
+					Size = UDim2.fromScale(1, 1),
+					Text = keyName,
+					TextSize = 9,
+					Font = Enum.Font.Code,
+					TextColor3 = C.pureWhite,
+					TextXAlignment = Enum.TextXAlignment.Center,
+					ZIndex = 49,
+				}, badge)
+			end
+		end
+		if boundCount == 0 then
+			label({
+				Size = UDim2.new(1, 0, 0, 18),
+				Text = "No active keybinds",
+				TextSize = 10,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				ZIndex = 48,
+			}, rowsHolder)
+		end
+		cntLbl.Text = tostring(boundCount)
+	end
+	function hud:SetVisible(v)
+		panel.Visible = v == true
+		if panel.Visible then
+			self:Refresh()
+		end
+	end
+	function hud:IsVisible()
+		return panel.Visible == true
+	end
+	function hud:SetPosition(udim2)
+		panel.Position = udim2
+	end
+	function hud:Destroy()
+		if win.KeybindList == self then
+			win.KeybindList = nil
+		end
+		panel:Destroy()
+	end
+
+	hud:Refresh()
+	self.maid:Give(hud)
+	self.KeybindList = hud
+	return hud
+end
+
+-- ============================================================================
+-- Raycast-Style Quick Command Palette (Ctrl+K / Window:OpenCommandPalette)
+-- ============================================================================
+function Window:AddCommand(cfg)
+	cfg = type(cfg) == "table" and cfg or {}
+	local entry = {
+		Id = cfg.Id or ("cmd_" .. tostring(#self._commands + 1)),
+		Title = tostring(cfg.Title or cfg.Name or "Command"),
+		Subtitle = tostring(cfg.Subtitle or cfg.Description or "Action"),
+		Icon = cfg.Icon or "command",
+		Shortcut = cfg.Shortcut and tostring(cfg.Shortcut) or nil,
+		Category = tostring(cfg.Category or "Command"),
+		Callback = cfg.Callback,
+	}
+	table.insert(self._commands, entry)
+	return entry
+end
+
+function Window:CloseCommandPalette(instant)
+	if not self._cmdOverlay then
+		return
+	end
+	local ov = self._cmdOverlay
+	local sc = self._cmdScale
+	self._cmdOverlay = nil
+	self._cmdScale = nil
+	if self._cmdKeyConn then
+		self._cmdKeyConn:Disconnect()
+		self._cmdKeyConn = nil
+	end
+	if instant then
+		if ov.Parent then
+			ov:Destroy()
+		end
+		return
+	end
+	if sc then
+		tween(sc, T.Fast, { Scale = 0.93 })
+	end
+	local t = tween(ov, T.Fast, { BackgroundTransparency = 1 })
+	if t and t.PlaybackState ~= Enum.PlaybackState.Completed then
+		t.Completed:Once(function()
+			if ov.Parent then
+				ov:Destroy()
+			end
+		end)
+	elseif ov.Parent then
+		ov:Destroy()
+	end
+end
+
+function Window:ToggleCommandPalette()
+	if self._cmdOverlay and self._cmdOverlay.Parent then
+		self:CloseCommandPalette()
+	else
+		self:OpenCommandPalette()
+	end
+end
+
+function Window:OpenCommandPalette(initialQuery)
+	if self._destroyed then
+		return
+	end
+	self:CloseCommandPalette(true)
+	self:_closePopovers()
+	Util.playSound("open")
+
+	local win = self
+	local overlay = create("TextButton", {
+		Name = "CommandPaletteOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#000000"),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		ZIndex = 64,
+	}, self.Gui)
+	tween(overlay, T.Fast, { BackgroundTransparency = 0.44 })
+
+	local card = create("Frame", {
+		Name = "CommandPaletteCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.44, 0),
+		Size = UDim2.fromOffset(472, 344),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 65,
+	}, overlay)
+	corner(card, 16)
+	create("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#131313")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#0A0A0A")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#050505")),
+		}),
+	}, card)
+	local cStroke = stroke(card, C.pureWhite, 1.1, 0.12)
+	create("UIGradient", {
+		Rotation = 18,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#484848")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#222222")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#363636")),
+		}),
+	}, cStroke)
+	Util.topHighlight(card, 0.65, 67)
+	local cardScale = create("UIScale", { Scale = 0.92 }, card)
+	tween(cardScale, T.Spring or T.Fast, { Scale = 1 })
+
+	self._cmdOverlay = overlay
+	self._cmdScale = cardScale
+
+	-- Top search input bar (transparent over card's rounded vertical OLED gradient — zero rx=0 corner bleed)
+	local topBar = create("Frame", {
+		Name = "InputBar",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 66,
+	}, card)
+	Icons.create(topBar, "command", 15, C.pureWhite, UDim2.new(0, 22, 0.5, 0), 67)
+	local queryBox = create("TextBox", {
+		Name = "PaletteInput",
+		Position = UDim2.fromOffset(42, 0),
+		Size = UDim2.new(1, -102, 1, 0),
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Text = tostring(initialQuery or ""),
+		PlaceholderText = "Type a command, tab, or control...",
+		PlaceholderColor3 = C.muted,
+		TextColor3 = C.pureWhite,
+		TextSize = 13,
+		Font = F.Medium,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 67,
+	}, topBar)
+	local escPill = create("TextButton", {
+		Name = "EscBtn",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(38, 22),
+		BackgroundColor3 = Color3.fromHex("#181818"),
+		AutoButtonColor = false,
+		Text = "ESC",
+		TextSize = 9,
+		Font = Enum.Font.Code,
+		TextColor3 = C.secondary,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BorderSizePixel = 0,
+		ZIndex = 67,
+	}, topBar)
+	corner(escPill, 6)
+	stroke(escPill, Color3.fromHex("#2E2E2E"), 1)
+	escPill.MouseButton1Click:Connect(function()
+		win:CloseCommandPalette()
+	end)
+
+	create("Frame", {
+		Position = UDim2.fromOffset(0, 48),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#222222"),
+		BorderSizePixel = 0,
+		ZIndex = 66,
+	}, card)
+
+	local results = create("ScrollingFrame", {
+		Name = "Results",
+		Position = UDim2.fromOffset(0, 49),
+		Size = UDim2.new(1, 0, 1, -77),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Color3.fromHex("#3A3A3A"),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 66,
+	}, card)
+	padding(results, 8, 10, 8, 10)
+	local resLayout = Util.list(results, 4)
+
+	-- Subtle footer keyboard hints
+	create("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -28),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Color3.fromHex("#1D1D1D"),
+		BorderSizePixel = 0,
+		ZIndex = 66,
+	}, card)
+	local footer = create("Frame", {
+		Name = "Footer",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 66,
+	}, card)
+	local statusLbl = label({
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "↑↓ Navigate   •   ↵ Execute   •   ESC Close",
+		TextSize = 9,
+		Font = Enum.Font.Code,
+		TextColor3 = C.muted,
+		ZIndex = 67,
+	}, footer)
+
+	-- Gather all entries (custom commands + built-in actions + tabs + controls)
+	local pool = {}
+	for _, c in ipairs(self._commands) do
+		table.insert(pool, c)
+	end
+	local builtins = {
+		{ Title = "Minimize Window", Subtitle = "Hide panel & show floating dock pill", Icon = "sidebar", Category = "Window", Callback = function() win:SetVisible(false) end },
+		{ Title = "Center Window", Subtitle = "Reset window position to screen center", Icon = "compass", Category = "Window", Callback = function() win:Center() end },
+		{ Title = "Toggle Sidebar", Subtitle = "Expand or collapse secondary tabs rail", Icon = "sidebar", Category = "Window", Callback = function() win:ToggleSidebar() end },
+		{ Title = "Toggle UI Sounds", Subtitle = "Mute or unmute hover & click audio", Icon = "volume", Category = "Audio", Callback = function() win:SetSoundsEnabled(not win:IsSoundsEnabled()) end },
+		{ Title = "Reset All Flags", Subtitle = "Restore every control to default value", Icon = "refresh", Category = "Config", Callback = function() win:ResetConfig(false) end },
+	}
+	if self.Watermark then
+		table.insert(builtins, {
+			Title = "Toggle Watermark HUD",
+			Subtitle = "Show or hide floating status pill",
+			Icon = "sparkle",
+			Category = "HUD",
+			Callback = function() win.Watermark:SetVisible(not win.Watermark.Instance.Visible) end,
+		})
+	end
+	if self.KeybindList then
+		table.insert(builtins, {
+			Title = "Toggle Keybinds HUD",
+			Subtitle = "Show or hide active keybinds overlay",
+			Icon = "keyboard",
+			Category = "HUD",
+			Callback = function() win.KeybindList:SetVisible(not win.KeybindList.Instance.Visible) end,
+		})
+	end
+	if self.Configs then
+		table.insert(builtins, {
+			Title = "Quick Save Config (default)",
+			Subtitle = "Persist current flags via ConfigManager",
+			Icon = "save",
+			Category = "Config",
+			Callback = function()
+				win.Configs:Save("default")
+				win:Notify({ Title = "Config Saved", Content = "Saved profile: default", Type = "success", Duration = 2 })
+			end,
+		})
+	end
+	for _, b in ipairs(builtins) do
+		table.insert(pool, b)
+	end
+	for id, tabObj in pairs(self.tabsById) do
+		table.insert(pool, {
+			Title = tostring(tabObj.Name or id),
+			Subtitle = "Jump to tab",
+			Icon = tabObj.Icon or "grid",
+			Category = "Tab",
+			Callback = function()
+				win:SetVisible(true)
+				win:SelectTab(id)
+			end,
+		})
+	end
+	for _, item in ipairs(self.searchIndex) do
+		if item.Tab and item.Name then
+			table.insert(pool, {
+				Title = tostring(item.Name),
+				Subtitle = tostring(item.Kind or "Control") .. " • " .. tostring(item.Subtitle or ""),
+				Icon = "sparkle",
+				Category = tostring(item.Kind or "Item"),
+				Callback = function()
+					win:SetVisible(true)
+					if item.Tab and item.Tab.Id then
+						win:SelectTab(item.Tab.Id)
+					end
+				end,
+			})
+		end
+	end
+
+	local filtered = {}
+	local rowBtns = {}
+	local activeIdx = 1
+
+	local function highlightActive()
+		for i, info in ipairs(rowBtns) do
+			local on = i == activeIdx
+			info.btn.BackgroundColor3 = on and Color3.fromHex("#1B1B1B") or Color3.fromHex("#0A0A0A")
+			info.stroke.Color = on and Color3.fromHex("#3D3D3D") or Color3.fromHex("#1A1A1A")
+		end
+	end
+
+	local function executeIndex(idx)
+		local item = filtered[idx]
+		if not item then
+			return
+		end
+		Util.playSound("click")
+		win:CloseCommandPalette()
+		if type(item.Callback) == "function" then
+			task.spawn(item.Callback)
+		end
+	end
+
+	local function rebuildResults(q)
+		for _, c in ipairs(results:GetChildren()) do
+			if c ~= resLayout and c.ClassName ~= "UIPadding" then
+				c:Destroy()
+			end
+		end
+		table.clear(filtered)
+		table.clear(rowBtns)
+
+		local needle = string.lower(tostring(q or "")):gsub("^%s+", ""):gsub("%s+$", "")
+		for _, item in ipairs(pool) do
+			if #filtered >= 24 then
+				break
+			end
+			local hay = string.lower(item.Title .. " " .. item.Subtitle .. " " .. item.Category)
+			if needle == "" or string.find(hay, needle, 1, true) then
+				table.insert(filtered, item)
+			end
+		end
+		activeIdx = math.min(math.max(1, activeIdx), math.max(1, #filtered))
+
+		for i, item in ipairs(filtered) do
+			local b = create("TextButton", {
+				Name = "CmdRow_" .. i,
+				LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, 38),
+				BackgroundColor3 = i == activeIdx and Color3.fromHex("#1B1B1B") or Color3.fromHex("#0A0A0A"),
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+				ZIndex = 67,
+			}, results)
+			corner(b, 9)
+			local st = stroke(b, i == activeIdx and Color3.fromHex("#3D3D3D") or Color3.fromHex("#1A1A1A"), 1)
+			local itile = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 8, 0.5, 0),
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundColor3 = Color3.fromHex("#141414"),
+				BorderSizePixel = 0,
+				ZIndex = 68,
+			}, b)
+			corner(itile, 6)
+			stroke(itile, Color3.fromHex("#282828"), 1)
+			Icons.create(itile, item.Icon or "command", 12, C.pureWhite, UDim2.fromScale(0.5, 0.5), 69)
+
+			label({
+				Position = UDim2.fromOffset(40, 4),
+				Size = UDim2.new(1, -118, 0, 15),
+				Text = item.Title,
+				TextSize = 11,
+				Font = F.Bold,
+				TextColor3 = C.pureWhite,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 68,
+			}, b)
+			label({
+				Position = UDim2.fromOffset(40, 19),
+				Size = UDim2.new(1, -118, 0, 13),
+				Text = item.Subtitle,
+				TextSize = 9,
+				Font = F.Regular,
+				TextColor3 = C.secondary,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 68,
+			}, b)
+
+			local tagText = tostring(item.Shortcut or item.Category)
+			local tagW = math.clamp(math.floor(#tagText * 6.0 + 16), 34, 88)
+			local tagPill = create("Frame", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				Size = UDim2.fromOffset(tagW, 18),
+				BackgroundColor3 = Color3.fromHex("#121212"),
+				BorderSizePixel = 0,
+				ZIndex = 68,
+			}, b)
+			corner(tagPill, 99)
+			stroke(tagPill, Color3.fromHex("#282828"), 1)
+			label({
+				Size = UDim2.fromScale(1, 1),
+				Text = tagText,
+				TextSize = 9,
+				Font = Enum.Font.Code,
+				TextColor3 = C.textSoft,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 69,
+			}, tagPill)
+
+			b.MouseEnter:Connect(function()
+				activeIdx = i
+				highlightActive()
+			end)
+			b.MouseButton1Click:Connect(function()
+				executeIndex(i)
+			end)
+			table.insert(rowBtns, { btn = b, stroke = st })
+		end
+
+		if #filtered == 0 then
+			label({
+				Size = UDim2.new(1, 0, 0, 48),
+				Text = "No matching commands or tabs.",
+				TextSize = 11,
+				Font = F.Regular,
+				TextColor3 = C.muted,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 67,
+			}, results)
+		end
+		statusLbl.Text = string.format("%d results   •   ↑↓ Navigate   •   ↵ Run   •   ESC Close", #filtered)
+	end
+
+	queryBox:GetPropertyChangedSignal("Text"):Connect(function()
+		activeIdx = 1
+		rebuildResults(queryBox.Text)
+	end)
+	queryBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed and #filtered > 0 then
+			executeIndex(activeIdx)
+		end
+	end)
+	overlay.MouseButton1Click:Connect(function()
+		win:CloseCommandPalette()
+	end)
+	self._cmdKeyConn = UserInputService.InputBegan:Connect(function(inp)
+		if inp.KeyCode == Enum.KeyCode.Escape then
+			win:CloseCommandPalette()
+		elseif inp.KeyCode == Enum.KeyCode.Down and #filtered > 0 then
+			activeIdx = (activeIdx % #filtered) + 1
+			highlightActive()
+		elseif inp.KeyCode == Enum.KeyCode.Up and #filtered > 0 then
+			activeIdx = ((activeIdx - 2) % #filtered) + 1
+			highlightActive()
+		elseif inp.KeyCode == Enum.KeyCode.Return and #filtered > 0 then
+			executeIndex(activeIdx)
+		end
+	end)
+
+	rebuildResults(queryBox.Text)
+	pcall(function()
+		queryBox:CaptureFocus()
+	end)
+	return overlay
+end
+
+-- 1-line helper to mount a complete Config Profile Manager UI inside any Section
+function Window:RegisterConfigUI(section, cfg)
+	cfg = cfg or {}
+	local mgr = self.Configs or self:CreateConfigManager(cfg.Folder or "LunorConfigs")
+	local win = self
+	local nameInput = section:AddInput({
+		Name = cfg.InputName or "Profile Name",
+		Description = mgr.UsingFileSystem and ("Stored in " .. mgr.Folder .. "/*.json") or "In-memory session profile (Studio fallback).",
+		Icon = "folder",
+		Placeholder = "default",
+		Default = cfg.DefaultProfile or "default",
+		Flag = cfg.NameFlag or "ConfigProfileInput",
+	})
+	local listDropdown = section:AddDropdown({
+		Name = cfg.ListName or "Saved Profiles",
+		Description = "Pick an existing saved profile to load or delete.",
+		Icon = "save",
+		Searchable = true,
+		Options = mgr:List(),
+		Callback = function(choice)
+			if type(choice) == "string" and choice ~= "" then
+				nameInput:SetValue(choice, true)
+			end
+		end,
+	})
+	local function syncList()
+		listDropdown:Refresh(mgr:List(), true)
+	end
+	local buttons = section:AddMultiButton({
+		Name = cfg.ActionsName or "Profile Actions",
+		Description = "Save, load, delete, or set auto-load profile.",
+		Icon = "sliders",
+		IconTone = "green",
+		Buttons = {
+			{
+				Text = "Save",
+				Tone = "mint",
+				Callback = function()
+					local ok, key = mgr:Save(nameInput:GetValue())
+					syncList()
+					win:Notify({ Title = ok and "Saved" or "Error", Content = "Profile: " .. tostring(key), Type = ok and "success" or "error", Duration = 2 })
+				end,
+			},
+			{
+				Text = "Load",
+				Tone = "cyber",
+				Callback = function()
+					local ok, key = mgr:Load(nameInput:GetValue())
+					if ok and type(cfg.OnLoaded) == "function" then
+						pcall(cfg.OnLoaded, key)
+					end
+					win:Notify({ Title = ok and "Loaded" or "Not Found", Content = tostring(key), Type = ok and "success" or "warning", Duration = 2 })
+				end,
+			},
+			{
+				Text = "Auto",
+				Tone = "prism",
+				Callback = function()
+					local key = mgr:SetAutoLoad(nameInput:GetValue())
+					win:Notify({ Title = "AutoLoad", Content = tostring(key) .. " set.", Type = "info", Duration = 2 })
+				end,
+			},
+			{
+				Text = "Delete",
+				Tone = "rose_prism",
+				Callback = function()
+					local key = nameInput:GetValue()
+					mgr:Delete(key)
+					syncList()
+					win:Notify({ Title = "Deleted", Content = tostring(key), Type = "warning", Duration = 2 })
+				end,
+			},
+		},
+	})
+	return { Manager = mgr, Input = nameInput, Dropdown = listDropdown, Buttons = buttons, Refresh = syncList }
 end
 
 function Window:_syncFloatingButton()
@@ -2757,6 +3739,10 @@ function Window:Destroy()
 	for _, loop in pairs(self._loops) do
 		pcall(loop.Destroy, loop)
 	end
+	self:CloseCommandPalette(true)
+	self:_hideTooltip()
+	table.clear(self._keybinds)
+	table.clear(self._commands)
 	table.clear(self._loops)
 	table.clear(self._flagListeners)
 	self.maid:Destroy()
@@ -3550,6 +4536,119 @@ function Section:AddMultiButton(cfg)
 		self.Window:_registerSearch("Actions", cfg.Name, self.Tab.Name, self.Tab)
 	end
 	return Elements.MultiButton(self, cfg)
+end
+
+function Section:AddRangeSlider(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Range", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.RangeSlider(self, cfg)
+end
+
+function Section:AddStepper(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Counter", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.Stepper(self, cfg)
+end
+
+function Section:AddTagPicker(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Tags", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.TagPicker(self, cfg)
+end
+
+function Section:AddCopyField(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Copy", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.CopyField(self, cfg)
+end
+
+function Section:AddConsole(cfg)
+	if type(cfg) == "table" and cfg.Name then
+		self.Window:_registerSearch("Log", cfg.Name, self.Tab.Name, self.Tab)
+	end
+	return Elements.Console(self, cfg)
+end
+
+-- Auto-syncing live Player selector dropdown (updates automatically on PlayerAdded / PlayerRemoving)
+function Section:AddPlayerDropdown(cfg)
+	cfg = type(cfg) == "string" and { Name = cfg } or table.clone(cfg or {})
+	local excludeLocal = cfg.ExcludeLocal ~= false
+	local showDisplay = cfg.ShowDisplayName == true
+	local labelToPlayer = {}
+
+	local function buildList()
+		table.clear(labelToPlayer)
+		local out = {}
+		local lp = Players.LocalPlayer
+		local ok, plist = pcall(Players.GetPlayers, Players)
+		if ok and type(plist) == "table" then
+			for _, pl in ipairs(plist) do
+				if not excludeLocal or pl ~= lp then
+					local lbl = (showDisplay and pl.DisplayName and pl.DisplayName ~= pl.Name)
+						and (pl.DisplayName .. " (@" .. pl.Name .. ")")
+						or pl.Name
+					labelToPlayer[lbl] = pl
+					table.insert(out, lbl)
+				end
+			end
+		end
+		table.sort(out)
+		return out
+	end
+
+	cfg.Name = cfg.Name or "Select Player"
+	cfg.Icon = cfg.Icon or "users"
+	if cfg.Searchable == nil then
+		cfg.Searchable = true
+	end
+	cfg.SearchPlaceholder = cfg.SearchPlaceholder or "Search players..."
+	cfg.Options = buildList()
+
+	local dd = self:AddDropdown(cfg)
+	function dd:RefreshPlayers()
+		self:Refresh(buildList(), true)
+	end
+	function dd:GetSelectedPlayer()
+		local v = self:GetValue()
+		if type(v) == "table" then
+			return v[1] and labelToPlayer[v[1]] or nil
+		end
+		return v and labelToPlayer[v] or nil
+	end
+	function dd:GetSelectedPlayers()
+		local out = {}
+		local v = self:GetValue()
+		if type(v) == "table" then
+			for _, k in ipairs(v) do
+				if labelToPlayer[k] then
+					table.insert(out, labelToPlayer[k])
+				end
+			end
+		elseif v and labelToPlayer[v] then
+			table.insert(out, labelToPlayer[v])
+		end
+		return out
+	end
+
+	if Players.PlayerAdded then
+		self.maid:Give(Players.PlayerAdded:Connect(function()
+			dd:RefreshPlayers()
+		end))
+	end
+	if Players.PlayerRemoving then
+		self.maid:Give(Players.PlayerRemoving:Connect(function()
+			task.defer(function()
+				if dd.Instance and dd.Instance.Parent then
+					dd:RefreshPlayers()
+				end
+			end)
+		end))
+	end
+	return dd
 end
 
 function Section:SetTitle(text)

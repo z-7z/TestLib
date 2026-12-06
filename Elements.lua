@@ -422,7 +422,9 @@ local function finish(section, cfg, object, row, title, detail)
 			local prev = type(self.GetValue) == "function" and self:GetValue() or nil
 			rawSet(self, value, silent, ...)
 			local cur = type(self.GetValue) == "function" and self:GetValue() or value
-			if not silent and (type(cur) == "table" or cur ~= prev) then
+			local isSilent = (silent == true)
+				or (self.Type == "RangeSlider" and type(value) == "number" and select(1, ...) == true)
+			if not isSilent and (type(cur) == "table" or cur ~= prev) then
 				self:_notifyChanged(cur)
 			end
 		end
@@ -442,20 +444,193 @@ local function finish(section, cfg, object, row, title, detail)
 		self.Callback = callback
 	end
 
+	local manualVisible = cfg.Visible ~= false
+	local depConns = {}
+	local depChecks = {}
+	local function syncVisibility()
+		local show = manualVisible
+		if show then
+			for _, check in ipairs(depChecks) do
+				if not check() then
+					show = false
+					break
+				end
+			end
+		end
+		row.Visible = show
+	end
+
 	function object:SetVisible(visible)
-		row.Visible = visible
+		manualVisible = visible == true
+		syncVisibility()
+	end
+
+	function object:DependsOn(target, expectedOrPredicate)
+		local win = section.Window
+		local flagName = type(target) == "string" and target or (type(target) == "table" and target._flag or nil)
+		local elemObj = type(target) == "table" and target or nil
+		local function readVal()
+			if elemObj and type(elemObj.GetValue) == "function" then
+				return elemObj:GetValue()
+			elseif flagName and win and type(win.GetFlag) == "function" then
+				return win:GetFlag(flagName)
+			end
+			return nil
+		end
+		local function matches(v)
+			if type(expectedOrPredicate) == "function" then
+				local ok, res = pcall(expectedOrPredicate, v)
+				return ok and res == true
+			elseif expectedOrPredicate ~= nil then
+				return v == expectedOrPredicate
+			end
+			return v ~= nil and v ~= false and v ~= ""
+		end
+		table.insert(depChecks, function()
+			return matches(readVal())
+		end)
+		if flagName and win and type(win.OnFlagChanged) == "function" then
+			table.insert(depConns, win:OnFlagChanged(flagName, syncVisibility))
+		elseif elemObj and type(elemObj.OnChanged) == "function" then
+			elemObj:OnChanged(syncVisibility)
+		end
+		syncVisibility()
+		return self
+	end
+
+	-- Inline Disabled / Lock overlay (pure OLED translucent veil with concentric r=13 corner)
+	local disabledState = false
+	local lockVeil, lockBadge, lockLabel
+	function object:SetDisabled(disabled, reason)
+		disabledState = disabled == true
+		if disabledState then
+			if not lockVeil then
+				lockVeil = create("TextButton", {
+					Name = "DisabledVeil",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = Color3.fromHex("#000000"),
+					BackgroundTransparency = 0.44,
+					AutoButtonColor = false,
+					Active = true,
+					Text = "",
+					BorderSizePixel = 0,
+					ZIndex = 24,
+				}, row)
+				Util.corner(lockVeil, ROW_RADIUS)
+				lockBadge = create("Frame", {
+					Name = "LockBadge",
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -10, 0, 8),
+					Size = UDim2.new(0, 0, 0, 18),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundColor3 = Color3.fromHex("#111111"),
+					BorderSizePixel = 0,
+					Visible = false,
+					ZIndex = 25,
+				}, lockVeil)
+				Util.corner(lockBadge, 99)
+				Util.stroke(lockBadge, Color3.fromHex("#303030"), 1)
+				Util.padding(lockBadge, 0, 7, 0, 6)
+				Util.hlist(lockBadge, 4, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
+				Icons.create(lockBadge, "lock", 10, C.textSoft, nil, 26)
+				lockLabel = label({
+					LayoutOrder = 2,
+					Size = UDim2.new(0, 0, 1, 0),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Text = "Locked",
+					TextSize = 9,
+					Font = Enum.Font.GothamBold,
+					TextColor3 = C.textSoft,
+					ZIndex = 26,
+				}, lockBadge)
+			end
+			lockVeil.Visible = true
+			if type(reason) == "string" and reason ~= "" then
+				lockLabel.Text = reason
+				lockBadge.Visible = true
+			else
+				lockBadge.Visible = false
+			end
+		elseif lockVeil then
+			lockVeil.Visible = false
+		end
+		return self
+	end
+
+	function object:IsDisabled()
+		return disabledState
+	end
+
+	-- Floating hover Tooltip support (rendered in top-level Window Gui, never clipped by ScrollingFrame)
+	local tooltipText = type(cfg.Tooltip) == "string" and cfg.Tooltip or nil
+	local tooltipBound = false
+	local function ensureTooltipHook()
+		if tooltipBound then
+			return
+		end
+		tooltipBound = true
+		row.MouseEnter:Connect(function()
+			if tooltipText and tooltipText ~= "" and section.Window and type(section.Window._showTooltip) == "function" then
+				section.Window:_showTooltip(tooltipText, row)
+			end
+		end)
+		row.MouseLeave:Connect(function()
+			if section.Window and type(section.Window._hideTooltip) == "function" then
+				section.Window:_hideTooltip(row)
+			end
+		end)
+	end
+	function object:SetTooltip(text)
+		tooltipText = (type(text) == "string" and text ~= "") and text or nil
+		if tooltipText then
+			ensureTooltipHook()
+		end
+		return self
+	end
+	if tooltipText then
+		ensureTooltipHook()
 	end
 
 	function object:Destroy()
 		table.clear(listeners)
+		for _, c in ipairs(depConns) do
+			if c and type(c.Disconnect) == "function" then
+				pcall(c.Disconnect, c)
+			end
+		end
+		table.clear(depConns)
+		table.clear(depChecks)
+		if section.Window and type(section.Window._hideTooltip) == "function" then
+			section.Window:_hideTooltip(row)
+		end
 		if cfg.Flag and section.Window and section.Window.Flags[cfg.Flag] == object then
 			section.Window.Flags[cfg.Flag] = nil
+		end
+		if object.Type == "Keybind" and section.Window and type(section.Window._unregisterKeybind) == "function" then
+			section.Window:_unregisterKeybind(object)
 		end
 		row:Destroy()
 	end
 
 	if cfg.Flag then
 		section.Window.Flags[cfg.Flag] = object
+	end
+	if cfg.Visible == false then
+		row.Visible = false
+	end
+	if cfg.Disabled == true then
+		object:SetDisabled(true, cfg.DisabledReason)
+	end
+	if cfg.DependsOn ~= nil then
+		if type(cfg.DependsOn) == "string" then
+			object:DependsOn(cfg.DependsOn)
+		elseif type(cfg.DependsOn) == "table" then
+			if cfg.DependsOn.Flag or cfg.DependsOn.Target then
+				object:DependsOn(cfg.DependsOn.Flag or cfg.DependsOn.Target, cfg.DependsOn.Predicate or cfg.DependsOn.Value)
+			elseif type(cfg.DependsOn.GetValue) == "function" then
+				object:DependsOn(cfg.DependsOn)
+			end
+		end
 	end
 
 	section.maid:Give(object)
@@ -1280,16 +1455,7 @@ function Elements.Label(section, cfg)
 		text.Text = value
 	end
 
-	function object:SetVisible(visible)
-		frame.Visible = visible
-	end
-
-	function object:Destroy()
-		frame:Destroy()
-	end
-
-	section.maid:Give(object)
-	return object
+	return finish(section, cfg, object, frame, text, nil)
 end
 
 -- Luminous capsule slider palettes (default: iridescent lavender-violet matching reference)
@@ -2155,7 +2321,18 @@ function Elements.Keybind(section, cfg)
 	render()
 	hoverRow(section, row, nil, rowMeta)
 
-	return finish(section, cfg, object, row, title, detail)
+	object.Type = "Keybind"
+	object.Name = cfg.Name or "Keybind"
+	local res = finish(section, cfg, object, row, title, detail)
+	if section.Window and type(section.Window._registerKeybind) == "function" then
+		section.Window:_registerKeybind(res)
+		res:OnChanged(function()
+			if section.Window and type(section.Window._refreshKeybindList) == "function" then
+				section.Window:_refreshKeybindList()
+			end
+		end)
+	end
+	return res
 end
 
 function Elements.Paragraph(section, cfg)
@@ -2321,14 +2498,7 @@ function Elements.Paragraph(section, cfg)
 	function object:SetContent(text)
 		body.Text = tostring(text or "")
 	end
-	function object:SetVisible(visible)
-		row.Visible = visible
-	end
-	function object:Destroy()
-		row:Destroy()
-	end
-	section.maid:Give(row)
-	return object
+	return finish(section, cfg, object, row, title, body)
 end
 
 function Elements.Divider(section, text)
@@ -3214,6 +3384,995 @@ function Elements.MultiButton(section, cfg)
 	end
 
 	local object = { Instance = row, Type = "MultiButton", Buttons = btnApis }
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+
+-- ============================================================================
+-- RangeSlider — Pure-Instance dual-thumb Min..Max capsule slider (touch+mouse)
+-- ============================================================================
+function Elements.RangeSlider(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, _, title, detail, info, rowMeta = createRow(section, cfg.Name or "Range", cfg.Description, 0, rowCfg)
+	title.Size = UDim2.new(1, -112, 0, 18)
+
+	local minB = tonumber(cfg.Min) or 0
+	local maxB = tonumber(cfg.Max) or 100
+	if maxB <= minB then
+		maxB = minB + 1
+	end
+	local inc = math.max(1e-4, tonumber(cfg.Increment or cfg.Step) or 1)
+	local minGap = math.max(0, tonumber(cfg.MinGap) or 0)
+	local prefix = tostring(cfg.Prefix or "")
+	local suffix = tostring(cfg.Suffix or "")
+	local decimals = cfg.Decimals
+	if decimals == nil then
+		if inc < 0.01 then
+			decimals = 3
+		elseif inc < 0.1 then
+			decimals = 2
+		elseif inc < 1 then
+			decimals = 1
+		else
+			decimals = 0
+		end
+	end
+
+	local function snap(v)
+		local s = math.floor(((v - minB) / inc) + 0.5) * inc + minB
+		return math.clamp(s, minB, maxB)
+	end
+	local function fmtNum(v)
+		if decimals == 0 then
+			return string.format("%d", math.floor(v + (v >= 0 and 0.5 or -0.5)))
+		end
+		return string.format("%." .. decimals .. "f", v)
+	end
+
+	local defTbl = type(cfg.Default) == "table" and cfg.Default or {}
+	local lowVal = snap(tonumber(defTbl[1] or defTbl.Min or cfg.DefaultMin) or (minB + (maxB - minB) * 0.2))
+	local highVal = snap(tonumber(defTbl[2] or defTbl.Max or cfg.DefaultMax) or (minB + (maxB - minB) * 0.75))
+	if highVal < lowVal + minGap then
+		highVal = math.clamp(lowVal + minGap, minB, maxB)
+		lowVal = math.clamp(highVal - minGap, minB, maxB)
+	end
+
+	local toneKey = string.lower(tostring(cfg.Tone or "violet"))
+	local tone = PROGRESS_TONES[toneKey] or PROGRESS_TONES.violet
+
+	local pill = create("Frame", {
+		Name = "RangeBadge",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(92, 22),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(pill, 99)
+	Util.stroke(pill, Color3.fromHex("#292929"), 1)
+	local pillLbl = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextSize = 10,
+		Font = Enum.Font.Code,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, pill)
+
+	local hitWrap = create("Frame", {
+		Name = "TrackWrap",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, info)
+
+	local track = create("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(1, 0, 0, 8),
+		BackgroundColor3 = Color3.fromHex("#050505"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, hitWrap)
+	Util.corner(track, 99)
+	Util.stroke(track, Color3.fromHex("#242424"), 1)
+
+	local fill = create("Frame", {
+		Name = "SpanFill",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.2, 0.5),
+		Size = UDim2.new(0.55, 0, 1, 0),
+		BackgroundColor3 = C.pureWhite,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, track)
+	Util.corner(fill, 99)
+	create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tone.l),
+			ColorSequenceKeypoint.new(0.75, tone.r),
+			ColorSequenceKeypoint.new(1, tone.rim),
+		}),
+	}, fill)
+
+	local function makeThumb(name)
+		local th = create("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(16, 16),
+			BackgroundColor3 = C.pureWhite,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, track)
+		Util.corner(th, 99)
+		Util.stroke(th, Color3.fromHex("#0B0B0B"), 1.5, 0.15)
+		local core = create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = tone.r or C.accent,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, th)
+		Util.corner(core, 99)
+		local sc = create("UIScale", { Scale = 1 }, th)
+		return th, sc
+	end
+	local lowThumb, lowScale = makeThumb("LowThumb")
+	local highThumb, highScale = makeThumb("HighThumb")
+
+	local object = {
+		Instance = row,
+		Type = "RangeSlider",
+		Value = { lowVal, highVal },
+		Callback = cfg.Callback,
+	}
+
+	local function renderVisuals(instant)
+		local span = maxB - minB
+		local aL = math.clamp((lowVal - minB) / span, 0, 1)
+		local aH = math.clamp((highVal - minB) / span, 0, 1)
+		local posFill = UDim2.fromScale(aL, 0.5)
+		local sizeFill = UDim2.new(math.max(0.01, aH - aL), 0, 1, 0)
+		local posL = UDim2.fromScale(aL, 0.5)
+		local posH = UDim2.fromScale(aH, 0.5)
+		if instant then
+			fill.Position = posFill
+			fill.Size = sizeFill
+			lowThumb.Position = posL
+			highThumb.Position = posH
+		else
+			tween(fill, T.Fast, { Position = posFill, Size = sizeFill })
+			tween(lowThumb, T.Fast, { Position = posL })
+			tween(highThumb, T.Fast, { Position = posH })
+		end
+		local rangeStr = prefix .. fmtNum(lowVal) .. suffix .. " – " .. prefix .. fmtNum(highVal) .. suffix
+		pillLbl.Text = rangeStr
+		pill.Size = UDim2.fromOffset(math.clamp(math.floor(#rangeStr * 6.2 + 18), 66, 170), 22)
+	end
+
+	function object:GetValue()
+		return { lowVal, highVal }
+	end
+	function object:GetMin()
+		return lowVal
+	end
+	function object:GetMax()
+		return highVal
+	end
+	function object:SetValue(v, highArg, silentArg, instant)
+		local nl, nh, silent = lowVal, highVal, false
+		if type(v) == "table" then
+			nl = tonumber(v[1] or v.Min or v.min) or lowVal
+			nh = tonumber(v[2] or v.Max or v.max) or highVal
+			silent = highArg == true
+			instant = silentArg == true
+		else
+			nl = tonumber(v) or lowVal
+			nh = tonumber(highArg) or highVal
+			silent = silentArg == true
+		end
+		nl = snap(nl)
+		nh = snap(nh)
+		if nl > nh then
+			nl, nh = nh, nl
+		end
+		if nh - nl < minGap then
+			nh = math.clamp(nl + minGap, minB, maxB)
+			nl = math.clamp(nh - minGap, minB, maxB)
+		end
+		local changed = nl ~= lowVal or nh ~= highVal
+		lowVal, highVal = nl, nh
+		self.Value = { lowVal, highVal }
+		renderVisuals(instant)
+		if changed and not silent then
+			safeCall(self.Callback, { lowVal, highVal }, lowVal, highVal)
+		end
+	end
+
+	local activeThumb = nil -- "low" | "high"
+	local function applyPx(px)
+		local w = math.max(1, track.AbsoluteSize.X)
+		local alpha = math.clamp((px - track.AbsolutePosition.X) / w, 0, 1)
+		local raw = snap(minB + (maxB - minB) * alpha)
+		if activeThumb == "low" then
+			local clamped = math.min(raw, highVal - minGap)
+			if clamped ~= lowVal then
+				object:SetValue(clamped, highVal, false, true)
+			end
+		elseif activeThumb == "high" then
+			local clamped = math.max(raw, lowVal + minGap)
+			if clamped ~= highVal then
+				object:SetValue(lowVal, clamped, false, true)
+			end
+		end
+	end
+
+	hitWrap.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			local w = math.max(1, track.AbsoluteSize.X)
+			local alpha = math.clamp((inp.Position.X - track.AbsolutePosition.X) / w, 0, 1)
+			local aL = (lowVal - minB) / (maxB - minB)
+			local aH = (highVal - minB) / (maxB - minB)
+			activeThumb = math.abs(alpha - aL) <= math.abs(alpha - aH) and "low" or "high"
+			tween(activeThumb == "low" and lowScale or highScale, T.Press, { Scale = 1.18 })
+			if section.Region and section.Region.Parent then
+				section.Region.ScrollingEnabled = false
+			end
+			applyPx(inp.Position.X)
+		end
+	end)
+	section.maid:Give(UserInputService.InputChanged:Connect(function(inp)
+		if activeThumb and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			applyPx(inp.Position.X)
+		end
+	end))
+	section.maid:Give(UserInputService.InputEnded:Connect(function(inp)
+		if activeThumb and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			tween(lowScale, T.Fast, { Scale = 1 })
+			tween(highScale, T.Fast, { Scale = 1 })
+			activeThumb = nil
+			if section.Region and section.Region.Parent then
+				section.Region.ScrollingEnabled = true
+			end
+		end
+	end))
+
+	renderVisuals(true)
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- ============================================================================
+-- Stepper — Precision [ - ] value [ + ] numeric pill (great for mobile)
+-- ============================================================================
+function Elements.Stepper(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local minV = tonumber(cfg.Min) or 0
+	local maxV = tonumber(cfg.Max) or 100
+	local stepV = math.max(1e-4, tonumber(cfg.Step or cfg.Increment) or 1)
+	local prefix = tostring(cfg.Prefix or "")
+	local suffix = tostring(cfg.Suffix or "")
+	local decimals = cfg.Decimals
+	if decimals == nil then
+		decimals = stepV < 0.1 and 2 or (stepV < 1 and 1 or 0)
+	end
+	local function clampSnap(v)
+		local n = math.floor(((tonumber(v) or minV) - minV) / stepV + 0.5) * stepV + minV
+		return math.clamp(n, minV, maxV)
+	end
+	local cur = clampSnap(cfg.Default ~= nil and cfg.Default or cfg.Value or minV)
+
+	local row, _, title, detail, _, rowMeta = createRow(section, cfg.Name or "Counter", cfg.Description, 144, cfg)
+
+	local capsule = create("Frame", {
+		Name = "StepperCapsule",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(124, 30),
+		BackgroundColor3 = Color3.fromHex("#050505"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(capsule, 99)
+	Util.stroke(capsule, Color3.fromHex("#282828"), 1)
+
+	local function makeStepBtn(name, isPlus)
+		local b = create("TextButton", {
+			Name = name,
+			AnchorPoint = Vector2.new(isPlus and 1 or 0, 0.5),
+			Position = UDim2.new(isPlus and 1 or 0, isPlus and -3 or 3, 0.5, 0),
+			Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = Color3.fromHex("#171717"),
+			AutoButtonColor = false,
+			Text = isPlus and "+" or "−",
+			TextSize = 13,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.pureWhite,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			BorderSizePixel = 0,
+			ZIndex = 4,
+		}, capsule)
+		Util.corner(b, 99)
+		local st = Util.stroke(b, Color3.fromHex("#303030"), 1)
+		local sc = create("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = Color3.fromHex("#232323") })
+			tween(st, T.Fast, { Color = Color3.fromHex("#464646") })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = Color3.fromHex("#171717") })
+			tween(st, T.Fast, { Color = Color3.fromHex("#303030") })
+			tween(sc, T.Fast, { Scale = 1 })
+		end)
+		b.MouseButton1Down:Connect(function()
+			tween(sc, T.Press, { Scale = 0.88 })
+		end)
+		b.MouseButton1Up:Connect(function()
+			tween(sc, T.Fast, { Scale = 1 })
+		end)
+		return b
+	end
+	local minusBtn = makeStepBtn("MinusBtn", false)
+	local plusBtn = makeStepBtn("PlusBtn", true)
+
+	local valLbl = label({
+		Name = "ValueLabel",
+		Position = UDim2.fromOffset(28, 0),
+		Size = UDim2.new(1, -56, 1, 0),
+		Text = "",
+		TextSize = 11,
+		Font = Enum.Font.Code,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, capsule)
+
+	local object = {
+		Instance = row,
+		Type = "Stepper",
+		Value = cur,
+		Callback = cfg.Callback,
+	}
+
+	local function sync()
+		local f = decimals == 0
+			and string.format("%d", math.floor(cur + (cur >= 0 and 0.5 or -0.5)))
+			or string.format("%." .. decimals .. "f", cur)
+		valLbl.Text = prefix .. f .. suffix
+		minusBtn.TextTransparency = cur <= minV + 1e-6 and 0.65 or 0
+		plusBtn.TextTransparency = cur >= maxV - 1e-6 and 0.65 or 0
+	end
+
+	function object:GetValue()
+		return cur
+	end
+	function object:SetValue(v, silent)
+		local nxt = clampSnap(v)
+		local changed = nxt ~= cur
+		cur = nxt
+		self.Value = cur
+		sync()
+		if changed and not silent then
+			safeCall(self.Callback, cur)
+		end
+	end
+	function object:Increment(delta, silent)
+		self:SetValue(cur + (tonumber(delta) or stepV), silent)
+	end
+	function object:Decrement(delta, silent)
+		self:SetValue(cur - (tonumber(delta) or stepV), silent)
+	end
+
+	minusBtn.MouseButton1Click:Connect(function()
+		if cur > minV + 1e-6 then
+			Util.playSound("click")
+			object:Decrement()
+		end
+	end)
+	plusBtn.MouseButton1Click:Connect(function()
+		if cur < maxV - 1e-6 then
+			Util.playSound("click")
+			object:Increment()
+		end
+	end)
+
+	sync()
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- ============================================================================
+-- TagPicker — Multi-select wrapping obsidian chip pills
+-- ============================================================================
+function Elements.TagPicker(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, _, title, detail, info, rowMeta = createRow(section, cfg.Name or "Tags", cfg.Description, 0, rowCfg)
+	title.Size = UDim2.new(1, -76, 0, 18)
+
+	local options = type(cfg.Options) == "table" and table.clone(cfg.Options) or {}
+	local maxSelect = tonumber(cfg.MaxSelect) or nil
+	local toneKey = string.lower(tostring(cfg.Tone or "violet"))
+	local dotCol = (PROGRESS_TONES[toneKey] and PROGRESS_TONES[toneKey].r) or C.accent
+	local selected = {}
+	if type(cfg.Default) == "table" then
+		for _, item in ipairs(cfg.Default) do
+			selected[tostring(item)] = true
+		end
+	elseif type(cfg.Default) == "string" and cfg.Default ~= "" then
+		selected[cfg.Default] = true
+	end
+
+	local countPill = create("Frame", {
+		Name = "CountBadge",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(48, 20),
+		BackgroundColor3 = Color3.fromHex("#070707"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, row)
+	Util.corner(countPill, 99)
+	Util.stroke(countPill, Color3.fromHex("#282828"), 1)
+	local countLbl = label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "0 / 0",
+		TextSize = 9,
+		Font = Enum.Font.Code,
+		TextColor3 = C.textSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, countPill)
+
+	local wrap = create("Frame", {
+		Name = "TagWrap",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, info)
+	local wrapLayout = create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Left,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+		Wraps = true,
+	}, wrap)
+	Util.padding(wrap, 2, 0, 2, 0)
+
+	local chips = {}
+	local object = {
+		Instance = row,
+		Type = "TagPicker",
+		Callback = cfg.Callback,
+	}
+
+	local function selectedArray()
+		local out = {}
+		for _, opt in ipairs(options) do
+			local k = tostring(opt)
+			if selected[k] then
+				table.insert(out, k)
+			end
+		end
+		return out
+	end
+
+	local function syncChipStyles()
+		local activeN = 0
+		for _, opt in ipairs(options) do
+			local k = tostring(opt)
+			local isOn = selected[k] == true
+			if isOn then
+				activeN += 1
+			end
+			local ch = chips[k]
+			if ch then
+				tween(ch.btn, T.Fast, { BackgroundColor3 = isOn and Color3.fromHex("#1C1C1C") or Color3.fromHex("#090909") })
+				tween(ch.stroke, T.Fast, { Color = isOn and dotCol or Color3.fromHex("#262626"), Transparency = isOn and 0.15 or 0.1 })
+				tween(ch.dot, T.Fast, { BackgroundColor3 = isOn and dotCol or Color3.fromHex("#3A3A3A") })
+				tween(ch.lbl, T.Fast, { TextColor3 = isOn and C.pureWhite or C.textSoft })
+			end
+		end
+		local cText = tostring(activeN) .. " / " .. tostring(maxSelect or #options)
+		countLbl.Text = cText
+		countPill.Size = UDim2.fromOffset(math.clamp(math.floor(#cText * 6.0 + 18), 44, 88), 20)
+	end
+
+	local function rebuildChips()
+		for _, c in ipairs(wrap:GetChildren()) do
+			if c ~= wrapLayout and c.ClassName ~= "UIPadding" then
+				c:Destroy()
+			end
+		end
+		table.clear(chips)
+		for i, opt in ipairs(options) do
+			local k = tostring(opt)
+			local chipW = math.clamp(math.floor(#k * 6.5 + 32), 54, 180)
+			local b = create("TextButton", {
+				Name = "Tag_" .. i,
+				LayoutOrder = i,
+				Size = UDim2.fromOffset(chipW, 26),
+				BackgroundColor3 = Color3.fromHex("#090909"),
+				AutoButtonColor = false,
+				Text = "",
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, wrap)
+			Util.corner(b, 99)
+			local st = Util.stroke(b, Color3.fromHex("#262626"), 1)
+			local dot = create("Frame", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 10, 0.5, 0),
+				Size = UDim2.fromOffset(6, 6),
+				BackgroundColor3 = Color3.fromHex("#3A3A3A"),
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			}, b)
+			Util.corner(dot, 99)
+			local lbl = label({
+				Position = UDim2.fromOffset(21, 0),
+				Size = UDim2.new(1, -28, 1, 0),
+				Text = k,
+				TextSize = 10,
+				Font = Enum.Font.GothamMedium,
+				TextColor3 = C.textSoft,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 5,
+			}, b)
+			chips[k] = { btn = b, stroke = st, dot = dot, lbl = lbl }
+			b.MouseButton1Click:Connect(function()
+				Util.playSound("click")
+				object:ToggleTag(k)
+			end)
+		end
+		syncChipStyles()
+	end
+
+	function object:GetValue()
+		return selectedArray()
+	end
+	function object:SetValue(list, silent)
+		selected = {}
+		if type(list) == "table" then
+			local n = 0
+			for _, item in ipairs(list) do
+				if not maxSelect or n < maxSelect then
+					selected[tostring(item)] = true
+					n += 1
+				end
+			end
+		end
+		syncChipStyles()
+		if not silent then
+			safeCall(self.Callback, selectedArray())
+		end
+	end
+	function object:ToggleTag(tag, silent)
+		local k = tostring(tag)
+		if selected[k] then
+			selected[k] = nil
+		else
+			if maxSelect then
+				local cnt = #selectedArray()
+				if cnt >= maxSelect then
+					return false
+				end
+			end
+			selected[k] = true
+		end
+		syncChipStyles()
+		local arr = selectedArray()
+		if not silent then
+			safeCall(self.Callback, arr)
+			if self._notifyChanged then
+				self:_notifyChanged(arr)
+			end
+		end
+		return true
+	end
+	function object:SelectAll(silent)
+		local list = {}
+		for _, opt in ipairs(options) do
+			if not maxSelect or #list < maxSelect then
+				table.insert(list, tostring(opt))
+			end
+		end
+		self:SetValue(list, silent)
+	end
+	function object:Clear(silent)
+		self:SetValue({}, silent)
+	end
+	function object:SetOptions(newOpts, keepSelection)
+		options = type(newOpts) == "table" and table.clone(newOpts) or {}
+		if not keepSelection then
+			selected = {}
+		else
+			local valid = {}
+			for _, opt in ipairs(options) do
+				valid[tostring(opt)] = true
+			end
+			for k in pairs(selected) do
+				if not valid[k] then
+					selected[k] = nil
+				end
+			end
+		end
+		rebuildChips()
+	end
+
+	rebuildChips()
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- ============================================================================
+-- CopyField — Read-only monospace copyable pill card (JobId / Discord / Keys)
+-- ============================================================================
+function Elements.CopyField(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	local row, _, title, detail, info, rowMeta = createRow(section, cfg.Name or "Copy Value", cfg.Description, 0, rowCfg)
+
+	local curVal = tostring(cfg.Value or cfg.Default or "")
+	local masked = cfg.Masked == true
+	local allowReveal = cfg.AllowReveal ~= false and cfg.Masked == true
+	local copyLabel = tostring(cfg.CopyText or "Copy")
+	local copiedLabel = tostring(cfg.CopiedText or "Copied")
+
+	local bar = create("Frame", {
+		Name = "CopyBar",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundColor3 = Color3.fromHex("#060606"),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, info)
+	Util.corner(bar, 9)
+	local barStroke = Util.stroke(bar, Color3.fromHex("#252525"), 1)
+
+	local copyBtnW = 66
+	local rightPad = allowReveal and (copyBtnW + 34) or (copyBtnW + 10)
+	local valLbl = label({
+		Name = "CodeText",
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -rightPad - 10, 1, 0),
+		Text = "",
+		TextSize = 11,
+		Font = Enum.Font.Code,
+		TextColor3 = C.textSoft,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
+	}, bar)
+
+	if allowReveal then
+		local eyeBtn = create("TextButton", {
+			Name = "RevealBtn",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -(copyBtnW + 8), 0.5, 0),
+			Size = UDim2.fromOffset(22, 22),
+			BackgroundColor3 = Color3.fromHex("#141414"),
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, bar)
+		Util.corner(eyeBtn, 99)
+		Util.stroke(eyeBtn, Color3.fromHex("#2B2B2B"), 1)
+		Icons.create(eyeBtn, "eye", 12, C.textSoft, UDim2.fromScale(0.5, 0.5), 6)
+		eyeBtn.MouseButton1Click:Connect(function()
+			Util.playSound("click")
+			masked = not masked
+			valLbl.Text = masked and string.rep("•", math.clamp(#curVal, 6, 24)) or curVal
+		end)
+	end
+
+	local copyBtn = create("TextButton", {
+		Name = "CopyBtn",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -4, 0.5, 0),
+		Size = UDim2.fromOffset(copyBtnW, 24),
+		BackgroundColor3 = Color3.fromHex("#181818"),
+		AutoButtonColor = false,
+		Text = copyLabel,
+		TextSize = 10,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = C.pureWhite,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, bar)
+	Util.corner(copyBtn, 99)
+	local copyStroke = Util.stroke(copyBtn, Color3.fromHex("#343434"), 1)
+
+	local copyToken = 0
+	local object = {
+		Instance = row,
+		Type = "CopyField",
+		Value = curVal,
+		Callback = cfg.Callback,
+	}
+
+	local function renderText()
+		valLbl.Text = masked and string.rep("•", math.clamp(#curVal, 6, 24)) or curVal
+	end
+	function object:GetValue()
+		return curVal
+	end
+	function object:SetValue(str, silent)
+		curVal = tostring(str or "")
+		self.Value = curVal
+		renderText()
+		if not silent then
+			safeCall(self.Callback, curVal)
+		end
+	end
+	function object:SetMasked(isMasked)
+		masked = isMasked == true
+		renderText()
+	end
+	function object:Copy()
+		local copied = false
+		if type(setclipboard) == "function" then
+			copied = pcall(setclipboard, curVal)
+		elseif type(toclipboard) == "function" then
+			copied = pcall(toclipboard, curVal)
+		end
+		Util.playSound("click")
+		copyToken += 1
+		local myTok = copyToken
+		copyBtn.Text = copiedLabel
+		tween(copyBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#102418"), TextColor3 = C.green })
+		tween(copyStroke, T.Fast, { Color = C.green })
+		tween(barStroke, T.Fast, { Color = C.green })
+		task.delay(1.5, function()
+			if myTok == copyToken and copyBtn.Parent then
+				copyBtn.Text = copyLabel
+				tween(copyBtn, T.Fast, { BackgroundColor3 = Color3.fromHex("#181818"), TextColor3 = C.pureWhite })
+				tween(copyStroke, T.Fast, { Color = Color3.fromHex("#343434") })
+				tween(barStroke, T.Fast, { Color = Color3.fromHex("#252525") })
+			end
+		end)
+		if type(cfg.OnCopy) == "function" then
+			safeCall(cfg.OnCopy, curVal, copied)
+		end
+		return copied
+	end
+
+	copyBtn.MouseButton1Click:Connect(function()
+		object:Copy()
+	end)
+
+	renderText()
+	hoverRow(section, row, nil, rowMeta)
+	return finish(section, cfg, object, row, title, detail)
+end
+
+-- ============================================================================
+-- Console — Live scrolling OLED black activity / debug log widget
+-- ============================================================================
+local CONSOLE_LEVELS = {
+	info = { tag = "INFO", color = Color3.fromHex("#A5B4FC") },
+	success = { tag = "OK", color = Color3.fromHex("#34D399") },
+	warning = { tag = "WARN", color = Color3.fromHex("#FBBF24") },
+	warn = { tag = "WARN", color = Color3.fromHex("#FBBF24") },
+	error = { tag = "ERR", color = Color3.fromHex("#F87171") },
+}
+
+function Elements.Console(section, cfg)
+	cfg = normalize(cfg, "Name")
+	local rowCfg = table.clone(cfg)
+	rowCfg._topAlignIcon = true
+	rowCfg.Icon = rowCfg.Icon or "terminal"
+	local row, _, title, detail, info, rowMeta = createRow(section, cfg.Name or "Activity Log", cfg.Description, 0, rowCfg)
+	title.Size = UDim2.new(1, -118, 0, 18)
+
+	local maxLines = math.clamp(tonumber(cfg.MaxLines) or 60, 1, 500)
+	local boxHeight = math.clamp(tonumber(cfg.Height) or 126, 68, 360)
+	local showTime = cfg.ShowTimestamps ~= false
+
+	local hdrActions = create("Frame", {
+		Name = "ConsoleActions",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(102, 22),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+	}, row)
+	Util.hlist(hdrActions, 5, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
+
+	local function makeMiniBtn(order, text)
+		local b = create("TextButton", {
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(48, 21),
+			BackgroundColor3 = Color3.fromHex("#111111"),
+			AutoButtonColor = false,
+			Text = text,
+			TextSize = 9,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = C.textSoft,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, hdrActions)
+		Util.corner(b, 99)
+		Util.stroke(b, Color3.fromHex("#282828"), 1)
+		b.MouseEnter:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = Color3.fromHex("#1C1C1C"), TextColor3 = C.pureWhite })
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, T.Fast, { BackgroundColor3 = Color3.fromHex("#111111"), TextColor3 = C.textSoft })
+		end)
+		return b
+	end
+	local copyBtn = makeMiniBtn(1, "Copy")
+	local clearBtn = makeMiniBtn(2, "Clear")
+
+	local box = create("ScrollingFrame", {
+		Name = "ConsoleScroll",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, boxHeight),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Color3.fromHex("#3A3A3A"),
+		BackgroundColor3 = Color3.fromHex("#040404"),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 3,
+	}, info)
+	Util.corner(box, 9)
+	Util.stroke(box, Color3.fromHex("#222222"), 1)
+	Util.padding(box, 7, 9, 7, 9)
+	local logList = Util.list(box, 3)
+
+	local entries = {}
+	local lineCounter = 0
+	local object = {
+		Instance = row,
+		Type = "Console",
+	}
+
+	local function nowStamp()
+		local ok, s = pcall(function()
+			local d = os.date("*t")
+			if type(d) == "table" then
+				return string.format("%02d:%02d:%02d", d.hour or 0, d.min or 0, d.sec or 0)
+			end
+			return "00:00:00"
+		end)
+		return ok and s or "00:00:00"
+	end
+
+	function object:Log(msg, level)
+		local lvKey = string.lower(tostring(level or "info"))
+		local meta = CONSOLE_LEVELS[lvKey] or CONSOLE_LEVELS.info
+		local stamp = nowStamp()
+		local cleanMsg = tostring(msg or "")
+		lineCounter += 1
+
+		local lineFrame = create("Frame", {
+			Name = "Line_" .. lineCounter,
+			LayoutOrder = lineCounter,
+			Size = UDim2.new(1, 0, 0, 16),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, box)
+
+		local prefixTxt = showTime and ("[" .. stamp .. "] ") or ""
+		local tagLbl = label({
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.fromOffset(showTime and 96 or 38, 15),
+			Text = prefixTxt .. meta.tag,
+			TextSize = 10,
+			Font = Enum.Font.Code,
+			TextColor3 = meta.color,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 4,
+		}, lineFrame)
+		local msgLbl = label({
+			Position = UDim2.fromOffset(showTime and 100 or 42, 0),
+			Size = UDim2.new(1, -(showTime and 100 or 42), 0, 15),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = cleanMsg,
+			TextSize = 10,
+			Font = Enum.Font.Code,
+			TextColor3 = Color3.fromHex("#D4D4D4"),
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 4,
+		}, lineFrame)
+		local _ = tagLbl, msgLbl
+
+		table.insert(entries, {
+			time = stamp,
+			level = meta.tag,
+			message = cleanMsg,
+			node = lineFrame,
+		})
+		while #entries > maxLines do
+			local old = table.remove(entries, 1)
+			if old.node and old.node.Parent then
+				old.node:Destroy()
+			end
+		end
+		pcall(function()
+			local contentY = logList.AbsoluteContentSize.Y
+			if contentY > boxHeight then
+				box.CanvasPosition = Vector2.new(0, contentY - boxHeight + 16)
+			end
+		end)
+		return self
+	end
+	function object:Info(m) return self:Log(m, "info") end
+	function object:Success(m) return self:Log(m, "success") end
+	function object:Warn(m) return self:Log(m, "warning") end
+	function object:Error(m) return self:Log(m, "error") end
+	function object:Clear()
+		for _, e in ipairs(entries) do
+			if e.node and e.node.Parent then
+				e.node:Destroy()
+			end
+		end
+		table.clear(entries)
+		box.CanvasPosition = Vector2.zero
+	end
+	function object:GetLines()
+		local out = {}
+		for i, e in ipairs(entries) do
+			out[i] = string.format("[%s] [%s] %s", e.time, e.level, e.message)
+		end
+		return out
+	end
+	function object:Export()
+		return table.concat(self:GetLines(), "\n")
+	end
+
+	copyBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
+		local text = object:Export()
+		if type(setclipboard) == "function" then
+			pcall(setclipboard, text)
+		elseif type(toclipboard) == "function" then
+			pcall(toclipboard, text)
+		end
+		copyBtn.Text = "Done"
+		task.delay(1.2, function()
+			if copyBtn.Parent then
+				copyBtn.Text = "Copy"
+			end
+		end)
+	end)
+	clearBtn.MouseButton1Click:Connect(function()
+		Util.playSound("click")
+		object:Clear()
+	end)
+
+	if type(cfg.Lines) == "table" then
+		for _, item in ipairs(cfg.Lines) do
+			if type(item) == "table" then
+				object:Log(item.Text or item.Message or item[1], item.Level or item[2])
+			else
+				object:Log(item, "info")
+			end
+		end
+	end
+
 	hoverRow(section, row, nil, rowMeta)
 	return finish(section, cfg, object, row, title, detail)
 end
