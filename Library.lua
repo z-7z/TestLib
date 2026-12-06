@@ -27,7 +27,7 @@ Library.TabsBar = TabsBar
 Library.Charts = Charts
 Library.Widgets = Widgets
 Library.Sound = Util.Sound
-Library.Version = "3.7.0"
+Library.Version = "3.7.1"
 
 local Window = {}
 Window.__index = Window
@@ -2254,26 +2254,26 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 	end
 
 	local card = Util.card(targetParent, cardProps, R.Card, C.pureWhite, cfg.Glow)
-	-- Deep recessed smoked-obsidian tray so elevated control cards float with crisp depth
+	-- Pure OLED black recessed tray (zero blue/grey cast)
 	create("UIGradient", {
 		Name = "TrayGrad",
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromHex("#0C0C10")),
-			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#09090C")),
-			ColorSequenceKeypoint.new(1, Color3.fromHex("#060608")),
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#0A0A0A")),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("#070707")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#050505")),
 		}),
 	}, card)
 	local secStroke = card:FindFirstChildOfClass("UIStroke")
 	if secStroke then
 		secStroke.Color = C.pureWhite
-		secStroke.Transparency = 0.22
+		secStroke.Transparency = 0.16
 		create("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#343640")),
-				ColorSequenceKeypoint.new(0.35, Color3.fromHex("#1E1F26")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#15161B")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#2B2B2B")),
+				ColorSequenceKeypoint.new(0.35, Color3.fromHex("#1A1A1A")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#121212")),
 			}),
 		}, secStroke)
 	end
@@ -2332,8 +2332,8 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 		create("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#15161B")),
-				ColorSequenceKeypoint.new(1, Color3.fromHex("#0D0E12")),
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#101010")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#090909")),
 			}),
 		}, hdrBg)
 		local hdrSquare = create("Frame", {
@@ -2341,7 +2341,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
 			Size = UDim2.new(1, 0, 0, R.Card),
-			BackgroundColor3 = Color3.fromHex("#0D0E12"),
+			BackgroundColor3 = Color3.fromHex("#090909"),
 			BackgroundTransparency = isVibrantGlow and 0.55 or 0,
 			BorderSizePixel = 0,
 			ZIndex = 3,
@@ -2369,11 +2369,11 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			create("UIGradient", {
 				Rotation = 135,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromHex("#252730")),
-					ColorSequenceKeypoint.new(1, Color3.fromHex("#14151B")),
+					ColorSequenceKeypoint.new(0, Color3.fromHex("#1C1C1C")),
+					ColorSequenceKeypoint.new(1, Color3.fromHex("#0E0E0E")),
 				}),
 			}, iconBox)
-			stroke(iconBox, Color3.fromHex("#383A47"), 1, 0.16)
+			stroke(iconBox, Color3.fromHex("#2E2E2E"), 1, 0.14)
 			Icons.create(iconBox, cfg.Icon, 13, C.text, UDim2.fromScale(0.5, 0.5), 5)
 			textX = 40
 		end
@@ -2400,7 +2400,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 				Text = tostring(subText),
 				TextSize = 10,
 				Font = F.Regular,
-				TextColor3 = Color3.fromHex("#828593"),
+				TextColor3 = Color3.fromHex("#7A7A7A"),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 4,
 			}, hdrContent)
@@ -2487,7 +2487,7 @@ function Tab:AddSection(cfg, parentOverride, propsOverride)
 			ZIndex = 3,
 		}, inner)
 		create("UIGradient", {
-			Color = ColorSequence.new(Color3.fromHex("#2E303B")),
+			Color = ColorSequence.new(Color3.fromHex("#232323")),
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
 				NumberSequenceKeypoint.new(0.12, 0.18),
